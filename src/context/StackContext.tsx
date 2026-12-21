@@ -31,9 +31,9 @@ export const DEFAULT_STACK: StackSelection = {
 export const FRONTEND_LABELS: Record<FrontendPath, string> = {
   react: "React 19",
   svelte: "Svelte 5",
-  solid: "SolidJS",
-  vue: "Vue 3",
-  angular: "Angular 19",
+  solid: "SolidJS 2",
+  vue: "Vue 3.6",
+  angular: "Angular 22",
 };
 
 export const BACKEND_LABELS: Record<BackendPath, string> = {

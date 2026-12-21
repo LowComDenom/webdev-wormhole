@@ -43,4 +43,27 @@ describe("curriculum integrity", () => {
       }
     }
   });
+
+  it("stays up to date with Angular 22 and Prisma 7 contemporary standards", () => {
+    const serialized = JSON.stringify(ALL_LESSONS);
+    expect(serialized).not.toContain("Angular 19");
+    expect(serialized).not.toContain("ReactiveFormsModule");
+    expect(serialized).not.toContain("prisma-client-js");
+
+    const module5Lessons = ALL_LESSONS.filter((l) => l.moduleId === "mod-05");
+    const angularSnippets = module5Lessons.flatMap((l) =>
+      l.sections
+        .filter((s) => s.type === "adaptiveCode" && s.dimension === "frontend")
+        .map((s) => (s.type === "adaptiveCode" && s.dimension === "frontend" ? s.variants.angular : null))
+        .filter(Boolean)
+    );
+    expect(angularSnippets.length).toBe(3);
+    for (const snippet of angularSnippets) {
+      expect(snippet?.label).toBe("Angular 22");
+      expect(snippet?.code).not.toContain("standalone: true");
+    }
+    expect(serialized).toContain("@angular/forms/signals");
+    expect(serialized).toContain("prisma.config.ts");
+    expect(serialized).toContain('provider = \\"prisma-client\\"');
+  });
 });

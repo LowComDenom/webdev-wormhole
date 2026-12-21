@@ -52,19 +52,19 @@ npx wrangler deploy`}
           <CardHeader>
             <CardTitle className="flex items-center gap-2 text-base">
               <Database className="h-4 w-4 text-indigo-500" />
-              Path B: Optional Prisma Postgres on Workers
+              Path B: Optional Prisma 7 Postgres on Workers
             </CardTitle>
-            <CardDescription>Managed PostgreSQL with edge connection pooling for JSONB, pgvector, and Prisma Studio.</CardDescription>
+            <CardDescription>Rust-free Prisma 7 TypeScript client with <code>prisma.config.ts</code> and edge connection pooling.</CardDescription>
           </CardHeader>
           <CardContent className="space-y-3">
             <CodeBlock
               language="bash"
               filename="deploy-prisma-pg.sh"
               showLineNumbers={false}
-              code={`npm install prisma @prisma/client @prisma/extension-accelerate
+              code={`npm install prisma @prisma/client @prisma/adapter-pg
 npx prisma init --datasource-provider postgresql
 npx prisma migrate deploy
-npx prisma generate --no-engine
+npx prisma generate
 npx wrangler secret put DATABASE_URL
 npx wrangler deploy`}
             />

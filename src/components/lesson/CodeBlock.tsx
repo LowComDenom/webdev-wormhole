@@ -3,6 +3,7 @@ import { Highlight, themes } from "prism-react-renderer";
 import { Check, Copy, FileCode2 } from "lucide-react";
 import { useTheme } from "@/context/ThemeContext";
 import { cn } from "@/lib/utils";
+import { renderInlineText } from "./inlineText";
 
 interface CodeBlockProps {
   code: string;
@@ -115,7 +116,7 @@ export function CodeBlock({
 
       {caption && (
         <div className="border-t border-border bg-muted/40 px-4 py-2 text-xs text-muted-foreground">
-          {caption}
+          {renderInlineText(caption)}
         </div>
       )}
     </div>

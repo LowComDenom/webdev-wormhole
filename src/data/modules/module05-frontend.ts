@@ -6,7 +6,7 @@ export const module05: CurriculumModule = {
   title: "Modern Frontend: React, Svelte, Solid, Vue & Angular",
   shortTitle: "Frontend UI",
   description:
-    "Master contemporary reactive UI patterns across React 19, Svelte 5, SolidJS, Vue 3, and Angular 19 by building Relay's composer, group threads, profiles, and stats dashboard.",
+    "Master contemporary reactive UI patterns across React 19, Svelte 5, SolidJS 2, Vue 3.6, and Angular 22 by building Relay's composer, group threads, Signal Forms profile editor, and stats dashboard.",
   accent: "indigo",
   icon: "LayoutTemplate",
   lessons: [
@@ -16,7 +16,8 @@ export const module05: CurriculumModule = {
       moduleId: "mod-05",
       number: "5.1",
       title: "Contemporary Component Patterns & Reactivity",
-      subtitle: "Compare React hooks & optimistic UI side-by-side with Svelte 5 Runes, SolidJS signals, Vue 3 Composition API, and Angular 19 signals.",
+      subtitle:
+        "Compare React 19 hooks, Actions & <ViewTransition> side-by-side with Svelte 5 Runes, SolidJS 2 async signals, Vue 3.6 (Alien Signals & Vapor Mode), and Angular 22 zoneless signals.",
       durationMinutes: 18,
       difficulty: "Intermediate",
       relayFeatures: ["direct-messages", "group-chats"],
@@ -28,19 +29,21 @@ export const module05: CurriculumModule = {
           id: "reactivity-models",
           heading: "Five Frameworks, One Mental Model",
           paragraphs: [
-            "Modern frontend frameworks converged on the same core idea: UI is a deterministic projection of reactive state. Where they differ is *how* updates propagate—React re-runs component functions and reconciles a virtual DOM (plus `useOptimistic` for instant chat feedback), while Svelte 5, SolidJS, Vue 3, and Angular 19 track fine-grained signals directly to the exact DOM text nodes that changed.",
+            "Contemporary frontend frameworks converged on the same core idea: UI is a deterministic projection of reactive state. Where they differ is *how* updates propagate—React 19 pairs the React Compiler with Actions, `useOptimistic`, `<Activity>`, and `<ViewTransition>`, while Svelte 5 (Runes & plain function components), SolidJS 2 (async-aware signal graphs & draft-first optimistic stores), Vue 3.6 (Alien Signals-inspired reactivity & opt-in Vapor Mode), and Angular 22 (zoneless default `OnPush`, stable Signal Forms, `linkedSignal`, and `httpResource()`) propagate fine-grained signal updates straight to the exact DOM nodes that changed.",
           ],
         },
         {
           type: "adaptiveCode",
           title: "Optimistic Unread Counter & Typing Banner",
-          description: "Toggle between all 5 frameworks to inspect idiomatic modern state management.",
+          description:
+            "Toggle between all 5 contemporary 2026 frameworks to inspect idiomatic state, forms, and optimistic updates.",
           dimension: "frontend",
           variants: {
             react: {
               label: "React 19",
               language: "tsx",
               filename: "src/components/ThreadHeader.tsx",
+              note: "React 19 Compiler auto-memoizes renders; pair with `<ViewTransition>` and `<Activity>` for animated thread switches and preserved scroll state.",
               code: `import { useOptimistic, useState, useTransition } from "react";
 
 interface Message { id: string; body: string; pending?: boolean }
@@ -89,6 +92,7 @@ export function ThreadHeader({ initialMessages, sendToApi }: {
               label: "Svelte 5 (Runes)",
               language: "svelte",
               filename: "src/components/ThreadHeader.svelte",
+              note: "Svelte 5 compiles components into plain JS functions powered by explicit Runes (`$props`, `$state`, `$derived`).",
               code: `<script lang="ts">
   interface Message { id: string; body: string; pending?: boolean }
   let { initialMessages = [], sendToApi }: {
@@ -125,9 +129,10 @@ export function ThreadHeader({ initialMessages, sendToApi }: {
 </section>`,
             },
             solid: {
-              label: "SolidJS",
+              label: "SolidJS 2",
               language: "tsx",
               filename: "src/components/ThreadHeader.tsx",
+              note: "SolidJS 2 brings async-aware reactivity to `createMemo`, draft-first stores, and optimistic actions with built-in rollback.",
               code: `import { createSignal, createMemo, For, Show } from "solid-js";
 
 interface Message { id: string; body: string; pending?: boolean }
@@ -147,8 +152,13 @@ export function ThreadHeader(props: {
     const tempId = \`tmp-\${Date.now()}\`;
     setMessages((prev) => [...prev, { id: tempId, body: text, pending: true }]);
 
-    const saved = await props.sendToApi(text);
-    setMessages((prev) => prev.map((m) => (m.id === tempId ? saved : m)));
+    try {
+      const saved = await props.sendToApi(text);
+      setMessages((prev) => prev.map((m) => (m.id === tempId ? saved : m)));
+    } catch {
+      // Roll back optimistic bubble on network failure
+      setMessages((prev) => prev.filter((m) => m.id !== tempId));
+    }
   }
 
   return (
@@ -169,10 +179,12 @@ export function ThreadHeader(props: {
 }`,
             },
             vue: {
-              label: "Vue 3",
+              label: "Vue 3.6",
               language: "html",
               filename: "src/components/ThreadHeader.vue",
+              note: "Vue 3.6 introduces an Alien Signals-inspired reactivity core and opt-in Vapor Mode (`<script setup vapor lang=\"ts\">`) that skips the Virtual DOM.",
               code: `<script setup lang="ts">
+// Add \`vapor\` attribute (<script setup vapor lang="ts">) to opt into non-VDOM compilation
 import { computed, ref } from "vue";
 
 interface Message { id: string; body: string; pending?: boolean }
@@ -212,18 +224,19 @@ async function handleSend() {
 </template>`,
             },
             angular: {
-              label: "Angular 19",
+              label: "Angular 22",
               language: "typescript",
               filename: "src/components/thread-header.component.ts",
-              code: `import { Component, computed, input, signal } from "@angular/core";
-import { FormsModule } from "@angular/forms";
+              note: "Angular 22 is standalone and OnPush by default, zoneless-ready, and ships stable Signal Forms (`@angular/forms/signals`) and `linkedSignal`.",
+              code: `import { Component, computed, input, linkedSignal, signal } from "@angular/core";
+import { form, FormField } from "@angular/forms/signals";
 
 interface Message { id: string; body: string; pending?: boolean }
 
 @Component({
   selector: "app-thread-header",
-  standalone: true,
-  imports: [FormsModule],
+  // Standalone + OnPush change detection are defaults in Angular 22
+  imports: [FormField],
   template: \`
     <section>
       <header>
@@ -235,8 +248,10 @@ interface Message { id: string; body: string; pending?: boolean }
           <li [class.opacity-60]="m.pending">{{ m.body }}</li>
         }
       </ul>
-      <input [(ngModel)]="draft" />
-      <button (click)="handleSend()">Send</button>
+      <form (submit)="$event.preventDefault(); handleSend()">
+        <input [formField]="composer.draft" placeholder="Write a message..." />
+        <button type="submit">Send</button>
+      </form>
     </section>
   \`,
 })
@@ -244,18 +259,25 @@ export class ThreadHeaderComponent {
   initialMessages = input<Message[]>([]);
   sendToApi = input.required<(body: string) => Promise<Message>>();
 
-  messages = signal<Message[]>([]);
-  draft = "";
+  // linkedSignal stays synced when initialMessages() changes yet stays writable locally
+  messages = linkedSignal<Message[]>(() => [...this.initialMessages()]);
+  composerModel = signal({ draft: "" });
+  composer = form(this.composerModel);
   isSyncing = computed(() => this.messages().some((m) => m.pending));
 
   async handleSend() {
-    const text = this.draft.trim();
+    const text = this.composerModel().draft.trim();
     if (!text) return;
-    this.draft = "";
+    this.composerModel.set({ draft: "" });
     const tempId = \`tmp-\${Date.now()}\`;
     this.messages.update((prev) => [...prev, { id: tempId, body: text, pending: true }]);
-    const saved = await this.sendToApi()(text);
-    this.messages.update((prev) => prev.map((m) => (m.id === tempId ? saved : m)));
+
+    try {
+      const saved = await this.sendToApi()(text);
+      this.messages.update((prev) => prev.map((m) => (m.id === tempId ? saved : m)));
+    } catch {
+      this.messages.update((prev) => prev.filter((m) => m.id !== tempId));
+    }
   }
 }`,
             },
@@ -264,7 +286,8 @@ export class ThreadHeaderComponent {
       ],
       quiz: [
         {
-          question: "What UX benefit does React's `useOptimistic` (or optimistic signal updates in other frameworks) provide in a messaging app?",
+          question:
+            "What UX benefit does React's `useOptimistic` (or optimistic signal updates in Svelte 5, SolidJS 2, Vue 3.6, and Angular 22) provide in a messaging app?",
           options: [
             "It permanently skips writing messages to SQLite",
             "Messages appear instantly while the network request completes, rolling back automatically on error",
@@ -283,7 +306,8 @@ export class ThreadHeaderComponent {
       moduleId: "mod-05",
       number: "5.2",
       title: "Building Profiles, DMs & 3+ Person Group Chats",
-      subtitle: "Build a clean profile editor that syncs live across every message bubble.",
+      subtitle:
+        "Build a validated profile editor using modern forms—including stable Angular 22 Signal Forms—that syncs live across every message bubble.",
       durationMinutes: 16,
       difficulty: "Intermediate",
       relayFeatures: ["profiles", "direct-messages", "group-chats"],
@@ -296,6 +320,13 @@ export class ThreadHeaderComponent {
           paragraphs: [
             "Profile updates are a classic fullstack form flow: hydrate initial state from `/api/me`, enforce inline validation before hitting the network, disable submit while saving, and surface clean error feedback if the server returns `400` or `409`.",
           ],
+        },
+        {
+          type: "callout",
+          variant: "tip",
+          title: "What Changed in Angular 22 (June 2026 Release)",
+          collapsible: true,
+          body: "Angular 22 marks a major architectural milestone: **Signal Forms** (`@angular/forms/signals`) and async primitives (`resource()` / `httpResource()`) are now stable, **`OnPush` is the default** change detection strategy (the legacy check-always mode is renamed `ChangeDetectionStrategy.Eager`), components are standalone without declaring `standalone: true`, `HttpClient` defaults to native `fetch`, and `@Service()` replaces verbose `@Injectable({ providedIn: 'root' })` decorators.",
         },
         {
           type: "adaptiveCode",
@@ -372,7 +403,7 @@ export function ProfileEditor({ initial, onSave }: {
 </form>`,
             },
             solid: {
-              label: "SolidJS",
+              label: "SolidJS 2",
               language: "tsx",
               filename: "ProfileEditor.tsx",
               code: `import { createSignal } from "solid-js";
@@ -403,7 +434,7 @@ export function ProfileEditor(props: {
 }`,
             },
             vue: {
-              label: "Vue 3",
+              label: "Vue 3.6",
               language: "html",
               filename: "ProfileEditor.vue",
               code: `<script setup lang="ts">
@@ -432,40 +463,58 @@ async function submit() {
 </template>`,
             },
             angular: {
-              label: "Angular 19",
+              label: "Angular 22",
               language: "typescript",
               filename: "profile-editor.component.ts",
-              code: `import { Component, input, signal } from "@angular/core";
-import { FormBuilder, ReactiveFormsModule, Validators } from "@angular/forms";
+              note: "Uses Angular 22's stable Signal Forms (`@angular/forms/signals`) — zero `FormBuilder` boilerplate or manual RxJS subscriptions.",
+              code: `import { Component, input, linkedSignal, signal } from "@angular/core";
+import { form, FormField, minLength, required } from "@angular/forms/signals";
+
+export interface ProfileModel {
+  displayName: string;
+  statusText: string;
+  bio: string;
+}
 
 @Component({
   selector: "app-profile-editor",
-  standalone: true,
-  imports: [ReactiveFormsModule],
+  imports: [FormField],
   template: \`
-    <form [formGroup]="form" (ngSubmit)="submit()" class="space-y-3">
-      <input formControlName="displayName" placeholder="Display name" />
-      <input formControlName="statusText" placeholder="Status" />
-      <textarea formControlName="bio" placeholder="Short bio"></textarea>
-      <button [disabled]="saving() || form.invalid">
+    <form (submit)="$event.preventDefault(); submit()" class="space-y-3">
+      <input [formField]="profileForm.displayName" placeholder="Display name" />
+      @if (profileForm.displayName.touched() && profileForm.displayName.errors().length > 0) {
+        <p class="text-xs text-rose-500">Display name must be at least 2 characters.</p>
+      }
+      <input [formField]="profileForm.statusText" placeholder="Status" />
+      <textarea [formField]="profileForm.bio" placeholder="Short bio"></textarea>
+      <button type="submit" [disabled]="saving() || !profileForm.valid()">
         {{ saving() ? "Saving..." : "Save Profile" }}
       </button>
     </form>
   \`,
 })
 export class ProfileEditorComponent {
-  onSave = input.required<(val: unknown) => Promise<void>>();
+  initial = input.required<ProfileModel>();
+  onSave = input.required<(val: ProfileModel) => Promise<void>>();
+
   saving = signal(false);
-  form = new FormBuilder().group({
-    displayName: ["", [Validators.required, Validators.minLength(2)]],
-    statusText: ["Online"],
-    bio: [""],
-  });
+  model = linkedSignal<ProfileModel>(() => ({ ...this.initial() }));
+
+  // Stable Angular 22 Signal Form backed directly by the model signal
+  profileForm = form(this.model, (schema) => ({
+    displayName: [schema.displayName, [required(), minLength(2)]],
+    statusText: [schema.statusText, []],
+    bio: [schema.bio, []],
+  }));
 
   async submit() {
-    if (this.form.invalid) return;
+    if (!this.profileForm.valid()) return;
     this.saving.set(true);
-    try { await this.onSave()(this.form.getRawValue()); } finally { this.saving.set(false); }
+    try {
+      await this.onSave()(this.model());
+    } finally {
+      this.saving.set(false);
+    }
   }
 }`,
             },
@@ -493,7 +542,8 @@ export class ProfileEditorComponent {
       moduleId: "mod-05",
       number: "5.3",
       title: "Building the User Statistics & Data Dashboard",
-      subtitle: "Turn SQL CTEs and window functions into crisp, responsive metric cards and charts.",
+      subtitle:
+        "Turn SQL CTEs and window functions into crisp, responsive metric cards and charts—including Angular 22's stable `httpResource()`.",
       durationMinutes: 12,
       difficulty: "Intermediate",
       relayFeatures: ["user-stats"],
@@ -551,7 +601,7 @@ export class ProfileEditorComponent {
 </div>`,
             },
             solid: {
-              label: "SolidJS",
+              label: "SolidJS 2",
               language: "tsx",
               filename: "ActivityBars.tsx",
               code: `import { For, createMemo } from "solid-js";
@@ -573,7 +623,7 @@ export function ActivityBars(props: { days: Array<{ label: string; count: number
 }`,
             },
             vue: {
-              label: "Vue 3",
+              label: "Vue 3.6",
               language: "html",
               filename: "ActivityBars.vue",
               code: `<script setup lang="ts">
@@ -592,27 +642,42 @@ const max = computed(() => Math.max(1, ...props.days.map((d) => d.count)));
 </template>`,
             },
             angular: {
-              label: "Angular 19",
+              label: "Angular 22",
               language: "typescript",
               filename: "activity-bars.component.ts",
-              code: `import { Component, computed, input } from "@angular/core";
+              note: "Fetches stats declaratively with stable `httpResource()` (fetch-backed by default in Angular 22) and computes bar heights with `@let`.",
+              code: `import { httpResource } from "@angular/common/http";
+import { Component, computed, input } from "@angular/core";
+
+interface DayActivity { label: string; count: number }
+
 @Component({
   selector: "app-activity-bars",
-  standalone: true,
   template: \`
-    <div class="flex h-36 items-end gap-2">
-      @for (d of days(); track d.label) {
-        <div class="flex flex-1 flex-col items-center gap-1">
-          <div class="w-full rounded-t bg-indigo-500 transition-all"
-               [style.height.%]="(d.count / max()) * 100"></div>
-          <span class="text-[11px] opacity-70">{{ d.label }}</span>
-        </div>
-      }
-    </div>
+    @if (stats.isLoading()) {
+      <div class="h-36 rounded-lg bg-muted animate-pulse"></div>
+    } @else if (stats.error()) {
+      <p class="text-xs text-rose-500">Failed to load activity stats.</p>
+    } @else {
+      <div class="flex h-36 items-end gap-2" role="img" aria-label="Daily messages chart">
+        @for (d of days(); track d.label) {
+          @let pct = (d.count / max()) * 100;
+          <div class="flex flex-1 flex-col items-center gap-1">
+            <div class="w-full rounded-t bg-indigo-500 transition-all"
+                 [style.height.%]="pct"></div>
+            <span class="text-[11px] opacity-70">{{ d.label }}</span>
+          </div>
+        }
+      </div>
+    }
   \`,
 })
 export class ActivityBarsComponent {
-  days = input<Array<{ label: string; count: number }>>([]);
+  conversationId = input.required<string>();
+
+  // Stable Angular 22 async signal primitive with automatic request cancellation
+  stats = httpResource<DayActivity[]>(() => \`/api/conversations/\${this.conversationId()}/stats/daily\`);
+  days = computed(() => this.stats.value() ?? []);
   max = computed(() => Math.max(1, ...this.days().map((d) => d.count)));
 }`,
             },

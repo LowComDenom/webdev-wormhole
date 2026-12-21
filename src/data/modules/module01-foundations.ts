@@ -32,7 +32,7 @@ export const module01: CurriculumModule = {
           ],
           bullets: [
             "Single-source-of-truth TypeScript types shared across API handlers, database rows, and frontend components.",
-            "Zero lock-in: switch between Raw SQLite, Drizzle ORM, or PostgreSQL—and between React 19, Svelte 5, SolidJS, Vue 3, or Angular 19—at any point using the global stack bar.",
+            "Zero lock-in: switch between Raw SQLite, Drizzle ORM, or PostgreSQL—and between React 19, Svelte 5, SolidJS 2, Vue 3.6, or Angular 22—at any point using the global stack bar.",
             "Every feature you read about can be tested live inside the embedded labs and the interactive Relay Sandbox.",
           ],
         },
@@ -89,7 +89,7 @@ export const module01: CurriculumModule = {
           variant: "beginner-ts",
           title: "New to TypeScript? Start here in 60 seconds",
           collapsible: true,
-          body: "TypeScript is JavaScript plus a compile-time type checker. Before your code runs in Node.js or the browser, the TypeScript compiler (`tsc`) checks that every property access, function argument, and return value matches the shapes you declared—then strips the types away completely. That means types add zero runtime overhead while catching whole classes of null/undefined bugs before you ship.",
+          body: "TypeScript is JavaScript plus a compile-time type checker. Modern **TypeScript 6 & 7** (with TS 7's native Go-powered `tsgo` compiler delivering ~10× faster builds) checks every property access, function argument, and return value—then erases the types cleanly. Enabling `erasableSyntaxOnly` ensures your `.ts` files run directly in **Node.js 24/26** via native type stripping with zero extra build step.",
           codeExample: {
             language: "typescript",
             filename: "hello-ts.ts",
@@ -183,21 +183,23 @@ export type UpdateProfileInput = Partial<Omit<Profile, "userId">>;`,
           id: "ts-runtime-validation",
           heading: "Compile-Time Types vs. Runtime Validation",
           paragraphs: [
-            "Because TypeScript erases types at runtime, it cannot stop a malicious client from sending `{ displayName: 12345 }` over HTTP. At every trust boundary (API request bodies, URL query parameters, webhooks, environment variables), validate incoming `unknown` data with a schema library like Zod or Valibot and infer your TypeScript type directly from that schema.",
+            "Because TypeScript erases types at runtime, it cannot stop a malicious client from sending `{ displayName: 12345 }` over HTTP. At every trust boundary (API request bodies, URL query parameters, webhooks, environment variables), validate incoming `unknown` data with **Zod 4** (or Valibot) and infer your TypeScript type directly from that schema. Zod 4 ships a unified `error` option, top-level format validators like `z.email()` / `z.uuid()`, built-in `z.toJSONSchema()`, and a tiny tree-shakable `zod/mini` build for edge/browser bundles.",
           ],
         },
         {
           type: "code",
-          title: "Inferring Types from a Runtime Validator",
+          title: "Inferring Types from a Zod 4 Runtime Validator",
           filename: "src/shared/validators.ts",
           language: "typescript",
           code: `import { z } from "zod";
 
+// Zod 4 uses unified \`error\` options and top-level format validators (z.email(), z.uuid())
 export const CreateGroupSchema = z.object({
   title: z.string().trim().min(2).max(60),
+  ownerEmail: z.email({ error: "Enter a valid email address" }),
   memberIds: z
     .array(z.string().min(1))
-    .min(2, "Add at least 2 other people so the group has 3+ members"),
+    .min(2, { error: "Add at least 2 other people so the group has 3+ members" }),
 });
 
 // Single source of truth: TS type stays in sync with runtime rules
@@ -205,7 +207,10 @@ export type CreateGroupInput = z.infer<typeof CreateGroupSchema>;
 
 export function parseCreateGroup(raw: unknown): CreateGroupInput {
   return CreateGroupSchema.parse(raw);
-}`,
+}
+
+// Built-in JSON Schema export (no third-party adapter needed in Zod 4)
+export const createGroupJsonSchema = z.toJSONSchema(CreateGroupSchema);`,
         },
       ],
       quiz: [
@@ -241,7 +246,7 @@ export function parseCreateGroup(raw: unknown): CreateGroupInput {
           variant: "beginner-node",
           title: "New to Node.js? Mental model in 60 seconds",
           collapsible: true,
-          body: "Node.js runs JavaScript/TypeScript outside the browser using Chrome's V8 engine. Instead of spawning a heavy OS thread per HTTP request, Node runs your code on a single main thread coordinated by an Event Loop. Slow I/O work (reading a file, querying Postgres, fetching an OAuth token) runs asynchronously in the background and schedules callbacks back onto the loop when ready.",
+          body: "Modern **Node.js 24 LTS & 26 Active LTS** run TypeScript natively via type stripping (`node src/server.ts`), ship a built-in SQLite module (`node:sqlite`), parse `.env` files natively (`process.loadEnvFile()`), and enable the timezone-aware **Temporal API** by default in Node 26. Instead of spawning one OS thread per HTTP request, Node coordinates async I/O on a single main thread driven by the Event Loop.",
         },
         {
           type: "prose",
@@ -261,12 +266,19 @@ export function parseCreateGroup(raw: unknown): CreateGroupInput {
 // Prefer node: prefix for Node built-ins or Web Standards for edge portability
 
 export async function sha256Hex(token: string): Promise<string> {
-  // Works identically in Node 20+, browsers, AND Cloudflare Workers
+  // Works identically in Node 24/26, browsers, AND Cloudflare Workers
   const bytes = new TextEncoder().encode(token);
   const digest = await crypto.subtle.digest("SHA-256", bytes);
   return Array.from(new Uint8Array(digest))
     .map((b) => b.toString(16).padStart(2, "0"))
     .join("");
+}
+
+// Explicit resource management (\`using\`) + native Temporal timestamps (Node 26 default)
+export function currentIsoUtc(): string {
+  return typeof Temporal !== "undefined"
+    ? Temporal.Now.instant().toString()
+    : new Date().toISOString();
 }
 
 // Streaming a large audio file avoids buffering the entire upload in RAM
@@ -287,14 +299,15 @@ export async function countStreamBytes(stream: ReadableStream<Uint8Array>): Prom
         },
         {
           type: "comparisonTable",
-          title: "Node.js API vs. Cloudflare Workers Web Standard",
-          headers: ["Concern", "Classic Node.js", "Edge-Native Standard (Preferred)"],
+          title: "Modern Node.js 24/26 vs. Cloudflare Workers Web Standard",
+          headers: ["Concern", "Modern Node.js (24 LTS / 26 LTS)", "Edge-Native Standard (Preferred)"],
           rows: [
-            ["HTTP Server", "node:http createServer(req, res)", "export default { fetch(req: Request): Promise<Response> }"],
-            ["Hashing / Randomness", "node:crypto createHash / randomBytes", "crypto.subtle.digest / crypto.getRandomValues"],
-            ["Binary Data", "Buffer.from(...) / Uint8Array", "Uint8Array / ArrayBuffer"],
-            ["Streaming Media", "fs.createReadStream()", "ReadableStream / Response(stream)"],
-            ["Config / Secrets", "process.env.MY_SECRET", "env.MY_SECRET (passed per request)"],
+            ["HTTP Server", "node:http or fetch-based server", "export default { fetch(req: Request): Promise<Response> }"],
+            ["Local SQLite", "node:sqlite (DatabaseSync, built-in)", "env.DB (Cloudflare D1 binding)"],
+            ["Hashing / Randomness", "node:crypto / globalThis.crypto", "crypto.subtle.digest / crypto.getRandomValues"],
+            ["Dates & Timezones", "Temporal API (default in Node 26)", "Temporal / ISO-8601 UTC strings"],
+            ["Streaming Media", "fs.createReadStream() / Web Streams", "ReadableStream / Response(stream)"],
+            ["Config / Secrets", "process.loadEnvFile() / process.env", "env.MY_SECRET (passed per request)"],
           ],
         },
       ],

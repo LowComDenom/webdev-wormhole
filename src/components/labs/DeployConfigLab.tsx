@@ -18,7 +18,7 @@ export function DeployConfigLab() {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "${appName || "relay-messaging"}",
   "main": "src/worker.ts",
-  "compatibility_date": "2026-10-01",
+  "compatibility_date": "2026-12-01",
   "compatibility_flags": ["nodejs_compat"],
   "d1_databases": [
     {
@@ -59,13 +59,14 @@ export default defineConfig({
 });`;
 
   const prismaSchema = `generator client {
-  provider = "prisma-client-js"
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
   runtime  = "cloudflare"
 }
 
 datasource db {
   provider = "postgresql"
-  url      = env("DATABASE_URL") // Prisma Postgres Accelerate URL
+  // Configured in prisma.config.ts in Prisma 7
 }
 
 model User {
@@ -84,6 +85,19 @@ model Message {
   createdAt      BigInt
   @@index([conversationId, createdAt(sort: Desc)])
 }`;
+
+  const prismaConfig = `import "dotenv/config";
+import { defineConfig, env } from "prisma/config";
+
+export default defineConfig({
+  schema: "prisma/schema.prisma",
+  migrations: {
+    path: "prisma/migrations",
+  },
+  datasource: {
+    url: env("DATABASE_URL"),
+  },
+});`;
 
   return (
     <div className="rounded-xl border border-border bg-card overflow-hidden">
@@ -132,6 +146,7 @@ model Message {
             <TabsTrigger value="wrangler">wrangler.jsonc</TabsTrigger>
             <TabsTrigger value="drizzle">drizzle.config.ts</TabsTrigger>
             <TabsTrigger value="prisma">prisma/schema.prisma</TabsTrigger>
+            <TabsTrigger value="prisma-config">prisma.config.ts</TabsTrigger>
           </TabsList>
           <TabsContent value="wrangler">
             <CodeBlock code={wranglerJsonc} language="json" filename="wrangler.jsonc" />
@@ -141,6 +156,9 @@ model Message {
           </TabsContent>
           <TabsContent value="prisma">
             <CodeBlock code={prismaSchema} language="prisma" filename="prisma/schema.prisma" />
+          </TabsContent>
+          <TabsContent value="prisma-config">
+            <CodeBlock code={prismaConfig} language="typescript" filename="prisma.config.ts" />
           </TabsContent>
         </Tabs>
       </div>

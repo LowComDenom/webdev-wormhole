@@ -125,6 +125,11 @@ export default {
               command: "npx wrangler secret put GITHUB_CLIENT_SECRET",
             },
             {
+              title: "Enable Read Replication & Time Travel",
+              detail: "Cloudflare D1 supports Global Read Replication (via the Sessions API) for low-latency reads near every user, plus 30-day point-in-time Time Travel backups out of the box.",
+              command: "npx wrangler d1 time-travel info relay-db",
+            },
+            {
               title: "Deploy to the Global Edge",
               detail: "Bundle TypeScript and publish your Worker worldwide.",
               command: "npx wrangler deploy",
@@ -140,7 +145,7 @@ export default {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "relay-messaging",
   "main": "src/worker.ts",
-  "compatibility_date": "2026-10-01",
+  "compatibility_date": "2026-12-01",
   "compatibility_flags": ["nodejs_compat"],
   "d1_databases": [
     {
@@ -181,8 +186,8 @@ export default {
       slug: "deploy-prisma-postgres-guide",
       moduleId: "mod-09",
       number: "9.3",
-      title: "Optional Path: Prisma Postgres on Cloudflare Workers",
-      subtitle: "Configure Prisma ORM with edge connection pooling and compare D1 SQLite vs. Prisma Postgres.",
+      title: "Optional Path: Prisma 7 Postgres on Cloudflare Workers",
+      subtitle: "Configure Prisma 7's Rust-free TypeScript client, prisma.config.ts, and edge connection pooling—then compare D1 SQLite vs. Prisma Postgres.",
       durationMinutes: 14,
       difficulty: "Advanced",
       relayFeatures: ["accounts", "direct-messages", "group-chats", "user-stats"],
@@ -191,24 +196,44 @@ export default {
         {
           type: "prose",
           id: "prisma-pg-edge",
-          heading: "Running PostgreSQL From Edge Isolates",
+          heading: "Running Prisma 7 & PostgreSQL From Edge Isolates",
           paragraphs: [
-            "Traditional PostgreSQL servers maintain a limited number of persistent TCP connections. When hundreds of Cloudflare Worker isolates spin up simultaneously, opening direct TCP sockets per request can exhaust Postgres quickly. Prisma Postgres solves this out of the box with built-in HTTP/edge connection pooling via Prisma Accelerate (or Cloudflare Hyperdrive for external Postgres).",
+            "Traditional PostgreSQL servers maintain a limited number of persistent TCP connections. When hundreds of Cloudflare Worker isolates spin up simultaneously, opening direct TCP sockets per request can exhaust Postgres quickly. Prisma Postgres solves this out of the box with built-in edge connection pooling (or Cloudflare Hyperdrive for external Postgres).",
+            "**Prisma 7** removes the legacy Rust query engine completely in favor of a **Rust-free TypeScript client** using the new `prisma-client` generator with an explicit `output` directory—cutting bundle size and cold starts on Workers. Datasource URLs and migration paths now live in `prisma.config.ts` instead of `schema.prisma`.",
           ],
         },
         {
           type: "code",
-          title: "prisma/schema.prisma for Relay",
+          title: "prisma.config.ts (Prisma 7 Configuration)",
+          filename: "prisma.config.ts",
+          language: "typescript",
+          code: `import "dotenv/config";
+import { defineConfig, env } from "prisma/config";
+
+export default defineConfig({
+  schema: "prisma/schema.prisma",
+  migrations: {
+    path: "prisma/migrations",
+  },
+  datasource: {
+    url: env("DATABASE_URL"), // Prisma Postgres pooled URL
+  },
+});`,
+        },
+        {
+          type: "code",
+          title: "prisma/schema.prisma (Prisma 7 Generator)",
           filename: "prisma/schema.prisma",
           language: "prisma",
           code: `generator client {
-  provider = "prisma-client-js"
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
   runtime  = "cloudflare"
 }
 
 datasource db {
   provider = "postgresql"
-  url      = env("DATABASE_URL") // Prisma Postgres pooled URL
+  // Connection URL is configured in prisma.config.ts in Prisma 7
 }
 
 model User {
@@ -264,9 +289,9 @@ model Attachment {
           rows: [
             ["Best Fit", "Zero-ops edge apps, read-heavy chat, single-file simplicity", "Complex Postgres extensions (pgvector, JSONB, PostGIS), large writes"],
             ["Full-Text Search", "Built-in FTS5 + bm25() triggers", "tsvector + GIN index / pg_trgm"],
-            ["Edge Latency", "Co-located with Workers, zero external TCP", "Pooled HTTP/Accelerate edge endpoint"],
+            ["Edge Latency", "Co-located with Workers + Global Read Replication", "Pooled edge endpoint / Hyperdrive"],
             ["Migrations", "wrangler d1 migrations apply", "npx prisma migrate deploy"],
-            ["ORM Ergonomics", "Raw SQL or Drizzle ORM", "Typed Prisma Client + Studio GUI"],
+            ["ORM Ergonomics", "Raw SQL or Drizzle ORM", "Rust-free Prisma 7 Client + prisma.config.ts"],
           ],
         },
       ],

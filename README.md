@@ -4,7 +4,7 @@
 
 An interactive fullstack web engineering teaching platform built with **React 19, TypeScript, Vite, Tailwind CSS v4, and shadcn/ui**, deployed to **GitHub Pages via GitHub Actions**.
 
-WebDev Wormhole teaches developers—including accessible TypeScript and Node.js primers—how to design, build, and deploy **Relay**, a Cloudflare Workers-native fullstack messaging application.
+WebDev Wormhole teaches developers—including accessible **TypeScript 6/7**, **Zod 4**, and **Node.js 24/26** primers—how to design, build, and deploy **Relay**, a Cloudflare Workers-native fullstack messaging application.
 
 ## What You Learn & Build (Relay)
 
@@ -20,10 +20,10 @@ WebDev Wormhole teaches developers—including accessible TypeScript and Node.js
 
 Switch stacks live anywhere in the site using the global **Stack Path** bar:
 
-- **Frontend**: React 19 · Svelte 5 (Runes) · SolidJS · Vue 3 · Angular 19
+- **Frontend**: React 19 · Svelte 5 (Runes) · SolidJS 2 · Vue 3.6 (Vapor Mode) · Angular 22 (Zoneless, Signal Forms, `httpResource`)
 - **Backend**: No Framework (Web Standard `URLPattern`) · Express 5
-- **Database**: Raw SQLite (FTS5) · Drizzle ORM · PostgreSQL (`tsvector`)
-- **Deployment**: Cloudflare Workers + D1 SQLite + R2 · Optional Prisma Postgres
+- **Database**: Raw SQLite (`STRICT` / FTS5 / `node:sqlite`) · Drizzle ORM · PostgreSQL (`tsvector`)
+- **Deployment**: Cloudflare Workers + D1 SQLite (Read Replication) + R2 · Optional Prisma 7 Postgres (`prisma.config.ts`)
 
 ## Interactive Labs
 

@@ -29,7 +29,7 @@ export const module02: CurriculumModule = {
           heading: "Why Normalize a Messaging Schema?",
           paragraphs: [
             "Relay models both 1-on-1 direct messages and 3+ person group chats using the exact same `conversations` + `conversation_members` junction table. That single design decision eliminates duplicated messaging logic: pagination, search, read receipts, and attachment queries work identically regardless of whether a thread has 2 participants or 200.",
-            "In SQLite, foreign key enforcement is OFF by default for historical compatibility—always run `PRAGMA foreign_keys = ON;` on every connection so `ON DELETE CASCADE` actually cleans up profiles, memberships, and attachments when a user or conversation is deleted.",
+            "In SQLite, foreign key enforcement is OFF by default for historical compatibility—always run `PRAGMA foreign_keys = ON;` on every connection so `ON DELETE CASCADE` actually cleans up profiles, memberships, and attachments when a user or conversation is deleted. For modern strict typing, you can also append `STRICT` to table definitions—and on **Node.js 24/26**, you can run SQLite locally with zero native packages using the built-in `node:sqlite` (`DatabaseSync`) module before deploying to Cloudflare D1.",
           ],
         },
         {

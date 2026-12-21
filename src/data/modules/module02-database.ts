@@ -6,7 +6,7 @@ export const module02: CurriculumModule = {
   title: "SQLite, Drizzle & PostgreSQL Deep Dive",
   shortTitle: "Database",
   description:
-    "Master fundamental database operations—DDL, constraints, CRUD, upserts, transactions, joins, keyset pagination, indexes, CTEs, window functions, and full-text search.",
+    "Build Relay's complete persistence layer—schema DDL, constraints, CRUD, upserts, atomic transactions, joins, keyset pagination, composite indexes, analytics CTEs/window functions, and full-text search.",
   accent: "cyan",
   icon: "Database",
   lessons: [
@@ -16,49 +16,73 @@ export const module02: CurriculumModule = {
       moduleId: "mod-02",
       number: "2.1",
       title: "Relational Modeling, DDL & Constraints",
-      subtitle: "Design Relay's normalized schema with primary/foreign keys, CHECK constraints, cascades, and WAL mode.",
+      subtitle:
+        "Design Relay's normalized schema with primary/foreign keys, ON DELETE CASCADE, CHECK/UNIQUE constraints, STRICT tables, and WAL mode.",
       durationMinutes: 16,
       difficulty: "Beginner",
       relayFeatures: ["accounts", "profiles", "direct-messages", "group-chats", "media-upload"],
       stackDimensions: ["database"],
       embeddedLab: "sql-workbench",
+      walkthrough: {
+        previousRecap:
+          "In Module 1 we scaffolded Relay, defined our shared TypeScript types and Zod 4 validators, and added portable crypto/stream utilities.",
+        buildGoal:
+          "Create Relay's core database schema (`users`, `profiles`, `conversations`, `conversation_members`, `messages`, `attachments`) using DDL constraints that protect data integrity automatically.",
+        milestoneAfter:
+          "Relay's database schema is ready to store accounts, profiles, 1-on-1 DMs, 3+ person groups, and media metadata—and you can query it live in the SQLite Workbench below.",
+        createdFiles: [
+          { path: "{dbInitFile}", note: "Core Relay relational tables, foreign keys, CHECK constraints, and composite message index." },
+        ],
+      },
       sections: [
         {
           type: "prose",
           id: "schema-design",
-          heading: "Why Normalize a Messaging Schema?",
+          heading: "DDL, Normalization & Database Constraints",
           paragraphs: [
-            "Relay models both 1-on-1 direct messages and 3+ person group chats using the exact same `conversations` + `conversation_members` junction table. That single design decision eliminates duplicated messaging logic: pagination, search, read receipts, and attachment queries work identically regardless of whether a thread has 2 participants or 200.",
-            "In SQLite, foreign key enforcement is OFF by default for historical compatibility—always run `PRAGMA foreign_keys = ON;` on every connection so `ON DELETE CASCADE` actually cleans up profiles, memberships, and attachments when a user or conversation is deleted. For modern strict typing, you can also append `STRICT` to table definitions—and on **Node.js 24/26**, you can run SQLite locally with zero native packages using the built-in `node:sqlite` (`DatabaseSync`) module before deploying to Cloudflare D1.",
+            "**DDL (Data Definition Language)** is the subset of SQL (`CREATE TABLE`, `ALTER TABLE`, `CREATE INDEX`) that defines the structure of your database rather than reading or writing rows. Good schema constraints let the database itself reject corrupt data—even if a bug slips past your API.",
+            "Relay **normalizes** both 1-on-1 direct messages and 3+ person group chats into the exact same `conversations` table plus a many-to-many **junction table** (`conversation_members`). That single decision eliminates duplicated messaging logic: pagination, search, authorization, and attachment queries work identically whether a thread has 2 people or 200.",
+            "In SQLite, foreign key enforcement is OFF by default for historical compatibility—always run `PRAGMA foreign_keys = ON;` on every connection so `ON DELETE CASCADE` cleans up profiles, memberships, and attachments automatically when a parent row is deleted. Turning on **WAL (`Write-Ahead Logging`)** mode lets multiple readers query SQLite concurrently while a write is in progress. On **Node.js 24/26**, you can run SQLite locally with zero native packages using `node:sqlite` (`DatabaseSync`) before deploying to Cloudflare D1.",
+          ],
+          bullets: [
+            "**`PRIMARY KEY`** — uniquely identifies every row (can be a composite key like `(conversation_id, user_id)` so a user cannot join the same group twice).",
+            "**`FOREIGN KEY ... REFERENCES ... ON DELETE CASCADE`** — links child rows to a parent row and automatically deletes orphans when the parent disappears.",
+            "**`UNIQUE` & `CHECK`** — enforce invariants like unique `@handle` names, non-empty file sizes (`byte_size > 0`), and valid enum values (`kind IN ('dm', 'group')`).",
           ],
         },
         {
           type: "diagram",
           diagramId: "er-schema",
           title: "Relay Entity-Relationship Schema",
-          caption: "Click any table to review its primary keys, foreign keys, and role in the messaging app.",
+          caption:
+            "Click any table to review its primary keys, foreign keys, and role in the messaging app.",
         },
         {
           type: "adaptiveCode",
-          title: "Creating Relay's Core Tables",
-          description: "Switch between Raw SQLite DDL, Drizzle ORM schema definitions, and PostgreSQL.",
+          title: "Step 1: Define Relay's Core Tables",
+          description:
+            "Switch between Raw SQLite DDL, Drizzle ORM TypeScript schemas, and PostgreSQL DDL.",
           dimension: "database",
           variants: {
             sqlite: {
               label: "Raw SQLite",
               language: "sql",
               filename: "migrations/0001_init.sql",
-              code: `PRAGMA foreign_keys = ON;
-PRAGMA journal_mode = WAL; -- allows concurrent readers + 1 writer
+              code: `-- Enable foreign key enforcement (required per SQLite connection!)
+PRAGMA foreign_keys = ON;
+-- Write-Ahead Logging lets concurrent reads happen without blocking writes
+PRAGMA journal_mode = WAL;
 
+-- Core identity table referenced by sessions, profiles, memberships, and messages
 CREATE TABLE users (
   id TEXT PRIMARY KEY,
-  email TEXT NOT NULL UNIQUE,
-  handle TEXT NOT NULL UNIQUE CHECK (length(handle) >= 2),
+  email TEXT NOT NULL UNIQUE,                                   -- Prevent duplicate accounts
+  handle TEXT NOT NULL UNIQUE CHECK (length(handle) >= 2),      -- Enforce min handle length
   role TEXT NOT NULL DEFAULT 'member' CHECK (role IN ('admin', 'member')),
   created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 
+-- 1-to-1 mutable profile table; deleting a user cascades and deletes their profile
 CREATE TABLE profiles (
   user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
   display_name TEXT NOT NULL,
@@ -68,6 +92,7 @@ CREATE TABLE profiles (
   updated_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 
+-- Unifies 1-on-1 DMs (title is NULL) and 3+ person group chats under one ID
 CREATE TABLE conversations (
   id TEXT PRIMARY KEY,
   kind TEXT NOT NULL CHECK (kind IN ('dm', 'group')),
@@ -76,6 +101,7 @@ CREATE TABLE conversations (
   created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 
+-- Many-to-many junction table: composite PRIMARY KEY prevents duplicate membership
 CREATE TABLE conversation_members (
   conversation_id TEXT NOT NULL REFERENCES conversations(id) ON DELETE CASCADE,
   user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -83,6 +109,7 @@ CREATE TABLE conversation_members (
   PRIMARY KEY (conversation_id, user_id)
 );
 
+-- Chat messages ordered by Unix epoch seconds for fast numeric cursor pagination
 CREATE TABLE messages (
   id TEXT PRIMARY KEY,
   conversation_id TEXT NOT NULL REFERENCES conversations(id) ON DELETE CASCADE,
@@ -91,34 +118,42 @@ CREATE TABLE messages (
   created_at INTEGER NOT NULL
 );
 
+-- Media metadata + searchable OCR/transcript text; actual binary lives in R2/disk
 CREATE TABLE attachments (
   id TEXT PRIMARY KEY,
   message_id TEXT NOT NULL REFERENCES messages(id) ON DELETE CASCADE,
   kind TEXT NOT NULL CHECK (kind IN ('image', 'audio')),
   filename TEXT NOT NULL,
   mime_type TEXT NOT NULL,
-  byte_size INTEGER NOT NULL CHECK (byte_size > 0),
+  byte_size INTEGER NOT NULL CHECK (byte_size > 0), -- Reject empty 0-byte uploads
   caption TEXT,
   ocr_text TEXT,
   transcript TEXT,
   storage_key TEXT NOT NULL
-);`,
+);
+
+-- Composite B-Tree index powering instant keyset pagination (explained in Lesson 2.3)
+CREATE INDEX idx_messages_conv_time ON messages(conversation_id, created_at DESC);`,
             },
             drizzle: {
               label: "Drizzle ORM",
               language: "typescript",
               filename: "src/db/schema.ts",
-              code: `import { sqliteTable, text, integer, primaryKey, index } from "drizzle-orm/sqlite-core";
+              code: `// Drizzle lets you define SQLite tables in TypeScript so queries are fully type-checked
+import { sqliteTable, text, integer, primaryKey, index } from "drizzle-orm/sqlite-core";
 import { sql } from "drizzle-orm";
 
+// Each sqliteTable("table_name", columns) maps 1-to-1 to a real SQL CREATE TABLE statement
 export const users = sqliteTable("users", {
   id: text("id").primaryKey(),
   email: text("email").notNull().unique(),
   handle: text("handle").notNull().unique(),
+  // Restricts the TS type to "admin" | "member" automatically
   role: text("role", { enum: ["admin", "member"] }).notNull().default("member"),
   createdAt: text("created_at").notNull().default(sql\`(datetime('now'))\`),
 });
 
+// 1-to-1 profile table referencing users.id with automatic cascade on delete
 export const profiles = sqliteTable("profiles", {
   userId: text("user_id")
     .primaryKey()
@@ -130,14 +165,16 @@ export const profiles = sqliteTable("profiles", {
   updatedAt: text("updated_at").notNull().default(sql\`(datetime('now'))\`),
 });
 
+// Conversations cover both DMs and 3+ person groups
 export const conversations = sqliteTable("conversations", {
   id: text("id").primaryKey(),
   kind: text("kind", { enum: ["dm", "group"] }).notNull(),
-  title: text("title"),
+  title: text("title"), // Nullable because 1-on-1 DMs derive their title from the peer
   createdBy: text("created_by").notNull().references(() => users.id),
   createdAt: text("created_at").notNull().default(sql\`(datetime('now'))\`),
 });
 
+// Third argument returns an array of table-level constraints (composite PK, indexes)
 export const conversationMembers = sqliteTable(
   "conversation_members",
   {
@@ -154,6 +191,7 @@ export const conversationMembers = sqliteTable(
   (table) => [primaryKey({ columns: [table.conversationId, table.userId] })]
 );
 
+// Messages table with a composite index on (conversation_id, created_at)
 export const messages = sqliteTable(
   "messages",
   {
@@ -172,7 +210,8 @@ export const messages = sqliteTable(
               label: "PostgreSQL",
               language: "sql",
               filename: "migrations/0001_init_pg.sql",
-              code: `CREATE TYPE user_role AS ENUM ('admin', 'member');
+              code: `-- PostgreSQL supports first-class named ENUM types and timezone-aware TIMESTAMPTZ
+CREATE TYPE user_role AS ENUM ('admin', 'member');
 CREATE TYPE conversation_kind AS ENUM ('dm', 'group');
 CREATE TYPE member_role AS ENUM ('owner', 'admin', 'member');
 CREATE TYPE attachment_kind AS ENUM ('image', 'audio');
@@ -180,11 +219,12 @@ CREATE TYPE attachment_kind AS ENUM ('image', 'audio');
 CREATE TABLE users (
   id TEXT PRIMARY KEY,
   email TEXT NOT NULL UNIQUE,
-  handle TEXT NOT NULL UNIQUE CHECK (char_length(handle) >= 2),
+  handle TEXT NOT NULL UNIQUE CHECK (char_length(handle) >= 2), -- char_length counts Unicode chars
   role user_role NOT NULL DEFAULT 'member',
-  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()                  -- Always store UTC timestamps
 );
 
+-- 1-to-1 profile row automatically removed if the parent user is deleted
 CREATE TABLE profiles (
   user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
   display_name TEXT NOT NULL,
@@ -202,6 +242,7 @@ CREATE TABLE conversations (
   created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
+-- Composite PRIMARY KEY guarantees one membership row per (conversation, user)
 CREATE TABLE conversation_members (
   conversation_id TEXT NOT NULL REFERENCES conversations(id) ON DELETE CASCADE,
   user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -209,6 +250,7 @@ CREATE TABLE conversation_members (
   PRIMARY KEY (conversation_id, user_id)
 );
 
+-- BIGINT holds millisecond or second Unix timestamps safely past year 2038
 CREATE TABLE messages (
   id TEXT PRIMARY KEY,
   conversation_id TEXT NOT NULL REFERENCES conversations(id) ON DELETE CASCADE,
@@ -217,6 +259,7 @@ CREATE TABLE messages (
   created_at BIGINT NOT NULL
 );
 
+-- Composite B-Tree index for instant newest-first thread pagination
 CREATE INDEX idx_messages_conv_time ON messages(conversation_id, created_at DESC);`,
             },
           },
@@ -243,31 +286,44 @@ CREATE INDEX idx_messages_conv_time ON messages(conversation_id, created_at DESC
       moduleId: "mod-02",
       number: "2.2",
       title: "CRUD, Upserts, RETURNING & Transactions",
-      subtitle: "Write injection-proof parameterized queries and atomic multi-table operations.",
-      durationMinutes: 14,
+      subtitle:
+        "Implement Relay's profile upsert and atomic 3+ person group creation with injection-proof parameterized queries and ACID safety.",
+      durationMinutes: 15,
       difficulty: "Beginner",
       relayFeatures: ["accounts", "profiles", "group-chats"],
       stackDimensions: ["database"],
+      walkthrough: {
+        previousRecap:
+          "In Lesson 2.1 we created Relay's core relational tables and constraints.",
+        buildGoal:
+          "Write our first database write helpers (`upsertProfile` and `createGroup`) using parameterized bindings, `ON CONFLICT DO UPDATE`, `RETURNING`, and multi-table transactions.",
+        milestoneAfter:
+          "Relay can safely create or update user profiles in one query and create 3+ person groups atomically without leaving orphaned rows.",
+        createdFiles: [
+          { path: "{dbQueriesFile}", note: "Parameterized profile upsert and atomic 3+ person group creation queries." },
+        ],
+      },
       sections: [
         {
           type: "prose",
-          id: "transactions",
-          heading: "Why Creating a Group Chat Needs a Transaction",
+          id: "crud-upserts-acid",
+          heading: "CRUD, Upserts, Parameterized Queries & ACID Transactions",
           paragraphs: [
-            "Creating a group conversation touches two tables: inserting the row in `conversations` and inserting 3+ rows in `conversation_members`. Without a transaction, a crash or constraint error halfway through would leave an orphaned empty group with zero members.",
-            "Wrapping both writes in an ACID transaction (`BEGIN ... COMMIT`, with `ROLLBACK` on error) guarantees all-or-nothing durability. On Cloudflare D1, `db.batch([...])` executes statements inside a single implicit atomic transaction!",
+            "**CRUD** stands for the four fundamental data operations: **C**reate (`INSERT`), **R**ead (`SELECT`), **U**pdate (`UPDATE`), and **D**elete (`DELETE`). Never interpolate user input directly into SQL strings (`VALUES ('${bio}')`)—an attacker typing `'); DROP TABLE users; --` would execute arbitrary SQL (**SQL injection**). Instead, pass placeholders (`?` in SQLite or `$1` in Postgres) and bind user values separately.",
+            "An **Upsert** (*Update or Insert*, written `INSERT ... ON CONFLICT(user_id) DO UPDATE`) atomically creates a row if it does not exist or updates it if it already does—with `excluded.<col>` referring to the incoming values you tried to insert. Appending **`RETURNING *`** hands back the saved row immediately so you avoid a second `SELECT` round-trip.",
+            "Creating a 3+ person group touches two tables (`conversations` and `conversation_members`). Wrapping those writes in an **ACID transaction** (**A**tomicity, **C**onsistency, **I**solation, **D**urability via `BEGIN ... COMMIT` / `ROLLBACK`) guarantees either *every* statement succeeds or *none* of them take effect. On Cloudflare D1, `db.batch([...])` executes all statements inside a single implicit atomic transaction.",
           ],
         },
         {
           type: "adaptiveCode",
-          title: "Atomic Group Creation + Profile Upsert",
+          title: "Step 1: Implement Profile Upsert & Atomic Group Creation",
           dimension: "database",
           variants: {
             sqlite: {
               label: "Raw SQLite",
               language: "typescript",
               filename: "src/db/queries.ts",
-              code: `// 1) Profile UPSERT using ON CONFLICT + RETURNING
+              code: `// 1) Profile UPSERT: inserts on first login, updates on subsequent edits—in ONE round-trip
 export async function upsertProfile(db: D1Database, input: {
   userId: string; displayName: string; bio: string; statusText: string;
 }) {
@@ -275,32 +331,41 @@ export async function upsertProfile(db: D1Database, input: {
     .prepare(\`
       INSERT INTO profiles (user_id, display_name, bio, status_text, updated_at)
       VALUES (?, ?, ?, ?, datetime('now'))
+      -- If user_id already exists, overwrite with the incoming ("excluded") values
       ON CONFLICT(user_id) DO UPDATE SET
         display_name = excluded.display_name,
         bio = excluded.bio,
         status_text = excluded.status_text,
         updated_at = datetime('now')
+      -- Return the saved row directly so we don't need a second SELECT query
       RETURNING *;
     \`)
+    // Positional '?' binding protects against SQL injection
     .bind(input.userId, input.displayName, input.bio, input.statusText)
     .first();
 }
 
-// 2) Atomic 3+ person group creation using D1 batch (implicit transaction)
+// 2) Atomic 3+ person group creation using D1 batch (runs inside an implicit transaction)
 export async function createGroup(db: D1Database, title: string, ownerId: string, otherIds: string[]) {
+  // Deduplicate member IDs so the creator isn't inserted twice
   const uniqueMembers = Array.from(new Set([ownerId, ...otherIds]));
   if (uniqueMembers.length < 3) {
     throw new Error("Groups require at least 3 distinct members.");
   }
-  const convId = crypto.randomUUID();
+
+  const convId = crypto.randomUUID(); // Generate a globally unique conversation ID
   const stmts = [
+    // Statement 1: create the group conversation row
     db.prepare(\`INSERT INTO conversations (id, kind, title, created_by) VALUES (?, 'group', ?, ?)\`)
       .bind(convId, title, ownerId),
+    // Statements 2..N: add every participant to the junction table with their role
     ...uniqueMembers.map((uid) =>
       db.prepare(\`INSERT INTO conversation_members (conversation_id, user_id, member_role) VALUES (?, ?, ?)\`)
         .bind(convId, uid, uid === ownerId ? "owner" : "member")
     ),
   ];
+
+  // If ANY insert fails (e.g., invalid user_id FK), D1 rolls back the entire batch
   await db.batch(stmts);
   return { id: convId, memberCount: uniqueMembers.length };
 }`,
@@ -312,30 +377,34 @@ export async function createGroup(db: D1Database, title: string, ownerId: string
               code: `import { sql } from "drizzle-orm";
 import { conversations, conversationMembers, profiles } from "./schema";
 
+// 1) Type-safe Drizzle UPSERT: column names are checked at compile time
 export async function upsertProfile(db: DrizzleD1, input: {
   userId: string; displayName: string; bio: string; statusText: string;
 }) {
+  // Destructure the single returned row from .returning()
   const [row] = await db
     .insert(profiles)
     .values({ ...input })
     .onConflictDoUpdate({
-      target: profiles.userId,
+      target: profiles.userId, // Unique/PK column that triggers the update branch
       set: {
         displayName: input.displayName,
         bio: input.bio,
         statusText: input.statusText,
-        updatedAt: sql\`datetime('now')\`,
+        updatedAt: sql\`datetime('now')\`, // Raw SQL expression for server-side timestamp
       },
     })
     .returning();
   return row;
 }
 
+// 2) Atomic multi-table insert wrapped inside db.transaction()
 export async function createGroup(db: DrizzleD1, title: string, ownerId: string, otherIds: string[]) {
   const uniqueMembers = Array.from(new Set([ownerId, ...otherIds]));
   if (uniqueMembers.length < 3) throw new Error("Groups require at least 3 members.");
   const convId = crypto.randomUUID();
 
+  // If any query inside \`tx\` throws, Drizzle automatically issues ROLLBACK
   await db.transaction(async (tx) => {
     await tx.insert(conversations).values({ id: convId, kind: "group", title, createdBy: ownerId });
     await tx.insert(conversationMembers).values(
@@ -353,9 +422,10 @@ export async function createGroup(db: DrizzleD1, title: string, ownerId: string,
               label: "PostgreSQL",
               language: "sql",
               filename: "src/db/queries.pg.sql",
-              code: `-- 1) Safe parameterized upsert returning the updated profile
+              code: `-- 1) Parameterized upsert ($1..$4) returning the updated profile in one round-trip
 INSERT INTO profiles (user_id, display_name, bio, status_text, updated_at)
 VALUES ($1, $2, $3, $4, now())
+-- EXCLUDED holds the proposed row values that conflicted with an existing user_id
 ON CONFLICT (user_id) DO UPDATE SET
   display_name = EXCLUDED.display_name,
   bio = EXCLUDED.bio,
@@ -363,15 +433,19 @@ ON CONFLICT (user_id) DO UPDATE SET
   updated_at = now()
 RETURNING user_id, display_name, bio, status_text, updated_at;
 
--- 2) Atomic transaction creating a 3+ member group
+-- 2) Explicit ACID transaction creating a 3+ member group all-or-nothing
 BEGIN;
 INSERT INTO conversations (id, kind, title, created_by)
 VALUES ($1, 'group', $2, $3);
 
+-- unnest() expands a Postgres text[] array parameter ($4) into rows in a single statement
 INSERT INTO conversation_members (conversation_id, user_id, role)
-SELECT $1, member_id, CASE WHEN member_id = $3 THEN 'owner'::member_role ELSE 'member'::member_role END
+SELECT
+  $1,
+  member_id,
+  CASE WHEN member_id = $3 THEN 'owner'::member_role ELSE 'member'::member_role END
 FROM unnest($4::text[]) AS member_id;
-COMMIT;`,
+COMMIT; -- Persists both inserts atomically; any error aborts the whole block`,
             },
           },
         },
@@ -397,46 +471,62 @@ COMMIT;`,
       moduleId: "mod-02",
       number: "2.3",
       title: "Joins, Keyset Pagination & Composite Indexes",
-      subtitle: "Fetch chat history in constant time and inspect query plans with EXPLAIN QUERY PLAN.",
+      subtitle:
+        "Fetch paginated Relay chat history with INNER/LEFT joins, composite B-Tree indexes, and EXPLAIN QUERY PLAN.",
       durationMinutes: 15,
       difficulty: "Intermediate",
       relayFeatures: ["direct-messages", "group-chats"],
       stackDimensions: ["database"],
+      walkthrough: {
+        previousRecap:
+          "In Lesson 2.2 we added profile upserts and atomic group creation writes.",
+        buildGoal:
+          "Write Relay's chat-history query joining `messages`, `users`, `profiles`, and `attachments` with constant-time keyset pagination.",
+        milestoneAfter:
+          "Relay can fetch infinite-scroll DM and group chat pages in sub-millisecond time without scanning old history.",
+        createdFiles: [
+          { path: "{dbThreadFile}", note: "Keyset-paginated chat history query joining sender profiles and optional attachments." },
+        ],
+      },
       sections: [
         {
           type: "prose",
-          id: "keyset-vs-offset",
-          heading: "Why Keyset (Cursor) Pagination Beats OFFSET",
+          id: "joins-and-indexes",
+          heading: "INNER JOIN vs. LEFT JOIN, Keyset Cursors & Composite Indexes",
           paragraphs: [
-            "`LIMIT 30 OFFSET 9000` forces the database to scan and discard 9,000 rows on every page scroll—and shifts messages awkwardly whenever a new message arrives. Keyset pagination uses the last seen timestamp (and tie-breaking `id`) as a cursor: `WHERE conversation_id = ? AND created_at < ? ORDER BY created_at DESC LIMIT 30`.",
-            "Paired with a composite index on `(conversation_id, created_at DESC)`, SQLite jumps directly to the cursor inside the B-Tree and reads only the 30 rows it needs.",
+            "An **`INNER JOIN`** returns only rows that have a match in *both* tables—perfect for joining `messages` to `users` and `profiles`, because every message always has a sender. A **`LEFT JOIN`** keeps *every* row from the left table (`messages`) even when no matching row exists on the right (`attachments`), filling the attachment columns with `NULL` for text-only messages.",
+            "`LIMIT 30 OFFSET 9000` forces the database to scan and discard 9,000 rows on every scroll—and causes duplicate messages whenever a new message arrives. **Keyset (cursor) pagination** instead asks for rows older than the last seen timestamp: `WHERE conversation_id = ? AND created_at < ? ORDER BY created_at DESC LIMIT 30`.",
+            "Our **composite B-Tree index** `idx_messages_conv_time(conversation_id, created_at DESC)` sorts rows first by `conversation_id` and within each conversation by newest `created_at`. Because of the **leftmost-prefix rule**, SQLite jumps straight to the exact conversation and timestamp cursor in $O(\\log N)$ time. Running `EXPLAIN QUERY PLAN` verifies you see `SEARCH messages USING INDEX` rather than a slow full-table `SCAN messages`.",
           ],
         },
         {
           type: "adaptiveCode",
-          title: "Paginated Group Thread with Sender Profile & Attachment Joins",
+          title: "Step 1: Query a Paginated Chat Thread",
           dimension: "database",
           variants: {
             sqlite: {
               label: "Raw SQLite",
               language: "sql",
               filename: "queries/thread-page.sql",
-              code: `-- Verify index usage with: EXPLAIN QUERY PLAN <query>
+              code: `-- Prefix with EXPLAIN QUERY PLAN to confirm idx_messages_conv_time is used (no full SCAN)
 SELECT
   m.id,
   m.body,
   m.created_at,
-  u.handle AS sender_handle,
-  p.display_name AS sender_name,
+  u.handle AS sender_handle,       -- Sender's unique @handle
+  p.display_name AS sender_name,   -- Sender's editable display name
   p.accent_color,
-  a.id AS attachment_id,
+  a.id AS attachment_id,           -- NULL for text-only messages thanks to LEFT JOIN
   a.kind AS attachment_kind,
   a.filename
 FROM messages m
+-- INNER JOIN: every message is guaranteed to have a valid sender and profile
 INNER JOIN users u ON u.id = m.sender_id
 INNER JOIN profiles p ON p.user_id = u.id
+-- LEFT JOIN: keep text-only messages that have 0 attachments
 LEFT JOIN attachments a ON a.message_id = m.id
 WHERE m.conversation_id = ?
+  -- Cursor condition: pass NULL for the newest page, or the oldest seen timestamp for older pages
   AND (? IS NULL OR m.created_at < ?)
 ORDER BY m.created_at DESC
 LIMIT 30;`,
@@ -445,22 +535,26 @@ LIMIT 30;`,
               label: "Drizzle ORM",
               language: "typescript",
               filename: "src/db/messages.ts",
-              code: `import { and, desc, eq, lt } from "drizzle-orm";
+              code: `// Drizzle query helpers map directly to SQL operators (=, <, AND, DESC)
+import { and, desc, eq, lt } from "drizzle-orm";
 import { messages, users, profiles } from "./schema";
 
 export async function getMessagePage(
   db: DrizzleD1,
   conversationId: string,
-  beforeTimestamp?: number,
+  beforeTimestamp?: number, // Optional keyset cursor (oldest timestamp from previous page)
   limit = 30
 ) {
+  // Build WHERE filters dynamically—always scope to one conversation
   const conditions = [eq(messages.conversationId, conversationId)];
   if (beforeTimestamp !== undefined) {
+    // Only fetch messages strictly older than the cursor
     conditions.push(lt(messages.createdAt, beforeTimestamp));
   }
 
   return db
     .select({
+      // Explicit projection returns a tightly typed object (no SELECT * surprises)
       id: messages.id,
       body: messages.body,
       createdAt: messages.createdAt,
@@ -472,7 +566,7 @@ export async function getMessagePage(
     .innerJoin(users, eq(users.id, messages.senderId))
     .innerJoin(profiles, eq(profiles.userId, users.id))
     .where(and(...conditions))
-    .orderBy(desc(messages.createdAt))
+    .orderBy(desc(messages.createdAt)) // Matches idx_messages_conv_time sort order
     .limit(limit);
 }`,
             },
@@ -480,16 +574,18 @@ export async function getMessagePage(
               label: "PostgreSQL",
               language: "sql",
               filename: "queries/thread-page.pg.sql",
-              code: `SELECT
+              code: `-- Postgres can aggregate multiple attachments per message into a clean JSON array
+SELECT
   m.id,
   m.body,
   m.created_at,
   u.handle AS sender_handle,
   p.display_name AS sender_name,
+  -- COALESCE converts NULL (no attachments) into an empty JSON array '[]'
   COALESCE(
     json_agg(
       json_build_object('id', a.id, 'kind', a.kind, 'filename', a.filename)
-    ) FILTER (WHERE a.id IS NOT NULL),
+    ) FILTER (WHERE a.id IS NOT NULL), -- Skip the NULL row produced by LEFT JOIN
     '[]'::json
   ) AS attachments
 FROM messages m
@@ -497,6 +593,7 @@ JOIN users u ON u.id = m.sender_id
 JOIN profiles p ON p.user_id = u.id
 LEFT JOIN attachments a ON a.message_id = m.id
 WHERE m.conversation_id = $1
+  -- Explicit ::bigint cast lets Postgres plan the cursor comparison cleanly
   AND ($2::bigint IS NULL OR m.created_at < $2::bigint)
 GROUP BY m.id, u.handle, p.display_name
 ORDER BY m.created_at DESC
@@ -526,42 +623,60 @@ LIMIT 30;`,
       moduleId: "mod-02",
       number: "2.4",
       title: "Analytics for User Statistics: CTEs & Window Functions",
-      subtitle: "Compute leaderboards, response times, and media totals inside the database.",
-      durationMinutes: 15,
+      subtitle:
+        "Power Relay's User Statistics dashboard inside SQL using GROUP BY, CTEs (WITH), and Window Functions (LAG & RANK).",
+      durationMinutes: 16,
       difficulty: "Intermediate",
       relayFeatures: ["user-stats"],
       stackDimensions: ["database"],
+      walkthrough: {
+        previousRecap:
+          "In Lesson 2.3 we wrote Relay's paginated chat history query using joins and a composite index.",
+        buildGoal:
+          "Build Relay's single-round-trip analytics query computing messages sent, media uploaded, average reply latency, and team leaderboard rank.",
+        milestoneAfter:
+          "Relay's User Statistics backend query is complete and ready to feed the frontend dashboard in Module 5.3.",
+        createdFiles: [
+          { path: "{dbStatsFile}", note: "CTE + Window Function analytics query powering Relay's User Statistics dashboard." },
+        ],
+      },
       sections: [
         {
           type: "prose",
           id: "sql-analytics",
-          heading: "Push Aggregations to SQL, Not JavaScript Loops",
+          heading: "CTEs (`WITH`) & Window Functions (`OVER`, `LAG`, `RANK`)",
           paragraphs: [
-            "Downloading 50,000 messages into a Cloudflare Worker just to count how many each user sent wastes memory, CPU budget, and egress latency. SQL Common Table Expressions (`WITH`) and window functions (`LAG`, `RANK`, `ROW_NUMBER`) let SQLite or PostgreSQL compute Relay's entire statistics dashboard in a single round-trip.",
+            "Downloading 50,000 messages into a Cloudflare Worker just to count how many each user sent wastes memory, CPU time, and egress bandwidth. Pushing analytics directly into SQL computes the entire dashboard in milliseconds.",
+            "A **CTE (Common Table Expression)** introduced with `WITH name AS (...)` defines a readable, named temporary result set that lives only for the duration of one query—breaking complex analytics into clean, testable steps.",
+            "A **Window Function** (`FUNC() OVER (PARTITION BY ... ORDER BY ...)`) calculates a value across a sliding group of related rows *without collapsing them* the way `GROUP BY` does. In Relay, `LAG(created_at) OVER (PARTITION BY conversation_id ORDER BY created_at)` peeks at the *previous* message's timestamp inside the exact same thread so we can measure real reply latency (`created_at - prev_ts`), and `RANK() OVER (ORDER BY message_count DESC)` assigns leaderboard positions cleanly.",
           ],
         },
         {
           type: "adaptiveCode",
-          title: "User Leaderboard & Average Reply Time Query",
+          title: "Step 1: Compute User Leaderboard & Average Reply Time",
           dimension: "database",
           variants: {
             sqlite: {
               label: "Raw SQLite",
               language: "sql",
               filename: "queries/user-stats.sql",
-              code: `WITH message_gaps AS (
+              code: `-- CTE #1: For each message, peek at the previous message in the SAME conversation
+WITH message_gaps AS (
   SELECT
     conversation_id,
     sender_id,
     created_at,
+    -- PARTITION BY isolates each chat thread; ORDER BY walks chronologically
     LAG(created_at) OVER (PARTITION BY conversation_id ORDER BY created_at) AS prev_ts,
     LAG(sender_id)  OVER (PARTITION BY conversation_id ORDER BY created_at) AS prev_sender
   FROM messages
 ),
+-- CTE #2: Count total unique messages and attachments per user
 user_totals AS (
   SELECT
     u.id,
     u.handle,
+    -- DISTINCT prevents attachments from multiplying the message count on LEFT JOIN
     COUNT(DISTINCT m.id) AS message_count,
     COUNT(DISTINCT a.id) AS attachment_count
   FROM users u
@@ -569,12 +684,15 @@ user_totals AS (
   LEFT JOIN attachments a ON a.message_id = m.id
   GROUP BY u.id
 )
+-- Final projection combining totals, average reply delay, and leaderboard rank
 SELECT
   t.handle,
   t.message_count,
   t.attachment_count,
+  -- Only measure reply time when the previous message came from a DIFFERENT user
   ROUND(AVG(CASE WHEN g.prev_sender IS NOT NULL AND g.prev_sender != t.id
                  THEN g.created_at - g.prev_ts END), 1) AS avg_reply_sec,
+  -- Assign rank 1 to the most active sender
   RANK() OVER (ORDER BY t.message_count DESC) AS activity_rank
 FROM user_totals t
 LEFT JOIN message_gaps g ON g.sender_id = t.id
@@ -587,18 +705,21 @@ ORDER BY activity_rank ASC;`,
               filename: "src/db/stats.ts",
               code: `import { sql } from "drizzle-orm";
 
+// Explicit TypeScript interface matching the SQL column aliases below
 export interface UserStatRow {
   handle: string;
   messageCount: number;
   attachmentCount: number;
-  avgReplySec: number | null;
+  avgReplySec: number | null; // NULL if the user hasn't replied to anyone yet
   activityRank: number;
 }
 
+// Drizzle's sql\`\` escape hatch lets you run advanced CTEs & window functions with typed output
 export async function getUserStats(db: DrizzleD1): Promise<UserStatRow[]> {
   const result = await db.all<UserStatRow>(sql\`
     WITH gaps AS (
       SELECT sender_id, created_at,
+        -- Window functions inspect the previous message inside each conversation
         LAG(created_at) OVER (PARTITION BY conversation_id ORDER BY created_at) AS prev_ts,
         LAG(sender_id)  OVER (PARTITION BY conversation_id ORDER BY created_at) AS prev_sender
       FROM messages
@@ -623,7 +744,8 @@ export async function getUserStats(db: DrizzleD1): Promise<UserStatRow[]> {
               label: "PostgreSQL",
               language: "sql",
               filename: "queries/user-stats.pg.sql",
-              code: `WITH gaps AS (
+              code: `-- CTE computing inter-message timestamps inside each thread
+WITH gaps AS (
   SELECT
     sender_id,
     created_at,
@@ -635,7 +757,9 @@ SELECT
   u.handle,
   COUNT(DISTINCT m.id) AS message_count,
   COUNT(DISTINCT a.id) AS attachment_count,
+  -- Postgres supports clean FILTER (WHERE ...) syntax on aggregates instead of CASE
   ROUND(AVG(g.created_at - g.prev_ts) FILTER (WHERE g.prev_sender <> u.id), 1) AS avg_reply_sec,
+  -- DENSE_RANK avoids gaps in rank numbers when two users tie
   DENSE_RANK() OVER (ORDER BY COUNT(DISTINCT m.id) DESC) AS activity_rank
 FROM users u
 LEFT JOIN messages m ON m.sender_id = u.id
@@ -668,48 +792,64 @@ ORDER BY activity_rank ASC;`,
       moduleId: "mod-02",
       number: "2.5",
       title: "Database Full-Text Search: FTS5 & tsvector",
-      subtitle: "Keep message bodies and attachment text indexed directly inside SQLite and PostgreSQL.",
-      durationMinutes: 14,
+      subtitle:
+        "Add inverted-index search tables, sync triggers, BM25 ranking, and snippet extraction across message bodies and attachment text.",
+      durationMinutes: 15,
       difficulty: "Advanced",
       relayFeatures: ["group-search", "media-upload"],
       stackDimensions: ["database"],
+      walkthrough: {
+        previousRecap:
+          "In Lesson 2.4 we added Relay's SQL analytics query for User Statistics.",
+        buildGoal:
+          "Create Relay's full-text search index combining message text, attachment filenames, and extracted OCR/transcript text, kept up to date automatically.",
+        milestoneAfter:
+          "Relay's database layer is 100% complete—ready for Module 3's HTTP API routes to read, write, and search it.",
+        createdFiles: [
+          { path: "{dbFtsFile}", note: "Full-text search virtual table / tsvector index covering message text and attachment metadata." },
+        ],
+      },
       sections: [
         {
           type: "prose",
           id: "db-fts",
-          heading: "Why LIKE '%query%' Breaks at Scale",
+          heading: "Inverted Indexes, Sync Triggers & Weighted Relevance",
           paragraphs: [
-            "A wildcard `LIKE '%hibernation%'` query cannot use a normal B-Tree index—it scans every single message row and cannot rank results by relevance or match word stems. SQLite solves this natively with `FTS5` (an inverted index with built-in Okapi BM25 ranking), while PostgreSQL uses `tsvector` + GIN indexes.",
+            "A wildcard `LIKE '%hibernation%'` query cannot use a normal B-Tree index—it scans every row in the table and cannot rank relevance or match word stems (`hibernating` vs `hibernation`). Full-text search solves this with an **inverted index**: a lookup map from each stemmed word directly to the list of message IDs containing it.",
+            "SQLite's built-in **`FTS5`** virtual table builds an inverted index automatically, scores hits with **Okapi BM25**, and extracts highlighted previews with `snippet()`. Adding an `AFTER INSERT` **trigger** keeps the FTS5 table synchronized automatically whenever new messages arrive. In PostgreSQL, **`tsvector`** columns paired with **`setweight(..., 'A'|'B'|'C')`** and a **GIN (Generalized Inverted Index)** deliver the same speed and multi-field weighting.",
           ],
         },
         {
           type: "adaptiveCode",
-          title: "Indexing Message Text + Attachment Metadata",
+          title: "Step 1: Index Message Bodies & Attachment Metadata",
           dimension: "database",
           variants: {
             sqlite: {
               label: "Raw SQLite (FTS5)",
               language: "sql",
               filename: "migrations/0002_fts5.sql",
-              code: `CREATE VIRTUAL TABLE search_index USING fts5(
-  message_id UNINDEXED,
-  conversation_id UNINDEXED,
-  body,
-  filename,
-  attachment_text,
-  tokenize = 'porter unicode61'
+              code: `-- Virtual table storing an inverted index across message text and attachment content
+CREATE VIRTUAL TABLE search_index USING fts5(
+  message_id UNINDEXED,        -- Stored for joining back to messages, not tokenized
+  conversation_id UNINDEXED,   -- Used to scope search to a single group or DM
+  body,                        -- Column 2: chat message text
+  filename,                    -- Column 3: attachment filename (e.g. oauth-pkce-diagram.png)
+  attachment_text,             -- Column 4: combined image OCR, caption, and audio transcript
+  tokenize = 'porter unicode61' -- Porter stemmer matches "hibernating" when searching "hibernate"
 );
 
--- Keep index synced automatically whenever a message is inserted
+-- Database trigger: whenever a message row is inserted, automatically mirror it into FTS5
 CREATE TRIGGER trg_messages_fts_ai AFTER INSERT ON messages BEGIN
   INSERT INTO search_index (message_id, conversation_id, body, filename, attachment_text)
   VALUES (new.id, new.conversation_id, new.body, '', '');
 END;
 
--- Weighted BM25 search inside a single group (lower bm25() = better match!)
+-- Weighted BM25 search scoped to one group (note: in SQLite FTS5, LOWER/more negative bm25() = stronger hit!)
 SELECT
   message_id,
+  -- Extract a 12-token preview around the hit wrapped in [brackets]
   snippet(search_index, 2, '[', ']', '...', 12) AS body_snippet,
+  -- Column weights align with table columns: (msg_id=0, conv_id=0, body=1.0, filename=1.35, attachment=1.5)
   bm25(search_index, 0.0, 0.0, 1.0, 1.35, 1.5) AS rank
 FROM search_index
 WHERE conversation_id = ?
@@ -723,12 +863,13 @@ LIMIT 25;`,
               filename: "src/db/search.ts",
               code: `import { sql } from "drizzle-orm";
 
+// Safely wrap user input into FTS5 prefix terms so special characters can't cause syntax errors
 export async function searchConversationFts(
   db: DrizzleD1,
   conversationId: string,
   userQuery: string
 ) {
-  // Escape FTS5 special operators before passing user input
+  // Split into words, escape embedded quotes, and append '*' for prefix matching
   const safeQuery = userQuery
     .trim()
     .split(/\\s+/)
@@ -738,10 +879,12 @@ export async function searchConversationFts(
 
   if (!safeQuery) return [];
 
+  // Drizzle's sql\`\` template binds parameters safely even inside raw FTS5 queries
   return db.all<{ messageId: string; bodySnippet: string; rank: number }>(sql\`
     SELECT
       message_id AS messageId,
       snippet(search_index, 2, '<mark>', '</mark>', '...', 14) AS bodySnippet,
+      -- Weight attachment text (1.5) and filenames (1.35) higher than body (1.0)
       bm25(search_index, 0.0, 0.0, 1.0, 1.35, 1.5) AS rank
     FROM search_index
     WHERE conversation_id = \${conversationId}
@@ -755,11 +898,11 @@ export async function searchConversationFts(
               label: "PostgreSQL (tsvector)",
               language: "sql",
               filename: "migrations/0002_fts_pg.sql",
-              code: `ALTER TABLE messages ADD COLUMN search_vec tsvector;
-
+              code: `-- Add a pre-tokenized tsvector column and a GIN (Generalized Inverted) index
+ALTER TABLE messages ADD COLUMN search_vec tsvector;
 CREATE INDEX idx_messages_search_gin ON messages USING GIN (search_vec);
 
--- Weight attachment OCR/transcripts (A) higher than filename (B) and body (C)
+-- Populate weighted vectors: Weight A (highest) = OCR/transcript, B = filename, C = message body
 UPDATE messages m
 SET search_vec =
   setweight(to_tsvector('english', COALESCE(m.body, '')), 'C') ||
@@ -771,11 +914,12 @@ SET search_vec =
     FROM attachments WHERE message_id = m.id
   ), '')), 'A');
 
+-- websearch_to_tsquery parses natural Google-like queries safely without throwing syntax errors
 SELECT id, ts_rank_cd(search_vec, websearch_to_tsquery('english', $2)) AS rank
 FROM messages
 WHERE conversation_id = $1
-  AND search_vec @@ websearch_to_tsquery('english', $2)
-ORDER BY rank DESC
+  AND search_vec @@ websearch_to_tsquery('english', $2) -- @@ checks inverted index match
+ORDER BY rank DESC -- In Postgres, HIGHER ts_rank_cd() means stronger match
 LIMIT 25;`,
             },
           },

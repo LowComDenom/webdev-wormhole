@@ -46,7 +46,9 @@ export function LessonRenderer({ lesson }: { lesson: Lesson }) {
           case "prose":
             return (
               <section key={section.id} id={section.id} className="space-y-3 scroll-mt-24">
-                <h2 className="text-xl font-bold tracking-tight">{section.heading}</h2>
+                <h2 className="text-xl font-bold tracking-tight">
+                  {renderInlineText(section.heading)}
+                </h2>
                 {section.paragraphs.map((p, i) => (
                   <p key={i} className="text-[15px] leading-relaxed text-foreground/90">
                     {renderInlineText(p)}

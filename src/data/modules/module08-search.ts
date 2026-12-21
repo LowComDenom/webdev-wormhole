@@ -6,7 +6,7 @@ export const module08: CurriculumModule = {
   title: "Search Algorithms: Message & Attachment Ranking",
   shortTitle: "Search Engine",
   description:
-    "Extract searchable text from image OCR/captions and audio transcripts, then build a multi-field Okapi BM25 + Damerau-Levenshtein fuzzy ranker with recency decay.",
+    "Build Relay's group-wide search engine from scratch: tokenize message bodies and attachment OCR/transcripts, rank hits with TF-IDF, Okapi BM25, and Damerau-Levenshtein fuzzy matching, and parse search operators.",
   accent: "cyan",
   icon: "Search",
   lessons: [
@@ -16,25 +16,89 @@ export const module08: CurriculumModule = {
       moduleId: "mod-08",
       number: "8.1",
       title: "Extracting & Indexing Attachment Content",
-      subtitle: "Turn opaque PNGs and WAV voice memos into first-class searchable fields.",
-      durationMinutes: 12,
+      subtitle:
+        "Normalize message bodies, filenames, image captions/OCR, and audio transcripts with tokenization, case-folding, and stop-word filtering.",
+      durationMinutes: 14,
       difficulty: "Intermediate",
       relayFeatures: ["group-search", "media-upload"],
       stackDimensions: [],
+      walkthrough: {
+        previousRecap:
+          "In Module 7 we styled Relay with Tailwind v4 tokens, container queries, and GPU-accelerated animations.",
+        buildGoal:
+          "Create `src/shared/tokenizer.ts` to normalize message text, split punctuation-heavy filenames, filter noise stop words, and extract four weighted search fields from every Relay message.",
+        milestoneAfter:
+          "Relay transforms opaque PNGs, WAV voice notes, and chat messages into clean token arrays ready for BM25 ranking in Lesson 8.2.",
+        createdFiles: [
+          { path: "src/shared/tokenizer.ts", note: "Text tokenizer, stop-word filter, and 4-field message/attachment extractor." },
+        ],
+      },
       sections: [
         {
           type: "prose",
           id: "attachment-pipeline",
-          heading: "Why Attachments Are Often Invisible to Search",
+          heading: "Tokenization, Case-Folding, Stop Words & Multi-Field Extraction",
           paragraphs: [
-            "In naive chat apps, searching for `PKCE` or `hibernation` misses the exact architecture diagram screenshot or voice note where the team solved the problem. Relay solves this by normalizing four distinct searchable fields per message: `body`, `filename`, `imageOcrAndCaption`, and `audioTranscript`.",
+            "In naive chat apps, searching for `PKCE` or `hibernation` misses the exact architecture diagram screenshot or voice memo where the team solved the problem. Relay fixes this by extracting **four distinct searchable fields** from every message: `body`, `filename`, `imageContent` (caption + OCR text), and `audioTranscript`.",
+            "Before any ranking formula can score those fields, raw strings go through **text normalization**: (1) **case-folding** converts everything to lowercase so `PKCE` matches `pkce`; (2) **punctuation splitting** turns `oauth-pkce-diagram.png` into separate tokens `['oauth', 'pkce', 'diagram', 'png']`; and (3) **stop-word filtering** drops ultra-common filler words (`the`, `and`, `is`, `to`) so they do not dilute real keywords.",
           ],
+        },
+        {
+          type: "code",
+          title: "Step 1: Build Relay's Tokenizer & Attachment Field Extractor",
+          filename: "src/shared/tokenizer.ts",
+          language: "typescript",
+          code: `import type { Attachment } from "./types";
+
+// Common filler words dropped so scoring focuses on meaningful domain keywords
+const STOP_WORDS = new Set(["a", "an", "the", "and", "or", "of", "to", "in", "on", "for", "is", "are"]);
+
+// Turn raw prose or a filename like "oauth-pkce-diagram.png" into clean lowercase search tokens
+export function tokenize(input: string, dropStopWords = true): string[] {
+  const cleaned = input
+    .toLowerCase()                      // Case-folding: "PKCE" -> "pkce"
+    .replace(/[_./\\\\:-]+/g, " ")      // Split compound filenames & paths into searchable words
+    .replace(/[^a-z0-9@\\s]+/g, " ");   // Strip leftover punctuation while keeping @handles
+
+  const raw = cleaned.split(/\\s+/).filter(Boolean);
+  if (!dropStopWords) return raw;
+
+  const filtered = raw.filter((tok) => tok.length > 1 && !STOP_WORDS.has(tok));
+  // Fall back to raw tokens if a query consists solely of short/stop words
+  return filtered.length > 0 ? filtered : raw;
+}
+
+// Group a message's text + attachments into 4 independently weighted search fields
+export function extractSearchFields(body: string, attachments: Attachment[]) {
+  const filenames: string[] = [];
+  const imageText: string[] = [];
+  const audioText: string[] = [];
+
+  for (const att of attachments) {
+    filenames.push(att.filename);
+    // Discriminated union narrowing (from Lesson 1.2) keeps field access type-safe
+    if (att.kind === "image") {
+      if (att.caption) imageText.push(att.caption);
+      if (att.ocrText) imageText.push(att.ocrText);
+    } else if (att.kind === "audio" && att.transcript) {
+      audioText.push(att.transcript);
+    }
+  }
+
+  return {
+    body: tokenize(body),
+    filename: tokenize(filenames.join(" "), false), // Keep file extensions like "png" or "wav"
+    imageContent: tokenize(imageText.join(" ")),
+    audioTranscript: tokenize(audioText.join(" ")),
+  };
+}`,
         },
         {
           type: "diagram",
           diagramId: "search-pipeline",
           title: "Relay Unified Indexing & Ranking Pipeline",
-          caption: "Click any stage to see how text, filenames, OCR strings, and transcripts merge into one ranked result list.",
+          caption:
+            "Click any stage to see how text, filenames, OCR strings, and transcripts merge into one ranked result list.",
         },
         {
           type: "comparisonTable",
@@ -70,40 +134,84 @@ export const module08: CurriculumModule = {
       moduleId: "mod-08",
       number: "8.2",
       title: "Search Algorithms: Substring, TF-IDF, BM25 & Fuzzy Matching",
-      subtitle: "Understand term saturation, document-length normalization, and typo recovery—and tune weights live.",
-      durationMinutes: 16,
+      subtitle:
+        "Implement Okapi BM25 (`k1`, `b`), Damerau-Levenshtein typo tolerance, and exponential recency decay—and tune them live.",
+      durationMinutes: 17,
       difficulty: "Advanced",
       relayFeatures: ["group-search"],
       stackDimensions: [],
       embeddedLab: "search-algorithm",
+      walkthrough: {
+        previousRecap:
+          "In Lesson 8.1 we created `src/shared/tokenizer.ts` to extract clean token lists for message bodies and attachments.",
+        buildGoal:
+          "Create `src/lib/bm25.ts` implementing Okapi BM25 relevance scoring and Damerau-Levenshtein edit distance so Relay ranks exact hits highest while still rescuing typos.",
+        milestoneAfter:
+          "Relay ranks group search results accurately across text, images, and audio—even when users misspell words like `hibernaton`.",
+        createdFiles: [
+          { path: "src/lib/bm25.ts", note: "Okapi BM25 term scorer and Damerau-Levenshtein fuzzy edit-distance algorithm." },
+        ],
+      },
       sections: [
         {
           type: "prose",
           id: "bm25-math",
-          heading: "Why Okapi BM25 Beats Naive TF-IDF & Substring",
+          heading: "Substring vs. TF-IDF vs. Okapi BM25 & Fuzzy Edit Distance",
           paragraphs: [
-            "Substring search returns unranked booleans. TF-IDF rewards rare words, yet a message repeating a word 20 times scores 20× higher. Okapi BM25 fixes both flaws using two tuning knobs: `k1` (controls term-frequency saturation—usually 1.2) and `b` (controls document-length normalization—usually 0.75 so a short punchy message isn't buried under a huge transcript).",
-            "Pairing BM25 with Damerau-Levenshtein edit distance rescues single-letter typos and adjacent character transpositions (like `hiebrnation` → `hibernation`), and exponential recency decay gently breaks ties in favor of newer decisions.",
+            "**Substring search** (`text.includes(q)`) only returns true/false with zero ranking and fails completely on multi-word queries out of order. **TF-IDF** multiplies **Term Frequency (TF)**—how often a word appears in this message—by **Inverse Document Frequency (IDF)**—how *rare* that word is across the whole group chat (so rare words like `passkey` carry far more weight than common words like `deploy`). However, raw TF-IDF lets a message repeating a word 20 times score 20× higher.",
+            "**Okapi BM25** fixes TF-IDF with two intuitive tuning parameters: **`k1`** (typically `1.2`) applies *term-frequency saturation* so mentioning `pkce` a 2nd time helps, while mentioning it 20 times barely adds anything; and **`b`** (typically `0.75`) applies *document-length normalization* so a concise 8-word answer isn't buried beneath a 400-word audio transcript.",
+            "For typos, **Damerau-Levenshtein edit distance** counts the minimum single-character edits—*insertions*, *deletions*, *substitutions*, or *adjacent swaps* (like `teh` → `the`, `hiebrnation` → `hibernation`)—needed to turn one word into another. Pairing BM25 + fuzzy fallback + **exponential recency decay** (`Math.exp(-ageDays / 14)`) gives Relay fast, forgiving, human-feeling search.",
           ],
         },
         {
           type: "code",
-          title: "Core Okapi BM25 Scorer (TypeScript)",
+          title: "Step 1: Implement Okapi BM25 & Damerau-Levenshtein Distance",
           filename: "src/lib/bm25.ts",
           language: "typescript",
-          code: `export function bm25TermScore(
-  tf: number,       // occurrences of query term in this field
-  docLen: number,   // token count in this field
-  avgLen: number,   // average token count across all messages in the group
-  df: number,       // how many messages contain the term
+          code: `// Compute the Okapi BM25 relevance score for a single query term inside one field
+export function bm25TermScore(
+  tf: number,       // How many times the query term appears in this field
+  docLen: number,   // Total tokens in this field
+  avgLen: number,   // Average token count across all messages in the group
+  df: number,       // Document frequency: how many messages contain this term
   totalDocs: number,
-  k1 = 1.2,
-  b = 0.75
+  k1 = 1.2,         // Saturation constant: higher = repeat mentions matter more
+  b = 0.75          // Length penalty: 0 = ignore doc length, 1 = full length normalization
 ): number {
   if (tf <= 0) return 0;
+
+  // IDF rewards rare terms across the group and shrinks toward 0 for ubiquitous words
   const idf = Math.log(1 + (totalDocs - df + 0.5) / (df + 0.5));
+  // Penalize very long fields relative to the group's average field length
   const lengthNorm = 1 - b + b * (docLen / Math.max(avgLen, 1));
+  // Saturating TF curve: approaches (k1 + 1) asymptotically instead of growing linearly forever
   return idf * ((tf * (k1 + 1)) / (tf + k1 * lengthNorm));
+}
+
+// Minimum edits (insert, delete, substitute, or adjacent swap) to transform string \`a\` into \`b\`
+export function damerauLevenshtein(a: string, b: string): number {
+  const m = a.length;
+  const n = b.length;
+  // Build an (m+1) × (n+1) dynamic-programming table storing prefix edit distances
+  const dp = Array.from({ length: m + 1 }, () => new Array<number>(n + 1).fill(0));
+  for (let i = 0; i <= m; i++) dp[i][0] = i; // Deleting i chars
+  for (let j = 0; j <= n; j++) dp[0][j] = j; // Inserting j chars
+
+  for (let i = 1; i <= m; i++) {
+    for (let j = 1; j <= n; j++) {
+      const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+      dp[i][j] = Math.min(
+        dp[i - 1][j] + 1,        // Deletion
+        dp[i][j - 1] + 1,        // Insertion
+        dp[i - 1][j - 1] + cost  // Substitution (or match if cost === 0)
+      );
+      // Adjacent transposition (e.g., "pkec" -> "pkce" counts as 1 edit instead of 2)
+      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) {
+        dp[i][j] = Math.min(dp[i][j], dp[i - 2][j - 2] + 1);
+      }
+    }
+  }
+  return dp[m][n];
 }`,
         },
       ],
@@ -128,42 +236,71 @@ export const module08: CurriculumModule = {
       moduleId: "mod-08",
       number: "8.3",
       title: "Building the Group-Wide Search Bar UX",
-      subtitle: "Combine operator parsing (has:image, has:audio, from:@user), score badges, and jump-to-message highlights.",
+      subtitle:
+        "Add debounced search, `has:image`/`has:audio`/`from:@user` operator parsing, explainability badges, and jump-to-message highlights.",
       durationMinutes: 12,
       difficulty: "Intermediate",
       relayFeatures: ["group-search", "group-chats"],
       stackDimensions: [],
+      walkthrough: {
+        previousRecap:
+          "In Lesson 8.2 we implemented Okapi BM25 and Damerau-Levenshtein fuzzy scoring in `src/lib/bm25.ts`.",
+        buildGoal:
+          "Create `src/client/parseSearch.ts` to extract `has:image`, `has:audio`, and `from:@handle` filters from the search box cleanly and debounce keystrokes.",
+        milestoneAfter:
+          "All 7 Relay application features are now built! Next, Module 9 deploys Relay natively to Cloudflare Workers, D1 SQLite, and optional Prisma Postgres.",
+        createdFiles: [
+          { path: "src/client/parseSearch.ts", note: "Parses has:image, has:audio, and from:@handle search operators plus debounce helper." },
+        ],
+      },
       sections: [
         {
           type: "prose",
           id: "search-ux",
-          heading: "Fast, Scannable Results Users Trust",
+          heading: "Debouncing, Operator Parsing & Search Explainability",
           paragraphs: [
-            "A great group search bar parses lightweight operators right out of the text box (`has:image`, `has:audio`, `from:@omar`), shows *why* each message matched (`Image OCR`, `Audio Transcript`, `Filename`, or `Fuzzy`), highlights the exact matched tokens in a compact snippet, and scrolls + pulses the original message in context when clicked.",
+            "Firing an API search request on every single keystroke hammers your database while the user is still mid-word. **Debouncing** waits a brief pause (typically `180ms`) after the last keypress before running the search, keeping typing silky smooth while cutting wasted queries by 80%.",
+            "Power users love typing quick inline filters like `has:image from:@omar pkce` straight into one input. Extracting those tokens with regex leaves clean search terms for BM25 while passing structured filters to SQL. In the result list, always display a **match source badge** (`Image OCR`, `Audio Transcript`, `Filename`, or `Fuzzy`) so users immediately trust *why* a message appeared—and smoothly scroll + highlight the target message when clicked.",
           ],
         },
         {
           type: "code",
-          title: "Lightweight Query Operator Parser",
+          title: "Step 1: Parse Search Operators & Debounce Queries",
           filename: "src/client/parseSearch.ts",
           language: "typescript",
-          code: `export function parseSearchQuery(rawQuery: string) {
+          code: `// Extracts structured filters (has:image, has:audio, from:@user) and returns clean remaining query text
+export function parseSearchQuery(rawQuery: string) {
   let filterKind: "image" | "audio" | undefined;
   let fromHandle: string | undefined;
 
   const text = rawQuery
+    // Match \`has:image\`, \`has:img\`, \`has:audio\`, or \`has:voice\` (case-insensitive) and strip it from text
     .replace(/\\bhas:(image|img|audio|voice)\\b/gi, (_, val: string) => {
       filterKind = val.toLowerCase().startsWith("im") ? "image" : "audio";
       return "";
     })
+    // Match \`from:@omar\` or \`from:omar\` and store the normalized lowercase handle
     .replace(/\\bfrom:@?([a-z0-9_.-]+)\\b/gi, (_, handle: string) => {
       fromHandle = handle.toLowerCase();
       return "";
     })
+    // Collapse any double spaces left behind after stripping operators
     .replace(/\\s+/g, " ")
     .trim();
 
   return { text, filterKind, fromHandle };
+}
+
+// Generic debounce helper (using Lesson 1.2 generics!): waits \`delayMs\` after the last call before firing
+export function debounce<Args extends unknown[]>(
+  fn: (...args: Args) => void,
+  delayMs = 180
+): (...args: Args) => void {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  return (...args: Args) => {
+    clearTimeout(timer); // Cancel previous pending invocation
+    timer = setTimeout(() => fn(...args), delayMs);
+  };
 }`,
         },
       ],

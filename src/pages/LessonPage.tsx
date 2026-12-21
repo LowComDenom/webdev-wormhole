@@ -11,6 +11,9 @@ import { useProgress } from "@/context/ProgressContext";
 import { CurriculumSidebar } from "@/components/layout/CurriculumSidebar";
 import { StackSelectorBar } from "@/components/layout/StackSelectorBar";
 import { LessonRenderer } from "@/components/lesson/LessonRenderer";
+import { ProjectTreeCard } from "@/components/lesson/ProjectTreeCard";
+import { WalkthroughBanner } from "@/components/lesson/WalkthroughBanner";
+import { renderInlineText } from "@/components/lesson/inlineText";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 
@@ -47,7 +50,7 @@ export function LessonPage() {
 
   return (
     <div className="mx-auto max-w-[1440px] px-4 py-6">
-      <div className="grid gap-8 lg:grid-cols-[260px_1fr] xl:grid-cols-[260px_1fr_220px]">
+      <div className="grid gap-8 lg:grid-cols-[250px_1fr] xl:grid-cols-[250px_1fr_275px]">
         {/* Left Sidebar */}
         <aside className="hidden lg:block sticky top-20 self-start max-h-[calc(100vh-6rem)] overflow-y-auto pr-2">
           <CurriculumSidebar />
@@ -68,7 +71,7 @@ export function LessonPage() {
 
             <div className="space-y-2">
               <h1 className="text-3xl font-extrabold tracking-tight">{lesson.title}</h1>
-              <p className="text-base text-muted-foreground leading-relaxed">{lesson.subtitle}</p>
+              <p className="text-base text-muted-foreground leading-relaxed">{renderInlineText(lesson.subtitle)}</p>
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
@@ -91,6 +94,8 @@ export function LessonPage() {
 
             {lesson.stackDimensions.length > 0 && <StackSelectorBar />}
           </header>
+
+          <WalkthroughBanner lesson={lesson} />
 
           <LessonRenderer lesson={lesson} />
 
@@ -147,8 +152,8 @@ export function LessonPage() {
           </div>
         </article>
 
-        {/* Right Rail: On this page */}
-        <aside className="hidden xl:block sticky top-20 self-start space-y-4 text-xs">
+        {/* Right Rail: On this page + Live Relay Project Tree */}
+        <aside className="hidden xl:block sticky top-20 self-start space-y-5 text-xs">
           {headings.length > 0 && (
             <div className="space-y-2">
               <p className="font-semibold uppercase tracking-wider text-muted-foreground text-[10.5px]">
@@ -161,7 +166,7 @@ export function LessonPage() {
                       href={`#${h.id}`}
                       className="text-muted-foreground hover:text-foreground transition-colors"
                     >
-                      {h.label}
+                      {renderInlineText(h.label)}
                     </a>
                   </li>
                 ))}
@@ -175,6 +180,8 @@ export function LessonPage() {
               </ul>
             </div>
           )}
+
+          <ProjectTreeCard lessonSlug={lesson.slug} lessonNumber={lesson.number} />
         </aside>
       </div>
     </div>

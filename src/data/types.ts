@@ -168,6 +168,26 @@ export interface QuizQuestion {
   explanation: string;
 }
 
+export interface LessonFileTouch {
+  /** Logical path inside the user's `relay/` project (stack tokens like `{uiExt}` resolve dynamically) */
+  path: string;
+  /** Short explanation of what this file does in Relay */
+  note: string;
+}
+
+export interface LessonWalkthrough {
+  /** Brief recap of what was just built in the previous lesson */
+  previousRecap?: string;
+  /** Exact piece of Relay being constructed in this lesson */
+  buildGoal: string;
+  /** What works in Relay by the time this lesson finishes */
+  milestoneAfter: string;
+  /** New files introduced in this lesson */
+  createdFiles: LessonFileTouch[];
+  /** Existing files edited or wired up in this lesson */
+  modifiedFiles?: LessonFileTouch[];
+}
+
 export interface Lesson {
   id: string;
   slug: string;
@@ -179,6 +199,7 @@ export interface Lesson {
   difficulty: "Beginner" | "Intermediate" | "Advanced";
   relayFeatures: RelayFeatureId[];
   stackDimensions: StackDimension[];
+  walkthrough: LessonWalkthrough;
   sections: LessonSection[];
   embeddedLab?: LabId;
   quiz: QuizQuestion[];

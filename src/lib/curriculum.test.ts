@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { ALL_LESSONS, MODULES } from "@/data/curriculum";
+import { buildRelayTreeForLesson } from "@/data/projectTree";
+import { DEFAULT_STACK } from "@/context/StackContext";
 
 describe("curriculum integrity", () => {
   it("contains 10 modules and 28 unique lessons", () => {
@@ -65,5 +67,55 @@ describe("curriculum integrity", () => {
     expect(serialized).toContain("@angular/forms/signals");
     expect(serialized).toContain("prisma.config.ts");
     expect(serialized).toContain('provider = \\"prisma-client\\"');
+  });
+
+  it("includes explicit Relay walkthrough progression and growing project tree for every lesson", () => {
+    let previousFileCount = 0;
+    for (const lesson of ALL_LESSONS) {
+      expect(lesson.walkthrough.buildGoal.length).toBeGreaterThan(20);
+      expect(lesson.walkthrough.milestoneAfter.length).toBeGreaterThan(20);
+      expect(
+        lesson.walkthrough.createdFiles.length + (lesson.walkthrough.modifiedFiles?.length ?? 0)
+      ).toBeGreaterThan(0);
+
+      const snapshot = buildRelayTreeForLesson(lesson.slug, DEFAULT_STACK);
+      expect(snapshot.filesSoFar).toBeGreaterThanOrEqual(previousFileCount);
+      previousFileCount = snapshot.filesSoFar;
+    }
+
+    // Verify stack-aware path resolution switches filenames accurately
+    const angularTree = buildRelayTreeForLesson("contemporary-reactivity-patterns", {
+      ...DEFAULT_STACK,
+      frontend: "angular",
+      backend: "express",
+      database: "drizzle",
+    });
+    const activePaths = angularTree.activeFiles.map((f) => f.path);
+    expect(activePaths).toContain("src/client/components/thread-header.component.ts");
+  });
+
+  it("thoroughly defines TypeScript generics and comments every code block across the course", () => {
+    const tsLesson = ALL_LESSONS.find((l) => l.slug === "typescript-essentials");
+    expect(tsLesson).toBeDefined();
+    const genericsSection = tsLesson?.sections.find(
+      (s) => s.type === "prose" && s.id === "ts-generics"
+    );
+    expect(genericsSection).toBeDefined();
+
+    // Ensure every code block & adaptiveCode variant contains explanatory comments
+    const commentRegex = /(\/\/|\/\*|--|<!--|#)/;
+    for (const lesson of ALL_LESSONS) {
+      for (const section of lesson.sections) {
+        if (section.type === "code") {
+          expect(section.code, `${lesson.slug} -> ${section.filename}`).toMatch(commentRegex);
+        } else if (section.type === "adaptiveCode") {
+          for (const [key, variant] of Object.entries(section.variants)) {
+            expect(variant.code, `${lesson.slug} -> ${section.title} [${key}]`).toMatch(commentRegex);
+          }
+        } else if (section.type === "callout" && section.codeExample) {
+          expect(section.codeExample.code, `${lesson.slug} -> callout`).toMatch(commentRegex);
+        }
+      }
+    }
   });
 });

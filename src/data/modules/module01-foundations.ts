@@ -6,7 +6,7 @@ export const module01: CurriculumModule = {
   title: "Foundations: Architecture, TypeScript & Node.js",
   shortTitle: "Foundations",
   description:
-    "Learn how Relay fits together end-to-end, then master the essential TypeScript and Node.js concepts needed to follow every module from scratch.",
+    "Scaffold the Relay repository from scratch, learn how every layer fits together, and master the exact TypeScript and Node.js building blocks used across the entire project.",
   accent: "indigo",
   icon: "Layers",
   lessons: [
@@ -16,31 +16,75 @@ export const module01: CurriculumModule = {
       moduleId: "mod-01",
       number: "1.1",
       title: "The Relay Fullstack Architecture",
-      subtitle: "Mapping every user feature to database tables, edge APIs, media buckets, and UI state.",
-      durationMinutes: 10,
+      subtitle:
+        "Scaffold the `relay/` workspace and map every messaging feature to database tables, edge APIs, media storage, and UI state.",
+      durationMinutes: 12,
       difficulty: "Beginner",
-      relayFeatures: ["accounts", "profiles", "direct-messages", "group-chats", "media-upload", "group-search", "user-stats"],
+      relayFeatures: [
+        "accounts",
+        "profiles",
+        "direct-messages",
+        "group-chats",
+        "media-upload",
+        "group-search",
+        "user-stats",
+      ],
       stackDimensions: ["frontend", "backend", "database"],
+      walkthrough: {
+        buildGoal:
+          "Initialize the `relay/` repository with `package.json` and `tsconfig.json`, and map out the five folders (`migrations/`, `src/shared/`, `src/db/`, `src/server/`, `src/client/`) we will populate step by step.",
+        milestoneAfter:
+          "You have a strict TypeScript + ESM project scaffold ready for shared domain types in Lesson 1.2.",
+        createdFiles: [
+          { path: "package.json", note: "Declares ESM mode, dev/build/test scripts, and Relay dependencies." },
+          { path: "tsconfig.json", note: "Enables strict TypeScript checking and Node native type-stripping compatibility." },
+        ],
+      },
       sections: [
         {
           type: "prose",
           id: "what-we-build",
-          heading: "What You Will Build: Relay",
+          heading: "What You Will Build: Relay (Step by Step)",
           paragraphs: [
-            "Instead of disconnected toy examples, every module in WebDev Wormhole builds one cohesive, production-shaped messaging application called Relay. Relay supports user accounts with OAuth and Passkeys, customizable profiles, 1-on-1 direct messages, group chats for three or more people, image and audio uploads with real waveform playback, live user statistics, and a group-wide search bar that ranks results across both message text and attachment content.",
-            "Architecturally, Relay is designed from day one to be native to Cloudflare Workers. That means our backend relies on Web Standard APIs (Request, Response, URLPattern, Web Crypto, Streams) rather than Node-only globals—while still running smoothly on local Node.js during development or when using the optional Express path.",
+            "Instead of disconnected toy snippets, every single lesson in WebDev Wormhole adds concrete files to one cohesive, production-shaped messaging application called **Relay**. Watch the **Relay Project Tree** on the right (or via the button above) as we build Relay from two config files here to a complete, tested, edge-deployed app by Lesson 10.1.",
+            "Relay supports all seven core messaging features: user accounts (OAuth PKCE & Passkeys), customizable profiles, 1-on-1 direct messages, group chats for three or more people, image and audio uploads with real waveform playback, live user statistics, and a group-wide search bar that ranks results across both message text and attachment content.",
+            "Architecturally, Relay is designed from day one to be native to **Cloudflare Workers**. That means our backend relies on Web Standard APIs (`Request`, `Response`, `URLPattern`, Web Crypto, `ReadableStream`) rather than Node-only globals—while still running smoothly on local Node.js 24/26 during development or when using the optional Express 5 path.",
           ],
           bullets: [
-            "Single-source-of-truth TypeScript types shared across API handlers, database rows, and frontend components.",
-            "Zero lock-in: switch between Raw SQLite, Drizzle ORM, or PostgreSQL—and between React 19, Svelte 5, SolidJS 2, Vue 3.6, or Angular 22—at any point using the global stack bar.",
-            "Every feature you read about can be tested live inside the embedded labs and the interactive Relay Sandbox.",
+            "**`migrations/` & `src/db/`** — SQL schema migrations, queries, and optional Drizzle/Postgres adapters (Module 2).",
+            "**`src/shared/`** — TypeScript types, Zod validators, and search/tokenization logic shared across server and client (Modules 1 & 8).",
+            "**`src/server/`** — HTTP router, REST routes, Durable Object WebSocket rooms, auth, and media streaming (Modules 3, 4, 6 & 9).",
+            "**`src/client/`** — Reactive UI components, audio waveform extraction, Tailwind v4 styling, and search UX (Modules 5, 6, 7 & 8).",
+            "Zero lock-in: switch between Raw SQLite, Drizzle ORM, or PostgreSQL—and between React 19, Svelte 5, SolidJS 2, Vue 3.6, or Angular 22—at any point using the global Stack Path bar.",
           ],
+        },
+        {
+          type: "code",
+          title: "Step 1: Initialize package.json & Strict tsconfig.json",
+          filename: "tsconfig.json",
+          language: "json",
+          code: `{
+  // Compiler settings shared across Relay's server, shared, and client code
+  "compilerOptions": {
+    "target": "ES2024",                 // Emit modern JS supported by Node 24/26 and Workers
+    "module": "ESNext",                 // Use standard import/export (ES Modules)
+    "moduleResolution": "Bundler",      // Match Vite and Wrangler module resolution
+    "strict": true,                     // Turn on all strict null & type safety checks
+    "erasableSyntaxOnly": true,         // Allow Node 24/26 to run .ts files directly without a build step
+    "noUncheckedIndexedAccess": true,   // Treat array[i] as T | undefined to prevent runtime crashes
+    "noEmit": true                      // Vite / Wrangler bundle our code; tsc only type-checks
+  },
+  "include": ["src"]
+}`,
+          caption:
+            "Every lesson ahead builds inside `src/` under these strict TypeScript guardrails.",
         },
         {
           type: "diagram",
           diagramId: "fullstack-overview",
           title: "Relay End-to-End Request Flow",
-          caption: "Click any node to inspect its role in accounts, messaging, media streaming, and group-wide search.",
+          caption:
+            "Click any node to inspect its role in accounts, messaging, media streaming, and group-wide search.",
         },
         {
           type: "comparisonTable",
@@ -48,12 +92,12 @@ export const module01: CurriculumModule = {
           headers: ["Relay Feature", "Database Tables", "Backend Primitive", "Frontend UI"],
           rows: [
             ["User Accounts", "users, oauth_accounts, passkeys, sessions", "PKCE + WebAuthn + SHA-256 session cookies", "Auth Modal & Passkey Prompt"],
-            ["User Profiles", "profiles", "PATCH /api/profile + Zod validation", "Profile Editor & Status Badge"],
+            ["User Profiles", "profiles", "PATCH /api/profile + Zod 4 validation", "Profile Editor & Status Badge"],
             ["Direct Messages", "conversations (dm), conversation_members, messages", "Keyset pagination + WebSocket room", "1-on-1 Thread & Composer"],
             ["Message Groups (3+)", "conversations (group), conversation_members", "Role-checked fan-out + Durable Object", "Group Sidebar & Roster Popover"],
             ["User Statistics", "messages, attachments, conversation_members", "SQL CTEs & window functions", "Activity Charts & Metrics Cards"],
             ["Image & Audio Media", "attachments + R2/local blob store", "Magic-byte sniff + HTTP 206 Range", "Lightbox & Waveform Player"],
-            ["Group-Wide Search", "messages_fts / tsvector + OCR/transcripts", "BM25 + fuzzy edit distance + weights", "Search Bar, Filters & Jump"],
+            ["Group-Wide Search", "search_index (FTS5) / tsvector + OCR/transcripts", "BM25 + fuzzy edit distance + weights", "Search Bar, Filters & Jump"],
           ],
         },
       ],
@@ -78,11 +122,24 @@ export const module01: CurriculumModule = {
       moduleId: "mod-01",
       number: "1.2",
       title: "TypeScript Essentials for Fullstack Apps",
-      subtitle: "All the type theory you actually need: interfaces, discriminated unions, generics, utility types, and runtime validation.",
-      durationMinutes: 14,
+      subtitle:
+        "Create Relay's shared domain contracts while mastering interfaces, discriminated unions, generics, utility types, and Zod 4 runtime validation.",
+      durationMinutes: 18,
       difficulty: "Beginner",
       relayFeatures: ["accounts", "direct-messages", "media-upload"],
       stackDimensions: [],
+      walkthrough: {
+        previousRecap:
+          "In Lesson 1.1 we initialized `package.json` and strict `tsconfig.json` and mapped out Relay's folder structure.",
+        buildGoal:
+          "Write `src/shared/types.ts` (our shared domain models for profiles, attachments, and generic API responses) and `src/shared/validators.ts` (Zod 4 runtime schemas that validate untrusted network payloads).",
+        milestoneAfter:
+          "Both Relay's backend routes and frontend UI can import the exact same TypeScript types and runtime validators—eliminating client/server payload drift.",
+        createdFiles: [
+          { path: "src/shared/types.ts", note: "Interfaces, discriminated unions, generic ApiResult<T>, and utility types shared across Relay." },
+          { path: "src/shared/validators.ts", note: "Zod 4 runtime schemas for validating incoming API payloads." },
+        ],
+      },
       sections: [
         {
           type: "callout",
@@ -93,16 +150,17 @@ export const module01: CurriculumModule = {
           codeExample: {
             language: "typescript",
             filename: "hello-ts.ts",
-            code: `// Types describe the exact shape of data
+            code: `// An interface names the exact shape an object must satisfy
 interface User {
   id: string;
   handle: string;
   displayName: string;
-  bio?: string; // optional: string | undefined
+  bio?: string; // The '?' means bio is optional (string | undefined)
 }
 
+// Parameter and return types (: User, : string) are checked before code runs
 function formatMention(user: User): string {
-  // TypeScript narrows optional bio safely with ??
+  // Narrow the optional property before interpolating it into the string
   const suffix = user.bio ? \` — \${user.bio}\` : "";
   return \`@\${user.handle}\${suffix}\`;
 }`,
@@ -110,62 +168,102 @@ function formatMention(user: User): string {
         },
         {
           type: "prose",
-          id: "ts-core-patterns",
-          heading: "Discriminated Unions & Result Types",
+          id: "ts-interfaces-unions",
+          heading: "Interfaces & Discriminated Unions",
           paragraphs: [
-            "Messaging apps deal with events and attachments that share some properties but differ in others. Instead of stuffing twenty optional fields onto one loose interface, TypeScript lets you model each variant explicitly using a literal tag property—commonly named `kind` or `type`. This pattern is called a discriminated union.",
-            "When you write a `switch (att.kind)` statement, TypeScript narrows the type inside each branch automatically. Inside `case 'image'`, `width` and `ocrText` are guaranteed to exist; inside `case 'audio'`, `durationSec` and `transcript` are guaranteed to exist.",
+            "An **interface** defines a structural contract for an object—any object that has the required properties with matching types satisfies the interface (this is called *structural typing*). You can build on an existing interface with `extends` to avoid repeating shared fields.",
+            "Messaging apps also handle values that share a base shape but diverge by category—like an **image** attachment (`width`, `height`, `ocrText`) versus an **audio** attachment (`durationSec`, `peaks`, `transcript`). Instead of cramming twenty optional fields onto one loose interface, TypeScript lets you combine distinct interfaces with the union operator (`|`) and distinguish them with a shared literal tag such as `kind: 'image' | 'audio'`. This pattern is called a **discriminated union**.",
+            "When you branch on `switch (att.kind)`, TypeScript automatically *narrows* the variable inside each `case`: inside `'image'`, accessing `att.width` is safe and `att.durationSec` is a compile error; adding a `default` check assigning `att` to `never` guarantees the compiler warns you if you ever add a third attachment kind (like `'video'`) and forget to handle it.",
+          ],
+        },
+        {
+          type: "prose",
+          id: "ts-generics",
+          heading: "Generics: Reusable Type Parameters (`<T>`)",
+          paragraphs: [
+            "A **generic** is a *type parameter*—just like a function parameter accepts a value when you call a function, a generic (`<T>`) accepts a **type** when you use a type or call a function. Without generics, you would either have to copy-paste `MessageApiResult`, `ProfileApiResult`, and `StatsApiResult` for every endpoint, or fall back to `any` and lose all type safety.",
+            "When we write `type ApiResult<T> = { ok: true; data: T } | { ok: false; error: ApiError }`, `T` is a placeholder filled in by the caller: `ApiResult<Profile>` means `result.data` is guaranteed to be a `Profile`, while `ApiResult<Message[]>` means `result.data` is a `Message[]`. You can also restrict what types `T` is allowed to be using a **generic constraint** (`<T extends { id: string }>`), telling TypeScript that any type passed in must at least have an `id` field.",
+          ],
+        },
+        {
+          type: "prose",
+          id: "ts-utility-types",
+          heading: "Built-In Utility Types (`Partial`, `Pick`, `Omit`, `Record`)",
+          paragraphs: [
+            "Rather than duplicating interfaces for create/update forms, TypeScript includes built-in generic **utility types** that transform one type into another:",
+          ],
+          bullets: [
+            "**`Partial<T>`** — makes every property of `T` optional (ideal for `PATCH` requests where a user only edits their bio).",
+            "**`Omit<T, Keys>`** — copies `T` while removing specified keys (e.g., `Omit<Profile, 'userId'>` prevents clients from overwriting their own `userId`).",
+            "**`Pick<T, Keys>`** — keeps only the listed keys (e.g., `Pick<User, 'id' | 'handle'>` for lightweight mention previews).",
+            "**`Record<K, V>`** — builds a dictionary/map type with keys of type `K` and values of type `V` (e.g., `Record<string, number>` for unread counts by conversation ID).",
           ],
         },
         {
           type: "code",
-          title: "Modeling Relay Attachments & API Results",
+          title: "Step 2: Create Relay's Shared Domain Types",
           filename: "src/shared/types.ts",
           language: "typescript",
-          code: `export interface BaseAttachment {
+          code: `// 1) Base interface holding fields common to ALL attachments in Relay
+export interface BaseAttachment {
   id: string;
   filename: string;
   mimeType: string;
   byteSize: number;
-  storageKey: string;
+  storageKey: string; // Object key inside Cloudflare R2 or local uploads/
 }
 
+// 2) Specialized interfaces extend BaseAttachment and add a literal "kind" tag
 export interface ImageAttachment extends BaseAttachment {
-  kind: "image";
+  kind: "image"; // Discriminant tag: literal string "image"
   width: number;
   height: number;
   caption?: string;
-  ocrText?: string;
+  ocrText?: string; // Extracted text indexed by Relay's group search
 }
 
 export interface AudioAttachment extends BaseAttachment {
-  kind: "audio";
+  kind: "audio"; // Discriminant tag: literal string "audio"
   durationSec: number;
-  peaks: number[]; // normalized 0..1 waveform bars
+  peaks: number[]; // 48 normalized 0..1 amplitude bars for the waveform player
   transcript?: string;
 }
 
+// 3) Discriminated union: an Attachment is strictly one of these two shapes
 export type Attachment = ImageAttachment | AudioAttachment;
 
-// Exhaustive narrowing helper: compiler errors if a new variant is missed
+// Narrowing helper: TypeScript knows which properties exist inside each case
 export function describeAttachment(att: Attachment): string {
   switch (att.kind) {
     case "image":
+      // Narrowed to ImageAttachment -> width and height are guaranteed numbers
       return \`Image \${att.filename} (\${att.width}×\${att.height})\`;
     case "audio":
+      // Narrowed to AudioAttachment -> durationSec is guaranteed to exist
       return \`Audio \${att.filename} (\${att.durationSec.toFixed(1)}s)\`;
     default: {
+      // Exhaustiveness check: if a new variant is added later, assigning to \`never\` fails at compile time
       const _exhaustive: never = att;
       return _exhaustive;
     }
   }
 }
 
-// Generic API envelope + Utility Types (Pick / Omit / Partial)
+// 4) Generics (<T>): reusable type-safe envelope for EVERY Relay API endpoint
 export type ApiResult<T> =
-  | { ok: true; data: T }
+  | { ok: true; data: T } // T is filled in by the caller, e.g. ApiResult<Profile>
   | { ok: false; error: { code: string; message: string } };
 
+// Generic function with a constraint: works on ANY list of records that have an \`id\`
+export function indexById<T extends { id: string }>(items: T[]): Record<string, T> {
+  const map: Record<string, T> = {};
+  for (const item of items) {
+    map[item.id] = item; // Safe because the constraint guarantees \`item.id\` is a string
+  }
+  return map;
+}
+
+// 5) Utility types: derive PATCH payloads directly from the core Profile interface
 export interface Profile {
   userId: string;
   displayName: string;
@@ -174,46 +272,64 @@ export interface Profile {
   accentColor: string;
 }
 
-// Only mutable profile fields are allowed in PATCH requests
+// Remove immutable \`userId\`, then make all remaining fields optional for partial updates
 export type UpdateProfileInput = Partial<Omit<Profile, "userId">>;`,
-          caption: "Combining discriminated unions with `never` exhaustiveness checks prevents silent runtime bugs whenever new message types are added.",
+          caption:
+            "Every layer of Relay—database queries, API handlers, and frontend components—imports these exact contracts from `src/shared/types.ts`.",
         },
         {
           type: "prose",
           id: "ts-runtime-validation",
-          heading: "Compile-Time Types vs. Runtime Validation",
+          heading: "Compile-Time Types vs. Runtime Validation (Zod 4)",
           paragraphs: [
-            "Because TypeScript erases types at runtime, it cannot stop a malicious client from sending `{ displayName: 12345 }` over HTTP. At every trust boundary (API request bodies, URL query parameters, webhooks, environment variables), validate incoming `unknown` data with **Zod 4** (or Valibot) and infer your TypeScript type directly from that schema. Zod 4 ships a unified `error` option, top-level format validators like `z.email()` / `z.uuid()`, built-in `z.toJSONSchema()`, and a tiny tree-shakable `zod/mini` build for edge/browser bundles.",
+            "Because TypeScript erases types at runtime, it cannot stop a malicious client from sending `{ displayName: 12345 }` over HTTP. At every trust boundary (API request bodies, URL query parameters, webhooks, environment variables), validate incoming `unknown` data with **Zod 4** and infer your TypeScript type directly from that schema.",
+            "Zod 4 ships a unified `error` parameter, top-level format validators like `z.email()` and `z.uuid()`, built-in `z.toJSONSchema()` for API docs, and a tiny tree-shakable `zod/mini` build for edge/browser bundles.",
           ],
         },
         {
           type: "code",
-          title: "Inferring Types from a Zod 4 Runtime Validator",
+          title: "Step 3: Create Zod 4 Runtime Validators",
           filename: "src/shared/validators.ts",
           language: "typescript",
           code: `import { z } from "zod";
 
-// Zod 4 uses unified \`error\` options and top-level format validators (z.email(), z.uuid())
+// Define runtime validation rules for creating a 3+ person Relay group
 export const CreateGroupSchema = z.object({
+  // Trim whitespace first, then enforce length bounds
   title: z.string().trim().min(2).max(60),
+  // Zod 4 top-level format helper with unified \`error\` message
   ownerEmail: z.email({ error: "Enter a valid email address" }),
+  // Creator + at least 2 other user IDs guarantees 3+ total group members
   memberIds: z
     .array(z.string().min(1))
     .min(2, { error: "Add at least 2 other people so the group has 3+ members" }),
 });
 
-// Single source of truth: TS type stays in sync with runtime rules
+// Single source of truth: infer the static TypeScript type straight from the Zod schema
 export type CreateGroupInput = z.infer<typeof CreateGroupSchema>;
 
+// Parse untrusted \`unknown\` JSON from a network request; throws a ZodError if invalid
 export function parseCreateGroup(raw: unknown): CreateGroupInput {
   return CreateGroupSchema.parse(raw);
 }
 
-// Built-in JSON Schema export (no third-party adapter needed in Zod 4)
+// Built-in Zod 4 JSON Schema export (handy for OpenAPI docs or client tooling)
 export const createGroupJsonSchema = z.toJSONSchema(CreateGroupSchema);`,
         },
       ],
       quiz: [
+        {
+          question: "What problem do TypeScript generics (`<T>`) solve in `ApiResult<T>`?",
+          options: [
+            "They encrypt HTTP response bodies automatically",
+            "They let you reuse one wrapper type across many endpoints while preserving the exact inner data type instead of using `any`",
+            "They run runtime JSON validation inside the browser",
+            "They convert SQLite tables into CSS variables",
+          ],
+          correctIndex: 1,
+          explanation:
+            "Generics act as type parameters so `ApiResult<Profile>` and `ApiResult<Message[]>` share one definition while keeping strict compile-time checking on `.data`.",
+        },
         {
           question: "Which statement accurately describes TypeScript types at runtime?",
           options: [
@@ -224,7 +340,7 @@ export const createGroupJsonSchema = z.toJSONSchema(CreateGroupSchema);`,
           ],
           correctIndex: 1,
           explanation:
-            "TypeScript performs static checking only. Always validate untrusted network inputs at runtime with a schema validator like Zod.",
+            "TypeScript performs static checking only. Always validate untrusted network inputs at runtime with a schema validator like Zod 4.",
         },
       ],
     },
@@ -234,12 +350,24 @@ export const createGroupJsonSchema = z.toJSONSchema(CreateGroupSchema);`,
       moduleId: "mod-01",
       number: "1.3",
       title: "Node.js Fundamentals & the Edge Bridge",
-      subtitle: "Understand the event loop, async/await, ESM modules, Streams, Buffers, and how Node maps to Cloudflare Workers.",
-      durationMinutes: 15,
+      subtitle:
+        "Build Relay's portable runtime utilities while mastering ESM modules, async/await, the Event Loop, Streams, Buffers, and Web Standards.",
+      durationMinutes: 16,
       difficulty: "Beginner",
       relayFeatures: ["media-upload", "direct-messages", "accounts"],
       stackDimensions: [],
       embeddedLab: "ts-event-loop",
+      walkthrough: {
+        previousRecap:
+          "In Lesson 1.2 we created Relay's shared types (`src/shared/types.ts`) and Zod 4 validators (`src/shared/validators.ts`).",
+        buildGoal:
+          "Create `src/server/runtime-basics.ts` with SHA-256 token hashing, UTC timestamps, and streaming byte-counting helpers that work identically on Node.js 24/26 and Cloudflare Workers.",
+        milestoneAfter:
+          "Relay has portable crypto and binary streaming primitives ready for session hashing (Module 4) and media uploads (Module 6).",
+        createdFiles: [
+          { path: "src/server/runtime-basics.ts", note: "Portable Web Crypto SHA-256, Temporal timestamps, and ReadableStream utilities." },
+        ],
+      },
       sections: [
         {
           type: "callout",
@@ -250,49 +378,65 @@ export const createGroupJsonSchema = z.toJSONSchema(CreateGroupSchema);`,
         },
         {
           type: "prose",
-          id: "event-loop-phases",
-          heading: "Call Stack, Microtasks & Macrotasks",
+          id: "esm-async-streams",
+          heading: "ESM Modules, `async`/`await`, Buffers & Streams",
           paragraphs: [
-            "Every time a JavaScript turn finishes executing synchronous code on the Call Stack, the runtime immediately drains the entire Microtask Queue (`Promise.then`, `await` continuations, `queueMicrotask`) before executing the next Timer or I/O callback from the Macrotask Queue.",
-            "Understanding this rule prevents subtle bugs like assuming `setTimeout(..., 0)` runs before a resolved `Promise`. Try the interactive lab below to step through a real Relay message-dispatch event loop trace!",
+            "**ES Modules (ESM)** are the standard JavaScript module system (`import` / `export`), enabled by setting `\"type\": \"module\"` in `package.json`. Unlike older CommonJS (`require()`), ESM supports static analysis, top-level `await`, and works identically in browsers, Node.js, and Cloudflare Workers. When importing Node built-ins, always use the explicit `node:` prefix (e.g., `import fs from 'node:fs'`).",
+            "**`async` / `await`** is clean syntax built on top of `Promise<T>`. Marking a function `async` makes it return a `Promise`. When execution hits `await db.query(...)`, only that function pauses while the JavaScript main thread stays completely free to serve other users' chat messages—resuming your function as soon as the Promise resolves.",
+            "**Buffers, `Uint8Array`, and Streams** handle raw binary data like PNG images and WAV voice notes. A `Uint8Array` (or Node's `Buffer` subclass) holds raw bytes in memory. If a user uploads a 25 MB audio recording, loading all 25 MB into a single `Uint8Array` wastes RAM; a **`ReadableStream<Uint8Array>`** processes the upload chunk-by-chunk (e.g., 64 KB at a time) so memory stays flat.",
+          ],
+        },
+        {
+          type: "prose",
+          id: "event-loop-phases",
+          heading: "The Event Loop: Call Stack, Microtasks & Macrotasks",
+          paragraphs: [
+            "Every time synchronous code finishes running on the Call Stack, the runtime immediately drains the entire **Microtask Queue** (`Promise.then`, `await` continuations, `queueMicrotask`) before executing the next Timer or I/O callback from the **Macrotask Queue**.",
+            "Understanding this rule prevents subtle bugs like assuming `setTimeout(..., 0)` runs before a resolved `Promise`. Step through a live Relay message-dispatch trace in the interactive lab below!",
           ],
         },
         {
           type: "code",
-          title: "ESM, Web Crypto & Streams (Portable Across Node & Workers)",
+          title: "Step 1: Build Portable Crypto, Time & Stream Utilities",
           filename: "src/server/runtime-basics.ts",
           language: "typescript",
-          code: `// Use ES Modules ("type": "module" in package.json)
-// Prefer node: prefix for Node built-ins or Web Standards for edge portability
+          code: `// Relay keeps server utilities Web-Standard-first so they run on BOTH Node 24/26 and Cloudflare Workers
 
+// Hash a raw session token into a lowercase hex SHA-256 string (used in Module 4)
 export async function sha256Hex(token: string): Promise<string> {
-  // Works identically in Node 24/26, browsers, AND Cloudflare Workers
+  // TextEncoder turns a UTF-8 string into raw bytes (Uint8Array)
   const bytes = new TextEncoder().encode(token);
+  // crypto.subtle is the async Web Crypto API—non-blocking on the Event Loop
   const digest = await crypto.subtle.digest("SHA-256", bytes);
+  // Convert the 32-byte ArrayBuffer into a 64-character hexadecimal string
   return Array.from(new Uint8Array(digest))
-    .map((b) => b.toString(16).padStart(2, "0"))
+    .map((byte) => byte.toString(16).padStart(2, "0"))
     .join("");
 }
 
-// Explicit resource management (\`using\`) + native Temporal timestamps (Node 26 default)
+// Return an ISO-8601 UTC timestamp using Node 26's native Temporal API when available
 export function currentIsoUtc(): string {
+  // Falls back cleanly to Date on older runtimes without crashing
   return typeof Temporal !== "undefined"
     ? Temporal.Now.instant().toString()
     : new Date().toISOString();
 }
 
-// Streaming a large audio file avoids buffering the entire upload in RAM
+// Measure an incoming media upload stream chunk-by-chunk without loading the whole file into RAM
 export async function countStreamBytes(stream: ReadableStream<Uint8Array>): Promise<number> {
+  // Lock the stream to a single reader so chunks are pulled sequentially
   const reader = stream.getReader();
   let total = 0;
   try {
     while (true) {
+      // \`await\` yields back to the Event Loop until the next network chunk arrives
       const { done, value } = await reader.read();
       if (done) break;
       total += value.byteLength;
     }
     return total;
   } finally {
+    // Always release the stream lock—even if an error occurs mid-upload
     reader.releaseLock();
   }
 }`,

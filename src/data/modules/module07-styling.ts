@@ -6,7 +6,7 @@ export const module07: CurriculumModule = {
   title: "Tailwind CSS & Complex Motion Systems From Scratch",
   shortTitle: "Styling & Motion",
   description:
-    "Architect design tokens in Tailwind CSS v4 and craft spring curves, Houdini @property animated borders, typing waves, glassmorphism, and accessible reduced-motion states.",
+    "Style Relay with Tailwind CSS v4 semantic design tokens, container queries, spring cubic-beziers, FLIP animations, CSS Houdini @property borders, glassmorphism, and reduced-motion accessibility.",
   accent: "indigo",
   icon: "Sparkles",
   lessons: [
@@ -16,29 +16,46 @@ export const module07: CurriculumModule = {
       moduleId: "mod-07",
       number: "7.1",
       title: "Tailwind CSS v4 Architecture & Responsive Patterns",
-      subtitle: "Build themeable semantic tokens, container queries, and state selectors without fighting CSS.",
-      durationMinutes: 11,
+      subtitle:
+        "Configure Relay's semantic design tokens via `@theme inline`, adapt cards with `@container` queries, and style states with `group`/`peer`/`:has()`.",
+      durationMinutes: 12,
       difficulty: "Beginner",
       relayFeatures: ["profiles", "direct-messages", "group-chats"],
       stackDimensions: [],
+      walkthrough: {
+        previousRecap:
+          "In Module 6 we wired up secure image/audio uploads, HTTP 206 streaming, and Web Audio waveforms.",
+        buildGoal:
+          "Create `src/client/index.css` defining Relay's semantic light/dark CSS variables, Tailwind v4 `@theme inline` tokens, and container-query layout rules.",
+        milestoneAfter:
+          "Relay switches cleanly between dark and light themes with zero hardcoded colors and adapts attachment cards inside any sidebar or split pane.",
+        createdFiles: [
+          { path: "src/client/index.css", note: "Tailwind v4 entry, semantic color tokens, dark variant, and container queries." },
+        ],
+      },
       sections: [
         {
           type: "prose",
           id: "tailwind-v4",
-          heading: "Semantic Tokens Over Raw Color Literals",
+          heading: "Semantic Tokens, `@container` Queries & CSS-Only State Selectors",
           paragraphs: [
-            "Instead of scattering `bg-slate-900 text-slate-100` across 40 components and breaking light mode, define semantic CSS variables (`--background`, `--card`, `--border`, `--primary`) and expose them to Tailwind v4 via `@theme inline`. Switching themes becomes a single class toggle on `<html>`.",
-            "For chat panes that sit inside resizable sidebars or split screens, prefer `@container` queries (`@md:flex-row`) over viewport breakpoints so message cards respond to their actual parent width.",
+            "Scattering raw utility literals like `bg-slate-900 text-slate-100` across 40 components breaks light mode and makes redesigns painful. Instead, define **semantic design tokens** (`--background`, `--card`, `--border`, `--primary`) in `:root` and `.dark`, then register them in Tailwind CSS v4 with **`@theme inline`**. Now `bg-card` and `border-border` automatically flip when `.dark` toggles on `<html>`.",
+            "Viewport media queries (`md:flex-row`) check the entire browser window width—which breaks when an attachment card sits inside a narrow drawer on a wide monitor. **CSS `@container` queries** (`@container` on the parent + `@md:flex-row` on the child) respond to the component's *own* parent width instead.",
+            "Modern Tailwind also eliminates tons of UI state JavaScript: **`group-hover:`** styles child buttons when a message row is hovered, **`peer-focus:`** styles sibling labels when an input is focused, and **`has-[:checked]:`** styles a parent card when a nested checkbox is checked.",
           ],
         },
         {
           type: "code",
-          title: "Semantic Tokens + Container Query Message Card",
-          filename: "src/index.css",
+          title: "Step 1: Define Relay's Tailwind v4 Tokens & Container Rules",
+          filename: "src/client/index.css",
           language: "css",
-          code: `@import "tailwindcss";
+          code: `/* Tailwind v4 imports the entire engine in one CSS line (no tailwind.config.js needed) */
+@import "tailwindcss";
+
+/* Tell Tailwind's dark: variant to activate whenever an ancestor has class="dark" */
 @custom-variant dark (&:is(.dark *));
 
+/* Map semantic CSS variables to Tailwind utilities (bg-background, bg-card, border-border, etc.) */
 @theme inline {
   --color-background: var(--background);
   --color-card: var(--card);
@@ -46,10 +63,35 @@ export const module07: CurriculumModule = {
   --color-border: var(--border);
 }
 
-/* Container-aware attachment preview: stacks vertically inside narrow drawers */
-/* Markup: <article class="@container rounded-xl border border-border bg-card p-3"> */
-/*           <div class="flex flex-col @md:flex-row gap-3">...</div> */
-/*         </article> */`,
+/* Light-mode token defaults */
+:root {
+  --background: #f8fafc;
+  --card: #ffffff;
+  --primary: #4f46e5;
+  --border: #e2e8f0;
+}
+
+/* Dark-mode token overrides—one class toggle on <html> restyles the entire app */
+.dark {
+  --background: #0b1120;
+  --card: #111a2e;
+  --primary: #6366f1;
+  --border: #1e293b;
+}
+
+/* Glassmorphism utility: blends translucent card color with a live backdrop blur */
+.glass-panel {
+  background: color-mix(in oklch, var(--card) 72%, transparent);
+  backdrop-filter: blur(14px);
+}
+
+/* Example markup using @container + group-hover (zero JS needed for hover actions):
+ * <article class="@container group rounded-xl border border-border bg-card p-3">
+ *   <div class="flex flex-col @md:flex-row gap-3">
+ *     <button class="opacity-0 group-hover:opacity-100 transition-opacity">Reply</button>
+ *   </div>
+ * </article>
+ */`,
         },
       ],
       quiz: [
@@ -73,37 +115,53 @@ export const module07: CurriculumModule = {
       moduleId: "mod-07",
       number: "7.2",
       title: "Complex Animations & Styling From Scratch",
-      subtitle: "Hand-craft spring cubic-beziers, Houdini @property rotating conic borders, typing waves, and reduced-motion fallbacks.",
-      durationMinutes: 15,
+      subtitle:
+        "Craft spring cubic-beziers, FLIP transitions, Houdini `@property` conic borders, staggered typing waves, and `prefers-reduced-motion` fallbacks.",
+      durationMinutes: 16,
       difficulty: "Intermediate",
       relayFeatures: ["direct-messages", "group-chats", "media-upload"],
       stackDimensions: [],
       embeddedLab: "animation-studio",
+      walkthrough: {
+        previousRecap:
+          "In Lesson 7.1 we established Relay's semantic design tokens, dark mode, and container queries in `src/client/index.css`.",
+        buildGoal:
+          "Create `src/client/styles/motion.css` hand-crafting Relay's tactile message pop-in spring, GPU-accelerated `@property` gradient border, typing indicator wave, and reduced-motion safeguards.",
+        milestoneAfter:
+          "Relay feels fluid and alive at 60fps while staying accessible for users who prefer reduced motion—next, Module 8 builds our group-wide search algorithms.",
+        createdFiles: [
+          { path: "src/client/styles/motion.css", note: "Spring keyframes, Houdini @property rotating border, typing waves, and reduced-motion rules." },
+        ],
+      },
       sections: [
         {
           type: "prose",
           id: "motion-physics",
-          heading: "Why Spring Curves Beat `ease-in-out`",
+          heading: "Spring Cubic-Beziers, FLIP, CSS Houdini `@property` & Accessibility",
           paragraphs: [
-            "Standard CSS gradients cannot animate their angle smoothly because the browser treats `conic-gradient(...)` as an opaque string. Registering a typed custom property with CSS Houdini `@property --wormhole-angle { syntax: '<angle>'; inherits: false; initial-value: 0deg; }` unlocks GPU-accelerated 60fps rotating gradient borders with zero JavaScript.",
-            "Always honor user accessibility preferences by wrapping motion overrides inside `@media (prefers-reduced-motion: reduce)`. Experiment with every parameter live in the Animation Studio Lab below!",
+            "Standard `ease-in-out` curves feel sluggish for chat bubbles. A **cubic-bezier curve** `cubic-bezier(x1, y1, x2, y2)` controls acceleration over time—pushing **`y1` above `1.0`** (such as `(0.34, 1.56, 0.64, 1)`) creates a crisp **spring overshoot** where new messages pop slightly past their resting position and settle back smoothly.",
+            "When reordering or inserting messages smoothly without jarring jumps, the **FLIP technique** (**F**irst measure old position → **L**ast apply DOM change & measure new position → **I**nvert with `transform: translateY(delta)` → **P**lay transition back to `translateY(0)`) keeps layout animations strictly on GPU-composited `transform` and `opacity` properties.",
+            "Normally CSS cannot smoothly animate a `conic-gradient` angle because custom variables are untyped strings. Registering a typed variable with **CSS Houdini `@property`** (`syntax: '<angle>'`) teaches the browser to interpolate numeric degrees at 60fps on the compositor thread with zero JavaScript! Always wrap global overrides in **`@media (prefers-reduced-motion: reduce)`** to respect vestibular accessibility settings.",
           ],
         },
         {
           type: "code",
-          title: "CSS Houdini Border + Spring Message Pop-In + Reduced Motion",
-          filename: "src/styles/motion.css",
+          title: "Step 1: Hand-Craft Relay's Motion System",
+          filename: "src/client/styles/motion.css",
           language: "css",
-          code: `@property --wormhole-angle {
+          code: `/* 1) CSS Houdini @property registers --wormhole-angle as a numeric <angle> so the GPU can interpolate it */
+@property --wormhole-angle {
   syntax: "<angle>";
   inherits: false;
   initial-value: 0deg;
 }
 
+/* Rotate the registered angle smoothly from 0deg to 360deg */
 @keyframes wormhole-spin {
   to { --wormhole-angle: 360deg; }
 }
 
+/* Dual-background trick: solid card fills padding-box, rotating conic gradient paints ONLY the 1.5px border-box */
 .wormhole-border {
   background:
     linear-gradient(var(--card), var(--card)) padding-box,
@@ -112,6 +170,7 @@ export const module07: CurriculumModule = {
   animation: wormhole-spin 5s linear infinite;
 }
 
+/* 2) Incoming chat bubble animation: transform + opacity stay 100% GPU-composited (no layout thrashing) */
 @keyframes msg-pop-in {
   0%   { opacity: 0; transform: translateY(12px) scale(0.97); }
   60%  { opacity: 1; transform: translateY(-2px) scale(1.01); }
@@ -119,10 +178,21 @@ export const module07: CurriculumModule = {
 }
 
 .animate-msg-pop {
-  /* Overshoot bezier gives a crisp tactile spring */
+  /* y1 = 1.56 (> 1) creates tactile spring overshoot */
   animation: msg-pop-in 0.36s cubic-bezier(0.34, 1.56, 0.64, 1) both;
 }
 
+/* 3) Staggered 3-dot typing indicator wave (delay each dot by 140ms inline) */
+@keyframes typing-wave {
+  0%, 60%, 100% { transform: translateY(0); opacity: 0.45; }
+  30%           { transform: translateY(-5px); opacity: 1; }
+}
+
+.animate-typing-dot {
+  animation: typing-wave 1.2s ease-in-out infinite;
+}
+
+/* 4) Accessibility guard: freeze animations cleanly when the user enables Reduce Motion in OS settings */
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.01ms !important;

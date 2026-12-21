@@ -3,10 +3,10 @@ import type { CurriculumModule } from "../types";
 export const module09: CurriculumModule = {
   id: "mod-09",
   number: 9,
-  title: "Cloudflare Workers, D1 SQLite & Prisma Postgres Deploy",
+  title: "Cloudflare Workers, D1 SQLite & Prisma 7 Postgres Deploy",
   shortTitle: "Edge Deploy",
   description:
-    "Write Cloudflare Workers-native TypeScript, configure wrangler.jsonc with D1 SQLite and R2 media storage, and follow the optional Prisma Postgres edge deployment path.",
+    "Wire all of Relay's routes into a Cloudflare Workers-native entrypoint, configure wrangler.jsonc with D1 SQLite and R2 storage, and follow the optional Prisma 7 Postgres deployment path.",
   accent: "amber",
   icon: "Cloud",
   lessons: [
@@ -16,60 +16,84 @@ export const module09: CurriculumModule = {
       moduleId: "mod-09",
       number: "9.1",
       title: "Writing Cloudflare Workers-Native TypeScript",
-      subtitle: "Understand V8 isolates, ExportedHandler<Env>, bindings, and nodejs_compat.",
-      durationMinutes: 13,
+      subtitle:
+        "Wire Relay's router, media streaming, and Durable Object rooms into `src/worker.ts` using V8 Isolates, typed `Env` bindings, and `ctx.waitUntil()`.",
+      durationMinutes: 14,
       difficulty: "Intermediate",
       relayFeatures: ["accounts", "direct-messages", "group-chats", "media-upload"],
       stackDimensions: [],
+      walkthrough: {
+        previousRecap:
+          "In Modules 1–8 we built every single layer of Relay—database, API routes, auth, frontend UI, media pipeline, motion styles, and search.",
+        buildGoal:
+          "Create `src/worker.ts`, the single Cloudflare Workers entrypoint that wires together our router (Lesson 3.1), Durable Object `ChatRoom` (Lesson 3.3), and R2 `serveMediaRange` handler (Lesson 6.1).",
+        milestoneAfter:
+          "Relay runs locally inside Wrangler's Miniflare edge simulator as one cohesive fullstack edge application.",
+        createdFiles: [
+          { path: "src/worker.ts", note: "Typed ExportedHandler<Env> wiring REST routes, R2 media streaming, and ChatRoom WebSockets." },
+        ],
+      },
       sections: [
         {
           type: "prose",
           id: "workers-model",
-          heading: "V8 Isolates vs. Containers",
+          heading: "V8 Isolates, Typed `Env` Bindings & `ctx.waitUntil()`",
           paragraphs: [
-            "Unlike traditional Node.js servers that boot one long-lived process in a single region, Cloudflare Workers run your TypeScript inside lightweight V8 Isolates across 300+ global edge locations with millisecond cold starts. Every resource—your D1 SQLite database (`env.DB`), R2 media bucket (`env.MEDIA`), Durable Objects (`env.ROOMS`), and secrets—is injected explicitly through the `env` argument on each request.",
+            "Traditional Node.js servers boot a full Linux container or VM in one region (taking hundreds of milliseconds to cold-start). **Cloudflare Workers** run your TypeScript inside lightweight **V8 Isolates**—sandboxes inside a shared V8 process across 300+ global edge cities that spin up in under 5ms.",
+            "Instead of reading globals like `process.env`, every infrastructure binding—your D1 SQLite database (`env.DB`), R2 media bucket (`env.MEDIA`), Durable Objects (`env.ROOMS`), and encrypted secrets—is passed explicitly through the typed **`env`** parameter on `fetch(request, env, ctx)`. Using TypeScript's **`satisfies ExportedHandler<Env>`** validates your export shape without widening types. Finally, **`ctx.waitUntil(promise)`** lets your Worker return an HTTP response immediately while finishing background tasks like telemetry logging.",
           ],
         },
         {
           type: "diagram",
           diagramId: "edge-topology",
           title: "Cloudflare Workers Production Topology",
-          caption: "Inspect how Workers connect to D1 SQLite, R2 storage, Durable Objects, and optional Prisma Postgres.",
+          caption:
+            "Inspect how Workers connect to D1 SQLite, R2 storage, Durable Objects, and optional Prisma Postgres.",
         },
         {
           type: "code",
-          title: "Typed Cloudflare Workers Entrypoint",
+          title: "Step 1: Wire Relay Together in src/worker.ts",
           filename: "src/worker.ts",
           language: "typescript",
-          code: `export interface Env {
-  DB: D1Database;
-  MEDIA: R2Bucket;
-  ROOMS: DurableObjectNamespace;
-  GITHUB_CLIENT_ID: string;
-  GITHUB_CLIENT_SECRET: string;
-  DATABASE_URL?: string; // optional Prisma Postgres Accelerate / Hyperdrive URL
+          code: `// Re-export the ChatRoom class (Lesson 3.3) so Wrangler binds it as a Durable Object
+export { ChatRoom } from "./server/chat-room";
+
+// Typed bindings declared in wrangler.jsonc (configured next in Lesson 9.2)
+export interface Env {
+  DB: D1Database;                  // Cloudflare D1 SQLite database
+  MEDIA: R2Bucket;                 // Cloudflare R2 bucket for uploaded images & voice notes
+  ROOMS: DurableObjectNamespace;   // Coordinator namespace for real-time WebSocket rooms
+  GITHUB_CLIENT_ID: string;        // Public OAuth app ID
+  GITHUB_CLIENT_SECRET: string;    // Encrypted secret added via \`wrangler secret put\`
+  DATABASE_URL?: string;           // Optional Prisma 7 Postgres URL (Lesson 9.3)
 }
 
 export default {
+  // Entrypoint invoked by Cloudflare for every incoming HTTP or WebSocket request
   async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
     const url = new URL(request.url);
 
+    // 1) Route WebSocket upgrades (/api/ws/:roomId) to the exact Durable Object for that conversation
     if (url.pathname.startsWith("/api/ws/")) {
       const roomId = url.pathname.split("/").pop() ?? "global";
+      // idFromName guarantees every member of the same conversation hits the SAME edge instance
       const stub = env.ROOMS.get(env.ROOMS.idFromName(roomId));
       return stub.fetch(request);
     }
 
+    // 2) Route image & audio downloads (/api/media/:key) to our HTTP 206 Range handler (Lesson 6.1)
     if (url.pathname.startsWith("/api/media/")) {
       const key = url.pathname.replace("/api/media/", "");
       return serveMediaRange(request, env, key);
     }
 
-    // Background analytics write that never delays the HTTP response
+    // 3) Run non-critical analytics logging AFTER the response returns (adds 0ms user latency)
     ctx.waitUntil(recordTelemetry(env, url.pathname));
+
+    // 4) Dispatch all remaining REST API calls through our router (Lesson 3.1)
     return router.handle(request, env);
   },
-} satisfies ExportedHandler<Env>;`,
+} satisfies ExportedHandler<Env>; // Compile-time check against Cloudflare's Worker interface`,
         },
       ],
       quiz: [
@@ -93,40 +117,61 @@ export default {
       moduleId: "mod-09",
       number: "9.2",
       title: "Deployment Guide: Cloudflare Workers + D1 SQLite + R2",
-      subtitle: "Step-by-step production deployment with Wrangler, migrations, secrets, and GitHub Actions.",
+      subtitle:
+        "Configure `wrangler.jsonc`, run `--local` (Miniflare) and `--remote` D1 migrations, enable Read Replication & Time Travel, and publish globally.",
       durationMinutes: 15,
       difficulty: "Intermediate",
       relayFeatures: ["accounts", "direct-messages", "group-chats", "media-upload", "group-search"],
       stackDimensions: [],
       embeddedLab: "deploy-config",
+      walkthrough: {
+        previousRecap:
+          "In Lesson 9.1 we wired Relay's API, media, and WebSocket handlers into `src/worker.ts`.",
+        buildGoal:
+          "Create `wrangler.jsonc` binding `DB` (D1 SQLite), `MEDIA` (R2), and `ROOMS` (Durable Objects), then deploy Relay globally with Wrangler.",
+        milestoneAfter:
+          "Relay is live on Cloudflare's global edge with zero-ops D1 SQLite, R2 media storage, and automated backups.",
+        createdFiles: [
+          { path: "wrangler.jsonc", note: "Cloudflare Workers config declaring D1, R2, Durable Objects, and nodejs_compat." },
+        ],
+      },
       sections: [
+        {
+          type: "prose",
+          id: "d1-prod-concepts",
+          heading: "Miniflare Local Simulation, D1 Read Replication & Worker Secrets",
+          paragraphs: [
+            "Running `wrangler d1 migrations apply relay-db --local` executes your SQL migrations against **Miniflare**, an exact local simulator of D1, R2, and Durable Objects—so you can test every feature offline before touching production with `--remote`.",
+            "In production, **Cloudflare D1 Global Read Replication** (via the Sessions API) automatically serves read-heavy chat history from replicas close to each user while preserving sequential consistency, and **Time Travel** lets you restore D1 to any minute within the last 30 days. Always keep sensitive keys like `GITHUB_CLIENT_SECRET` out of `wrangler.jsonc`—upload them with `wrangler secret put` so they are encrypted at rest.",
+          ],
+        },
         {
           type: "steps",
           title: "Deploy Relay to Cloudflare Workers + D1",
           items: [
             {
               title: "Authenticate Wrangler CLI",
-              detail: "Connect your local machine to your Cloudflare account.",
+              detail: "Connect your local machine to your Cloudflare account via OAuth.",
               command: "npx wrangler login",
             },
             {
               title: "Create D1 SQLite Database & R2 Media Bucket",
-              detail: "Provision the serverless SQLite database and object storage bucket for images and voice notes.",
+              detail: "Provision the serverless SQLite database and zero-egress object bucket for images and voice notes.",
               command: "npx wrangler d1 create relay-db && npx wrangler r2 bucket create relay-media",
             },
             {
               title: "Apply SQL Migrations Locally & Remotely",
-              detail: "Run your schema and FTS5 migration files against local dev and production D1.",
+              detail: "Run `migrations/0001_init.sql` and `0002_fts5.sql` against Miniflare (`--local`) and production D1 (`--remote`).",
               command: "npx wrangler d1 migrations apply relay-db --local && npx wrangler d1 migrations apply relay-db --remote",
             },
             {
               title: "Upload OAuth Secrets Securely",
-              detail: "Never commit client secrets to wrangler.jsonc or Git.",
+              detail: "Never commit client secrets to `wrangler.jsonc` or Git—store them as encrypted Worker secrets.",
               command: "npx wrangler secret put GITHUB_CLIENT_SECRET",
             },
             {
               title: "Enable Read Replication & Time Travel",
-              detail: "Cloudflare D1 supports Global Read Replication (via the Sessions API) for low-latency reads near every user, plus 30-day point-in-time Time Travel backups out of the box.",
+              detail: "Verify 30-day point-in-time Time Travel backups and Global Read Replication readiness.",
               command: "npx wrangler d1 time-travel info relay-db",
             },
             {
@@ -138,29 +183,33 @@ export default {
         },
         {
           type: "code",
-          title: "wrangler.jsonc Configuration",
+          title: "Step 1: Configure wrangler.jsonc",
           filename: "wrangler.jsonc",
           language: "json",
           code: `{
+  // Enables editor autocomplete & schema validation for every Wrangler setting
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "relay-messaging",
   "main": "src/worker.ts",
+  // Locks runtime API behavior to this date so Cloudflare updates never break your app
   "compatibility_date": "2026-12-01",
+  // Exposes Node.js built-ins (Buffer, AsyncLocalStorage, etc.) when libraries need them
   "compatibility_flags": ["nodejs_compat"],
   "d1_databases": [
     {
-      "binding": "DB",
+      "binding": "DB",                    // Accessed in TypeScript as \`env.DB\`
       "database_name": "relay-db",
       "database_id": "REPLACE_WITH_D1_UUID"
     }
   ],
   "r2_buckets": [
     {
-      "binding": "MEDIA",
+      "binding": "MEDIA",                 // Accessed in TypeScript as \`env.MEDIA\`
       "bucket_name": "relay-media"
     }
   ],
   "durable_objects": {
+    // Maps \`env.ROOMS\` to the exported \`ChatRoom\` class in src/worker.ts
     "bindings": [{ "name": "ROOMS", "class_name": "ChatRoom" }]
   }
 }`,
@@ -187,67 +236,85 @@ export default {
       moduleId: "mod-09",
       number: "9.3",
       title: "Optional Path: Prisma 7 Postgres on Cloudflare Workers",
-      subtitle: "Configure Prisma 7's Rust-free TypeScript client, prisma.config.ts, and edge connection pooling—then compare D1 SQLite vs. Prisma Postgres.",
+      subtitle:
+        "Configure Prisma 7's Rust-free TypeScript client, `prisma.config.ts`, and edge connection pooling—then compare D1 SQLite vs. Prisma Postgres.",
       durationMinutes: 14,
       difficulty: "Advanced",
       relayFeatures: ["accounts", "direct-messages", "group-chats", "user-stats"],
       stackDimensions: [],
+      walkthrough: {
+        previousRecap:
+          "In Lesson 9.2 we deployed Relay on Cloudflare Workers + D1 SQLite.",
+        buildGoal:
+          "Add the optional PostgreSQL deployment configs (`prisma.config.ts` and `prisma/schema.prisma`) using Prisma 7's Rust-free edge client.",
+        milestoneAfter:
+          "You can deploy Relay on either D1 SQLite or Prisma Postgres—next, Module 10 finishes the course with automated tests and our launch audit.",
+        createdFiles: [
+          { path: "prisma.config.ts", note: "Prisma 7 config declaring schema path, migrations folder, and DATABASE_URL." },
+          { path: "prisma/schema.prisma", note: "Prisma 7 PostgreSQL schema with Rust-free Cloudflare generator." },
+        ],
+      },
       sections: [
         {
           type: "prose",
           id: "prisma-pg-edge",
-          heading: "Running Prisma 7 & PostgreSQL From Edge Isolates",
+          heading: "Edge Connection Pooling & Prisma 7's Rust-Free Architecture",
           paragraphs: [
-            "Traditional PostgreSQL servers maintain a limited number of persistent TCP connections. When hundreds of Cloudflare Worker isolates spin up simultaneously, opening direct TCP sockets per request can exhaust Postgres quickly. Prisma Postgres solves this out of the box with built-in edge connection pooling (or Cloudflare Hyperdrive for external Postgres).",
-            "**Prisma 7** removes the legacy Rust query engine completely in favor of a **Rust-free TypeScript client** using the new `prisma-client` generator with an explicit `output` directory—cutting bundle size and cold starts on Workers. Datasource URLs and migration paths now live in `prisma.config.ts` instead of `schema.prisma`.",
+            "Traditional PostgreSQL servers maintain a strict cap on simultaneous TCP connections (often 100–300). Because hundreds of ephemeral Cloudflare Worker isolates can spin up during a traffic spike, opening raw TCP sockets per isolate exhausts Postgres fast. **Connection pooling** (built directly into **Prisma Postgres**, or via **Cloudflare Hyperdrive** for external Postgres) multiplexes thousands of short-lived edge requests cleanly over a bounded pool of warm database connections.",
+            "**Prisma 7** removes the legacy Rust query engine completely in favor of a **Rust-free TypeScript client** (`provider = 'prisma-client'` with an explicit `output` directory)—eliminating heavy WASM/binary artifacts and slashing Worker cold-start times. Datasource URLs and migration directories now live cleanly in **`prisma.config.ts`** rather than inside `schema.prisma`.",
           ],
         },
         {
           type: "code",
-          title: "prisma.config.ts (Prisma 7 Configuration)",
+          title: "Step 1: Create prisma.config.ts (Prisma 7 Configuration)",
           filename: "prisma.config.ts",
           language: "typescript",
-          code: `import "dotenv/config";
+          code: `// Load local .env variables when running \`npx prisma migrate deploy\` locally
+import "dotenv/config";
 import { defineConfig, env } from "prisma/config";
 
+// Prisma 7 centralizes schema paths, migrations, and connection URLs in TypeScript
 export default defineConfig({
   schema: "prisma/schema.prisma",
   migrations: {
     path: "prisma/migrations",
   },
   datasource: {
-    url: env("DATABASE_URL"), // Prisma Postgres pooled URL
+    // env("DATABASE_URL") throws a clear startup error if the pooled URL is missing
+    url: env("DATABASE_URL"),
   },
 });`,
         },
         {
           type: "code",
-          title: "prisma/schema.prisma (Prisma 7 Generator)",
+          title: "Step 2: Define prisma/schema.prisma (Prisma 7 Generator)",
           filename: "prisma/schema.prisma",
           language: "prisma",
-          code: `generator client {
+          code: `// Prisma 7 Rust-free client: emits plain TypeScript directly into src/generated/prisma
+generator client {
   provider = "prisma-client"
   output   = "../src/generated/prisma"
-  runtime  = "cloudflare"
+  runtime  = "cloudflare" // Optimizes imports for Cloudflare Workers isolates
 }
 
 datasource db {
   provider = "postgresql"
-  // Connection URL is configured in prisma.config.ts in Prisma 7
+  // Connection URL is intentionally omitted here—configured in prisma.config.ts in Prisma 7
 }
 
 model User {
-  id        String   @id @default(cuid())
-  email     String   @unique
-  handle    String   @unique
-  role      String   @default("member")
-  createdAt DateTime @default(now())
-  profile   Profile?
-  messages  Message[]
+  id        String    @id @default(cuid()) // Collision-resistant string ID
+  email     String    @unique
+  handle    String    @unique
+  role      String    @default("member")
+  createdAt DateTime  @default(now())
+  profile   Profile?                        // Optional 1-to-1 relation
+  messages  Message[]                       // 1-to-many relation
 }
 
 model Profile {
   userId      String   @id
+  // onDelete: Cascade mirrors our SQLite FOREIGN KEY constraint from Lesson 2.1
   user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   displayName String
   bio         String   @default("")
@@ -265,6 +332,7 @@ model Message {
   createdAt      BigInt
   attachments    Attachment[]
 
+  // Composite index mirroring idx_messages_conv_time for instant cursor pagination
   @@index([conversationId, createdAt(sort: Desc)])
 }
 
@@ -284,10 +352,10 @@ model Attachment {
         },
         {
           type: "comparisonTable",
-          title: "Cloudflare D1 SQLite vs. Prisma Postgres",
-          headers: ["Dimension", "Cloudflare D1 (SQLite)", "Prisma Postgres"],
+          title: "Cloudflare D1 SQLite vs. Prisma 7 Postgres",
+          headers: ["Dimension", "Cloudflare D1 (SQLite)", "Prisma 7 Postgres"],
           rows: [
-            ["Best Fit", "Zero-ops edge apps, read-heavy chat, single-file simplicity", "Complex Postgres extensions (pgvector, JSONB, PostGIS), large writes"],
+            ["Best Fit", "Zero-ops edge apps, read-heavy chat, single-file simplicity", "Complex Postgres extensions (pgvector, JSONB, PostGIS), heavy concurrent writes"],
             ["Full-Text Search", "Built-in FTS5 + bm25() triggers", "tsvector + GIN index / pg_trgm"],
             ["Edge Latency", "Co-located with Workers + Global Read Replication", "Pooled edge endpoint / Hyperdrive"],
             ["Migrations", "wrangler d1 migrations apply", "npx prisma migrate deploy"],
@@ -297,7 +365,7 @@ model Attachment {
       ],
       quiz: [
         {
-          question: "Why do edge serverless runtimes use connection pooling (like Prisma Accelerate or Hyperdrive) with PostgreSQL?",
+          question: "Why do edge serverless runtimes use connection pooling (like Prisma Postgres or Hyperdrive) with PostgreSQL?",
           options: [
             "Because Postgres cannot store strings",
             "To prevent hundreds of ephemeral Worker isolates from exhausting Postgres TCP connection limits",

@@ -1,13 +1,20 @@
 import type { ReactNode } from "react";
 
 /**
- * Safely renders inline `code`, **bold**, and *italic* markers from curriculum text
- * into semantic React elements without dangerouslySetInnerHTML.
+ * Safely renders inline `code`, **bold** (including nested **`code`**), and *italic*
+ * markers from curriculum text into semantic React elements without dangerouslySetInnerHTML.
  */
 export function renderInlineText(text: string): ReactNode[] {
-  const pattern = /(`[^`]+`|\*\*[^*]+\*\*|\*[^*]+\*)/g;
+  const pattern = /(\*\*[^*]+\*\*|`[^`]+`|\*[^*]+\*)/g;
   const parts = text.split(pattern);
   return parts.map((part, idx) => {
+    if (part.startsWith("**") && part.endsWith("**") && part.length > 4) {
+      return (
+        <strong key={idx} className="font-semibold text-foreground">
+          {renderInlineText(part.slice(2, -2))}
+        </strong>
+      );
+    }
     if (part.startsWith("`") && part.endsWith("`") && part.length > 2) {
       return (
         <code
@@ -16,13 +23,6 @@ export function renderInlineText(text: string): ReactNode[] {
         >
           {part.slice(1, -1)}
         </code>
-      );
-    }
-    if (part.startsWith("**") && part.endsWith("**") && part.length > 4) {
-      return (
-        <strong key={idx} className="font-semibold text-foreground">
-          {part.slice(2, -2)}
-        </strong>
       );
     }
     if (part.startsWith("*") && part.endsWith("*") && part.length > 2) {

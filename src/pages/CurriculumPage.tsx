@@ -5,6 +5,7 @@ import { ALL_LESSONS, MODULES, RELAY_FEATURES } from "@/data/curriculum";
 import type { RelayFeatureId } from "@/data/types";
 import { useProgress } from "@/context/ProgressContext";
 import { Badge } from "@/components/ui/badge";
+import { renderInlineText } from "@/components/lesson/inlineText";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 
@@ -127,7 +128,7 @@ export function CurriculumPage() {
                           {lesson.title}
                         </h3>
                         <p className="text-xs text-muted-foreground leading-relaxed line-clamp-2">
-                          {lesson.subtitle}
+                          {renderInlineText(lesson.subtitle)}
                         </p>
                       </div>
                       <div className="flex items-center justify-between text-[11px] text-muted-foreground pt-2 border-t border-border/60">

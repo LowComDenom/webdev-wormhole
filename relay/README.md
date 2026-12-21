@@ -4,6 +4,7 @@ This directory contains the complete, deployment-ready **Relay** fullstack messa
 
 - **`backend/`** — Cloudflare Workers + D1 SQLite (with FTS5) + R2 Media (HTTP 206 Range streaming) + Durable Objects WebSockets + OAuth 2.0 PKCE + Passkeys + optional Drizzle & Prisma 7 Postgres configs
 - **`frontend/`** — Vite 6 + React 19 + TypeScript + Tailwind CSS v4 SPA (proxying `/api` and `/auth` to `http://localhost:8787` during local dev, and building static assets to `frontend/dist/` for production)
+- **`gpui/`** — Native 120fps Rust desktop client built with [GPUI](https://gpui.rs/) (`reqwest` cookie jar + `tokio-tungstenite` `wss://` WebSockets) capable of connecting directly to local or deployed Relay Workers backends
 
 ## 1. Run Locally (Backend + Frontend)
 
@@ -53,3 +54,14 @@ npm run deploy
 1. Set `VITE_API_BASE_URL=https://relay-messaging.<your-subdomain>.workers.dev` in your frontend host's environment variables (or `frontend/.env.production`).
 2. Run `cd frontend && npm run build` and publish `frontend/dist/`.
 3. Update `APP_ORIGIN` in `backend/wrangler.jsonc` to your frontend domain so session cookies and WebAuthn origins match.
+
+## 4. Optional Native Desktop Client (`gpui/` — Rust + GPUI)
+
+Requires the Rust stable toolchain (`rustup update stable`).
+
+```bash
+cd gpui
+cp .env.example .env
+# Edit RELAY_API_URL in .env to point at http://localhost:8787 or your deployed https://*.workers.dev URL
+cargo run --release
+```

@@ -3,10 +3,10 @@ import type { CurriculumModule } from "../types";
 export const module05: CurriculumModule = {
   id: "mod-05",
   number: 5,
-  title: "Modern Frontend: React, Svelte, Solid, Vue & Angular",
-  shortTitle: "Frontend UI",
+  title: "Modern UI: React, Svelte, Solid, Vue, Angular & GPUI (Rust)",
+  shortTitle: "UI & Clients",
   description:
-    "Build Relay's interactive UI—optimistic threads, accessible profile forms, stats charts, typed API/WebSocket state management, and Vite local development—across React 19, Svelte 5, SolidJS 2, Vue 3.6, and Angular 22.",
+    "Build Relay's interactive UI—optimistic threads, accessible profile forms, stats charts, typed API/WebSocket state management, and Vite local development—across React 19, Svelte 5, SolidJS 2, Vue 3.6, Angular 22, and native GPU-accelerated GPUI (Rust).",
   accent: "indigo",
   icon: "LayoutTemplate",
   lessons: [
@@ -17,7 +17,7 @@ export const module05: CurriculumModule = {
       number: "5.1",
       title: "Contemporary Component Patterns & Reactivity",
       subtitle:
-        "Build Relay's optimistic message thread while comparing VDOM reconciliation (React 19) against fine-grained signals (Svelte 5, SolidJS 2, Vue 3.6, Angular 22).",
+        "Build Relay's optimistic message thread while comparing VDOM reconciliation (React 19), fine-grained signals (Svelte 5, SolidJS 2, Vue 3.6, Angular 22), and GPU-accelerated Rust views (GPUI).",
       durationMinutes: 18,
       difficulty: "Intermediate",
       relayFeatures: ["direct-messages", "group-chats"],
@@ -44,7 +44,15 @@ export const module05: CurriculumModule = {
             "Every contemporary frontend framework models UI as a deterministic function of reactive state, yet they update the browser DOM in two distinct ways. **React 19** re-executes your component function, builds a lightweight **Virtual DOM (Fiber)** tree, and lets the React Compiler skip unchanged subtrees before patching the real DOM—pairing with Actions, `useOptimistic`, `<Activity>`, and `<ViewTransition>`.",
             "By contrast, **fine-grained signal frameworks**—**Svelte 5** (Runes `$state`/`$derived`), **SolidJS 2** (async-aware `createSignal`/`createMemo`), **Vue 3.6** (Alien Signals core + opt-in **Vapor Mode**), and **Angular 22** (zoneless default `OnPush`, `signal()`, `linkedSignal()`, and stable Signal Forms)—wire each signal straight to the specific DOM text node or attribute that reads it, updating the DOM without diffing whole trees.",
             "**Optimistic UI** means appending the user's message to the thread *before* the HTTP `POST` finishes (styled slightly translucent while pending), then swapping in the server's saved record—or rolling back cleanly if the network fails. Always key list items with a stable database `id` (never the array index) so animations and input focus survive insertions.",
+            "Finally, our **GPUI (Rust)** desktop track (`https://gpui.rs/`) skips the browser DOM altogether: views are Rust structs managed as **`Entity<T>`** handles implementing the **`Render`** trait, building layouts with Tailwind-inspired `div()` chains that batch straight onto Metal, Vulkan, or DirectX at 120fps. Network calls run on `cx.background_executor()`, then safely update state and call `cx.notify()`.",
           ],
+        },
+        {
+          type: "callout",
+          variant: "info",
+          title: "New to Rust & GPUI (gpui.rs)? 60-second primer",
+          collapsible: true,
+          body: "**GPUI** is the hybrid immediate/retained-mode GPU UI framework built for the Zed editor. Instead of DOM nodes or CSS files, stateful views are Rust structs stored inside an **`Entity<T>`** arena owned by GPUI. Implementing **`Render`** returns an element tree (`impl IntoElement`) built with chained helpers like `.flex()`, `.p_4()`, and `.bg(rgb(0x0f1228))`. Async HTTP and WebSocket work runs off the UI thread on **`cx.background_executor()`** so scrolling stays silky at 120fps, then updates the view through a `WeakEntity` handle (`this.update(&mut cx, ...)`) and calls **`cx.notify()`** to schedule the next GPU frame.",
         },
         {
           type: "adaptiveCode",
@@ -353,6 +361,117 @@ export class ThreadHeaderComponent {
   }
 }`,
             },
+            gpui: {
+              label: "GPUI (Rust)",
+              language: "rust",
+              filename: "gpui/src/components/thread_header.rs",
+              note: "Uses GPUI's `Entity<T>` / `Render` model — builds GPU quads directly with zero browser DOM, running HTTP requests on `cx.background_executor()`.",
+              code: `// GPUI primitives: Entity<T> holds state, Render draws GPU quads, Context drives updates
+use gpui::{div, prelude::*, px, rgb, Context, IntoElement, SharedString, Window};
+
+#[derive(Clone)]
+pub struct ThreadMessage {
+    pub id: String,
+    pub body: String,
+    pub pending: bool,
+}
+
+// Stateful view struct managed inside GPUI's Entity arena
+pub struct ThreadHeader {
+    title: SharedString,
+    messages: Vec<ThreadMessage>,
+    draft: String,
+    syncing: bool,
+}
+
+impl ThreadHeader {
+    pub fn new(title: impl Into<SharedString>, initial: Vec<ThreadMessage>) -> Self {
+        Self { title: title.into(), messages: initial, draft: String::new(), syncing: false }
+    }
+
+    // Appends a pending bubble at 0ms, then runs the async API POST off the UI thread
+    pub fn send_optimistic(
+        &mut self,
+        cx: &mut Context<Self>,
+        send_fn: impl FnOnce(String) -> Result<ThreadMessage, String> + Send + 'static,
+    ) {
+        let text = self.draft.trim().to_string();
+        if text.is_empty() {
+            return;
+        }
+        self.draft.clear();
+        let temp_id = format!("tmp-{}", self.messages.len());
+
+        // 1) Push an optimistic pending bubble and redraw immediately via cx.notify()
+        self.messages.push(ThreadMessage { id: temp_id.clone(), body: text.clone(), pending: true });
+        self.syncing = true;
+        cx.notify();
+
+        // 2) Run blocking/async HTTP work on GPUI's background pool so the UI stays at 120fps
+        cx.spawn(async move |this, mut cx| {
+            let result = cx.background_executor().spawn(async move { send_fn(text) }).await;
+
+            // 3) Commit the confirmed server row—or roll back on error—via WeakEntity::update
+            let _ = this.update(&mut cx, |view, cx| {
+                view.syncing = false;
+                match result {
+                    Ok(saved) => {
+                        if let Some(slot) = view.messages.iter_mut().find(|m| m.id == temp_id) {
+                            *slot = saved;
+                        }
+                    }
+                    Err(_) => view.messages.retain(|m| m.id != temp_id),
+                }
+                cx.notify(); // Schedule the next GPU frame
+            });
+        })
+        .detach();
+    }
+}
+
+impl Render for ThreadHeader {
+    fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        div()
+            .flex()
+            .flex_col()
+            .gap(px(10.0))
+            .p(px(16.0))
+            .rounded(px(14.0))
+            .bg(rgb(0x0f1228))
+            .text_color(rgb(0xf0f2ff))
+            // Header showing room title + syncing indicator
+            .child(
+                div().flex().justify_between().child(self.title.clone()).child(
+                    if self.syncing { "syncing..." } else { "synced" },
+                ),
+            )
+            // Render each message bubble; pending bubbles fade cleanly until confirmed
+            .children(self.messages.iter().map(|m| {
+                div()
+                    .px(px(12.0))
+                    .py(px(8.0))
+                    .rounded(px(10.0))
+                    .bg(if m.pending { rgb(0x232852) } else { rgb(0x1b1f40) })
+                    .child(m.body.clone())
+            }))
+            // Click handler wired to this Entity via cx.listener()
+            .child(
+                div()
+                    .id("send-btn")
+                    .px(px(14.0))
+                    .py(px(8.0))
+                    .rounded(px(8.0))
+                    .bg(rgb(0x7c3aed))
+                    .cursor_pointer()
+                    .child("Send")
+                    .on_click(cx.listener(|_this, _evt, _win, cx| {
+                        // Trigger send_optimistic with your RelayClient HTTP POST closure
+                        cx.notify();
+                    })),
+            )
+    }
+}`,
+            },
           },
         },
       ],
@@ -645,6 +764,99 @@ export class ProfileEditorComponent {
   }
 }`,
             },
+            gpui: {
+              label: "GPUI (Rust)",
+              language: "rust",
+              filename: "gpui/src/components/profile_editor.rs",
+              note: "Validates display name length synchronously in Rust before dispatching `PATCH /api/profile` on `cx.background_executor()`.",
+              code: `use gpui::{div, prelude::*, px, rgb, Context, IntoElement, Window};
+
+#[derive(Clone)]
+pub struct ProfileModel {
+    pub display_name: String,
+    pub status_text: String,
+    pub bio: String,
+}
+
+// Stateful GPUI view editing a Relay user profile synced via PATCH /api/profile
+pub struct ProfileEditor {
+    model: ProfileModel,
+    saving: bool,
+    notice: Option<String>,
+}
+
+impl ProfileEditor {
+    pub fn new(initial: ProfileModel) -> Self {
+        Self { model: initial, saving: false, notice: None }
+    }
+
+    // Derived validation check—matches Relay's backend Zod 4 rule (min 2 chars)
+    fn is_valid(&self) -> bool {
+        self.model.display_name.trim().len() >= 2
+    }
+
+    pub fn submit(
+        &mut self,
+        cx: &mut Context<Self>,
+        save_fn: impl FnOnce(ProfileModel) -> Result<(), String> + Send + 'static,
+    ) {
+        if !self.is_valid() || self.saving {
+            return;
+        }
+        let payload = self.model.clone();
+        self.saving = true;
+        self.notice = None;
+        cx.notify();
+
+        // Dispatch PATCH /api/profile off the main UI thread
+        cx.spawn(async move |this, mut cx| {
+            let res = cx.background_executor().spawn(async move { save_fn(payload) }).await;
+            let _ = this.update(&mut cx, |view, cx| {
+                view.saving = false;
+                view.notice = Some(match res {
+                    Ok(()) => "Profile saved.".to_string(),
+                    Err(e) => format!("Save failed: {e}"),
+                });
+                cx.notify();
+            });
+        })
+        .detach();
+    }
+}
+
+impl Render for ProfileEditor {
+    fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let valid = self.is_valid();
+        div()
+            .flex()
+            .flex_col()
+            .gap(px(10.0))
+            .p(px(16.0))
+            .rounded(px(14.0))
+            .bg(rgb(0x0f1228))
+            .text_color(rgb(0xf0f2ff))
+            .child(format!("Display name: {}", self.model.display_name))
+            .when(!valid, |el| {
+                el.child(
+                    div().text_color(rgb(0xf87171)).child("Display name must be at least 2 characters."),
+                )
+            })
+            .child(format!("Status: {}", self.model.status_text))
+            .child(format!("Bio: {}", self.model.bio))
+            .when_some(self.notice.clone(), |el, msg| el.child(div().text_color(rgb(0x34d399)).child(msg)))
+            .child(
+                div()
+                    .id("save-profile-btn")
+                    .px(px(14.0))
+                    .py(px(8.0))
+                    .rounded(px(8.0))
+                    .bg(if self.saving || !valid { rgb(0x334155) } else { rgb(0x7c3aed) })
+                    .child(if self.saving { "Saving..." } else { "Save Profile" })
+                    .on_click(cx.listener(|_this, _evt, _win, cx| cx.notify())),
+            )
+    }
+}`,
+            },
           },
         },
       ],
@@ -845,6 +1057,59 @@ export class ActivityBarsComponent {
   stats = httpResource<DayActivity[]>(() => \`/api/conversations/\${this.conversationId()}/stats/daily\`);
   days = computed(() => this.stats.value() ?? []);
   max = computed(() => Math.max(1, ...this.days().map((d) => d.count)));
+}`,
+            },
+            gpui: {
+              label: "GPUI (Rust)",
+              language: "rust",
+              filename: "gpui/src/components/activity_bars.rs",
+              note: "Draws scaled GPU bar rectangles with `.max(1)` zero-division safety and zero charting crate dependencies.",
+              code: `use gpui::{div, prelude::*, px, rgb, Context, IntoElement, Window};
+
+#[derive(Clone)]
+pub struct DayActivity {
+    pub label: String,
+    pub count: u32,
+}
+
+// Pure GPU-rendered bar chart fed by Relay's GET /api/stats endpoint
+pub struct ActivityBars {
+    days: Vec<DayActivity>,
+}
+
+impl ActivityBars {
+    pub fn new(days: Vec<DayActivity>) -> Self {
+        Self { days }
+    }
+}
+
+impl Render for ActivityBars {
+    fn render(&mut self, _window: &mut Window, _cx: &mut Context<Self>) -> impl IntoElement {
+        // Floor at 1 so empty user stats never divide by zero
+        let max_count = self.days.iter().map(|d| d.count).max().unwrap_or(1).max(1) as f32;
+        let chart_height = 120.0_f32;
+
+        div()
+            .flex()
+            .items_end()
+            .gap(px(8.0))
+            .h(px(160.0))
+            .p(px(16.0))
+            .rounded(px(14.0))
+            .bg(rgb(0x0f1228))
+            .children(self.days.iter().map(|day| {
+                // Scale each bar height proportionally to the busiest day/user
+                let bar_px = ((day.count as f32 / max_count) * chart_height).max(4.0);
+                div()
+                    .flex()
+                    .flex_col()
+                    .flex_1()
+                    .items_center()
+                    .gap(px(6.0))
+                    .child(div().w_full().h(px(bar_px)).rounded_t(px(6.0)).bg(rgb(0xa78bfa)))
+                    .child(div().text_color(rgb(0xa5accf)).child(day.label.clone()))
+            }))
+    }
 }`,
             },
           },
@@ -1127,6 +1392,246 @@ export default defineConfig({
           correctIndex: 1,
           explanation:
             "Anything prefixed with `VITE_` is compiled into client-side JS shipped to every user's browser. Secrets must stay strictly on the backend (e.g., `wrangler secret put`).",
+        },
+      ],
+    },
+    {
+      id: "l-5-6",
+      slug: "gpui-rust-client",
+      moduleId: "mod-05",
+      number: "5.6",
+      title: "Native Desktop Track: GPUI (Rust) Client for Deployed Relay",
+      subtitle:
+        "Build a GPU-accelerated Rust desktop client with GPUI (`gpui.rs`), `reqwest` session cookies, and `wss://` Durable Object WebSockets connected to a deployed Relay Workers backend.",
+      durationMinutes: 18,
+      difficulty: "Advanced",
+      relayFeatures: ["accounts", "profiles", "direct-messages", "group-chats", "user-stats"],
+      stackDimensions: ["frontend"],
+      walkthrough: {
+        previousRecap:
+          "In Lessons 5.1–5.5 we built Relay's web UI components and Vite local dev server—now we add the optional native Rust desktop track using GPUI (`https://gpui.rs/`).",
+        buildGoal:
+          "Create the standalone `gpui/` Rust crate (`Cargo.toml`, `.env.example`, `src/api.rs`, `src/app.rs`, `src/theme.rs`, and `src/main.rs`) that connects directly over HTTPS + `wss://` to any local or deployed Relay Cloudflare Workers backend.",
+        milestoneAfter:
+          "You have a native 120fps GPUI Rust desktop client that authenticates, loads conversations, sends messages, edits profiles, views stats, and joins Durable Object WebSocket rooms on your deployed Relay server.",
+        createdFiles: [
+          { path: "gpui/Cargo.toml", note: "Rust 2024 crate manifest declaring gpui, reqwest, tokio-tungstenite, serde, and dotenvy." },
+          { path: "gpui/.env.example", note: "Documents RELAY_API_URL pointing to localhost:8787 or your deployed workers.dev origin." },
+          { path: "gpui/src/api.rs", note: "Typed HTTPS REST client (with cookie jar) and wss:// WebSocket connector for Relay." },
+          { path: "gpui/src/app.rs", note: "Root GPUI Render view wiring rooms, optimistic chat, profile, and stats views." },
+          { path: "gpui/src/theme.rs", note: "Celestial nebula & starlight RGB palette constants for GPUI views." },
+          { path: "gpui/src/main.rs", note: "Desktop entrypoint launching Application::new().run() and opening the Relay window." },
+        ],
+      },
+      sections: [
+        {
+          type: "prose",
+          id: "gpui-architecture",
+          heading: "Connecting a Native GPUI (Rust) Client to Deployed Relay",
+          paragraphs: [
+            "Because Relay's backend exposes clean JSON REST endpoints (`/api/*`) and standard WebSockets (`/api/ws/:roomId`), it is completely client-agnostic. The same Cloudflare Worker serving your browser app can also serve a **native 120fps Rust desktop client** built with **GPUI (`https://gpui.rs/`)**—with zero browser engine or Electron overhead.",
+            "Three crates bridge native Rust to your deployed Workers origin: (1) **`reqwest`** compiled with `rustls-tls` and `cookie_store(true)` stores Relay's `HttpOnly` `relay_session` cookie automatically across every HTTPS request (no manual browser CORS needed); (2) **`tokio-tungstenite`** upgrades `wss://<your-worker>.workers.dev/api/ws/:roomId` for live Durable Object fan-out; and (3) GPUI's **`cx.background_executor()`** runs all network I/O off the UI thread, handing deserialized `serde` structs back via `WeakEntity::update` + `cx.notify()`.",
+          ],
+        },
+        {
+          type: "code",
+          title: "Step 1: Configure the GPUI Crate in gpui/Cargo.toml",
+          filename: "gpui/Cargo.toml",
+          language: "toml",
+          code: `# Native Rust 2024 desktop client for a deployed Relay Cloudflare Workers backend
+[package]
+name = "relay-gpui"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+# GPU-accelerated UI framework from Zed Industries (https://gpui.rs/)
+gpui = "0.3"
+# Async HTTPS client with rustls (pure-Rust TLS) and persistent cookie jar for relay_session
+reqwest = { version = "0.12", default-features = false, features = ["json", "cookies", "rustls-tls"] }
+# Async runtime & WebSocket client for Durable Object rooms (wss://.../api/ws/:roomId)
+tokio = { version = "1", features = ["rt-multi-thread", "macros"] }
+tokio-tungstenite = { version = "0.26", features = ["rustls-tls-webpki-roots"] }
+futures-util = "0.3"
+# JSON serialization matching Relay's camelCase REST DTOs
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+# Reads RELAY_API_URL from gpui/.env during local development
+dotenvy = "0.15"`,
+        },
+        {
+          type: "code",
+          title: "Step 2: Build the HTTPS & WebSocket Client in gpui/src/api.rs",
+          filename: "gpui/src/api.rs",
+          language: "rust",
+          code: `// RelayClient talks to either http://localhost:8787 OR https://<worker>.workers.dev
+use reqwest::cookie::Jar;
+use reqwest::Client;
+use serde::{Deserialize, Serialize};
+use std::sync::Arc;
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ConversationDto {
+    pub id: String,
+    pub kind: String,
+    pub title: Option<String>,
+    pub member_count: u64,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MessageDto {
+    pub id: String,
+    pub body: String,
+    pub sender_name: Option<String>,
+    pub created_at: i64,
+}
+
+#[derive(Debug, Serialize)]
+struct SendMessageBody<'a> {
+    body: &'a str,
+}
+
+#[derive(Clone)]
+pub struct RelayClient {
+    base_url: String,
+    http: Client,
+    cookie_jar: Arc<Jar>, // Automatically retains Relay's HttpOnly relay_session cookie
+}
+
+impl RelayClient {
+    pub fn from_env() -> Result<Self, String> {
+        let base_url = std::env::var("RELAY_API_URL")
+            .unwrap_or_else(|_| "http://localhost:8787".to_string())
+            .trim_end_matches('/')
+            .to_string();
+
+        let jar = Arc::new(Jar::default());
+        // If you copied a session cookie from browser dev tools / OAuth, attach it immediately
+        if let Ok(raw_cookie) = std::env::var("RELAY_SESSION_COOKIE") {
+            if !raw_cookie.trim().is_empty() {
+                if let Ok(url) = base_url.parse::<reqwest::Url>() {
+                    jar.add_cookie_str(&format!("relay_session={}", raw_cookie.trim()), &url);
+                }
+            }
+        }
+
+        let http = Client::builder()
+            .cookie_provider(jar.clone())
+            .build()
+            .map_err(|e| format!("Failed to build HTTP client: {e}"))?;
+
+        Ok(Self { base_url, http, cookie_jar: jar })
+    }
+
+    // Build the matching ws:// or wss:// URL for a Durable Object ChatRoom
+    pub fn ws_url(&self, conversation_id: &str) -> String {
+        let ws_base = self
+            .base_url
+            .replacen("https://", "wss://", 1)
+            .replacen("http://", "ws://", 1);
+        format!("{ws_base}/api/ws/{conversation_id}")
+    }
+
+    // Fetch all DMs and 3+ person groups the authenticated user belongs to
+    pub async fn fetch_conversations(&self) -> Result<Vec<ConversationDto>, String> {
+        #[derive(Deserialize)]
+        struct Resp { conversations: Vec<ConversationDto> }
+        let res = self.http
+            .get(format!("{}/api/conversations", self.base_url))
+            .send().await.map_err(|e| e.to_string())?
+            .error_for_status().map_err(|e| e.to_string())?
+            .json::<Resp>().await.map_err(|e| e.to_string())?;
+        Ok(res.conversations)
+    }
+
+    // Post a new message to a Relay conversation over HTTPS with session cookie attached
+    pub async fn send_message(&self, conversation_id: &str, body: &str) -> Result<MessageDto, String> {
+        let res = self.http
+            .post(format!("{}/api/conversations/{conversation_id}/messages", self.base_url))
+            .json(&SendMessageBody { body })
+            .send().await.map_err(|e| e.to_string())?
+            .error_for_status().map_err(|e| e.to_string())?
+            .json::<MessageDto>().await.map_err(|e| e.to_string())?;
+        Ok(res)
+    }
+}`,
+        },
+        {
+          type: "code",
+          title: "Step 3: Launch the Native GPUI Window in gpui/src/main.rs",
+          filename: "gpui/src/main.rs",
+          language: "rust",
+          code: `// Native desktop entrypoint connecting GPUI directly to your Relay Workers backend
+mod api;
+mod app;
+mod components;
+mod search;
+mod theme;
+mod waveform;
+
+use api::RelayClient;
+use app::RelayApp;
+use gpui::{px, size, App, AppContext, Application, Bounds, WindowBounds, WindowOptions};
+
+fn main() {
+    // Load RELAY_API_URL from gpui/.env when present (falls back to process env vars)
+    let _ = dotenvy::dotenv();
+    let client = RelayClient::from_env().expect("Invalid Relay client configuration");
+
+    // Start the native GPU event loop (Metal on macOS, Vulkan on Linux, DirectX on Windows)
+    Application::new().run(move |cx: &mut App| {
+        let bounds = Bounds::centered(None, size(px(1040.0), px(700.0)), cx);
+        let options = WindowOptions {
+            window_bounds: Some(WindowBounds::Windowed(bounds)),
+            ..Default::default()
+        };
+
+        cx.open_window(options, |_window, cx| {
+            // Allocate RelayApp inside GPUI's Entity arena and kick off initial API fetches
+            cx.new(|cx| RelayApp::new(client.clone(), cx))
+        })
+        .expect("Failed to open GPUI window");
+
+        cx.activate(true);
+    });
+}`,
+        },
+        {
+          type: "steps",
+          title: "Run the GPUI Client Against Local or Deployed Relay",
+          items: [
+            {
+              title: "Install Rust Stable Toolchain",
+              detail: "GPUI uses Rust Edition 2024—verify `rustc --version` is up to date via rustup.",
+              command: "rustup update stable",
+            },
+            {
+              title: "Connect to Your Local Wrangler Backend",
+              detail: "Run the native desktop window against `relay/backend` running on port 8787.",
+              command: "cd relay/gpui && RELAY_API_URL=http://localhost:8787 cargo run",
+            },
+            {
+              title: "Connect to Your Deployed Cloudflare Workers Backend",
+              detail: "Point `RELAY_API_URL` at your live `workers.dev` HTTPS origin and build an optimized release binary.",
+              command: "cd relay/gpui && cp .env.example .env && cargo run --release",
+            },
+          ],
+        },
+      ],
+      quiz: [
+        {
+          question: "Why does the GPUI Relay client run `reqwest` calls inside `cx.background_executor()` instead of directly inside `Render::render()`?",
+          options: [
+            "Rust forbids HTTP libraries inside traits",
+            "Keeping network I/O off the UI thread preserves smooth 120fps GPU rendering, updating the view safely via `this.update` and `cx.notify()`",
+            "Cloudflare Workers block requests from UI threads",
+            "Cookies only work on background threads",
+          ],
+          correctIndex: 1,
+          explanation:
+            "`Render::render()` runs synchronously to emit GPU primitives for the current frame. Async work runs on the background executor and triggers a redraw via `cx.notify()` once data arrives.",
         },
       ],
     },

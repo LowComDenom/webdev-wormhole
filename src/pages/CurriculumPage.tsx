@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { ArrowRight, CheckCircle2, Clock } from "lucide-react";
+import { CheckCircle2, Clock } from "lucide-react";
 import {
   ALL_LESSONS,
   MODULES,
@@ -13,15 +13,12 @@ import type { RelayFeatureId } from "@/data/types";
 import { useProgress } from "@/context/ProgressContext";
 import { Badge } from "@/components/ui/badge";
 import { renderInlineText } from "@/components/lesson/inlineText";
-import { Button } from "@/components/ui/button";
-import { Progress } from "@/components/ui/progress";
 
 export function CurriculumPage() {
-  const { isCompleted, completedLessons, getCompletionPercent } = useProgress();
+  const { isCompleted, completedLessons } = useProgress();
   const [featureFilter, setFeatureFilter] = useState<RelayFeatureId | "all">("all");
   const [difficulty, setDifficulty] = useState<"all" | "Beginner" | "Intermediate" | "Advanced">("all");
 
-  const percent = getCompletionPercent(ALL_LESSONS.length);
   const remainingMinutes = ALL_LESSONS.reduce(
     (sum, lesson) => sum + (isCompleted(lesson.id) ? 0 : lesson.durationMinutes),
     0
@@ -30,45 +27,26 @@ export function CurriculumPage() {
   return (
     <div className="mx-auto max-w-6xl px-4 py-10 space-y-8">
       <header className="space-y-4">
-        <div className="flex flex-wrap items-end justify-between gap-4">
-          <div className="space-y-1">
-            <h1 className="text-3xl font-extrabold tracking-tight">Fullstack Curriculum</h1>
-            <p className="text-sm text-muted-foreground">
-              {ALL_LESSONS.length} lessons across 10 modules · Estimated total time:{" "}
-              <strong>~{formatDuration(TOTAL_CURRICULUM_MINUTES)}</strong> (filter by Relay feature or difficulty below).
-            </p>
-          </div>
-          <div className="rounded-xl border border-border bg-card console-panel-sm px-4 py-2.5 flex items-center gap-4 min-w-[240px]">
-            <div className="flex-1 space-y-1">
-              <div className="flex justify-between text-[11px] font-medium">
-                <span>Course Progress</span>
-                <span className="font-mono">{percent}%</span>
-              </div>
-              <Progress value={percent} className="h-1.5" />
-              <div className="flex items-center justify-between text-[10.5px] font-mono text-muted-foreground pt-0.5">
-                <span className="inline-flex items-center gap-1">
-                  <Clock className="h-3 w-3" />
-                  Est. {formatDuration(TOTAL_CURRICULUM_MINUTES)}
-                </span>
-                <span>
-                  {remainingMinutes > 0 ? `${formatDuration(remainingMinutes)} left` : "Complete"}
-                </span>
-              </div>
-            </div>
-            <span className="text-xs font-mono font-semibold text-foreground shrink-0">
-              {completedLessons.length}/{ALL_LESSONS.length}
-            </span>
-          </div>
+        <div className="space-y-1">
+          <h1 className="text-3xl font-bold tracking-tight">Fullstack Curriculum</h1>
+          <p className="text-sm text-muted-foreground">
+            {ALL_LESSONS.length} lessons across 10 modules · Estimated total time:{" "}
+            <strong>~{formatDuration(TOTAL_CURRICULUM_MINUTES)}</strong>
+            {remainingMinutes > 0 && completedLessons.length > 0
+              ? ` (${formatDuration(remainingMinutes)} remaining)`
+              : ""}
+            .
+          </p>
         </div>
 
         <div className="flex flex-wrap gap-2">
           <button
             type="button"
             onClick={() => setFeatureFilter("all")}
-            className={`rounded-full border px-3 py-1 text-xs font-medium cursor-pointer ${
+            className={`rounded-full border px-3 py-1 text-xs font-medium cursor-pointer transition-all ${
               featureFilter === "all"
-                ? "border-primary bg-primary text-primary-foreground"
-                : "border-border bg-background text-muted-foreground hover:text-foreground"
+                ? "border-primary bg-primary text-primary-foreground starlight-btn-primary"
+                : "border-border bg-card/70 text-muted-foreground hover:text-foreground"
             }`}
           >
             All Features
@@ -78,10 +56,10 @@ export function CurriculumPage() {
               key={f.id}
               type="button"
               onClick={() => setFeatureFilter(f.id)}
-              className={`rounded-full border px-3 py-1 text-xs font-medium cursor-pointer ${
+              className={`rounded-full border px-3 py-1 text-xs font-medium cursor-pointer transition-all ${
                 featureFilter === f.id
-                  ? "border-primary bg-primary text-primary-foreground"
-                  : "border-border bg-background text-muted-foreground hover:text-foreground"
+                  ? "border-primary bg-primary text-primary-foreground starlight-btn-primary"
+                  : "border-border bg-card/70 text-muted-foreground hover:text-foreground"
               }`}
             >
               {f.shortLabel}
@@ -95,10 +73,10 @@ export function CurriculumPage() {
               key={d}
               type="button"
               onClick={() => setDifficulty(d)}
-              className={`rounded-md border px-2.5 py-1 capitalize cursor-pointer ${
+              className={`rounded-lg border px-2.5 py-1 capitalize cursor-pointer transition-colors ${
                 difficulty === d
-                  ? "border-cyan-500/60 bg-cyan-500/15 text-cyan-700 dark:text-cyan-300 font-semibold"
-                  : "border-border bg-card text-muted-foreground hover:text-foreground"
+                  ? "border-primary/60 bg-primary/18 text-primary font-semibold"
+                  : "border-border bg-card/65 text-muted-foreground hover:text-foreground"
               }`}
             >
               {d}
@@ -137,7 +115,7 @@ export function CurriculumPage() {
                     <Link
                       key={lesson.id}
                       to={`/lesson/${lesson.slug}`}
-                      className="group rounded-xl border border-border bg-card p-4 flex flex-col justify-between gap-3 hover:border-primary/60 transition-colors"
+                      className="group rounded-2xl border border-border bg-card nebula-glass-sm p-4 flex flex-col justify-between gap-3 hover:border-primary/60 transition-colors"
                     >
                       <div className="space-y-2">
                         <div className="flex items-center justify-between gap-2">
@@ -158,14 +136,10 @@ export function CurriculumPage() {
                           {renderInlineText(lesson.subtitle)}
                         </p>
                       </div>
-                      <div className="flex items-center justify-between text-[11px] text-muted-foreground pt-2 border-t border-border/60">
+                      <div className="flex items-center text-[11px] text-muted-foreground pt-2 border-t border-border/60">
                         <span className="inline-flex items-center gap-1">
                           <Clock className="h-3 w-3" />
                           {lesson.durationMinutes} min
-                        </span>
-                        <span className="inline-flex items-center gap-1 font-medium text-foreground group-hover:text-primary">
-                          Open
-                          <ArrowRight className="h-3 w-3" />
                         </span>
                       </div>
                     </Link>
@@ -175,15 +149,6 @@ export function CurriculumPage() {
             </section>
           );
         })}
-      </div>
-
-      <div className="flex justify-center pt-4">
-        <Button asChild size="lg">
-          <Link to="/sandbox">
-            Launch Live Relay Messaging App
-            <ArrowRight className="h-4 w-4" />
-          </Link>
-        </Button>
       </div>
     </div>
   );

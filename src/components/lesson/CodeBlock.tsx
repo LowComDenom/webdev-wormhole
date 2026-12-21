@@ -19,6 +19,7 @@ function normalizeLanguage(lang: string): string {
   if (lower === "svelte" || lower === "vue" || lower === "html") return "markup";
   if (lower === "prisma") return "graphql";
   if (lower === "jsonc") return "json";
+  if (lower === "toml") return "yaml";
   return lower;
 }
 
@@ -46,26 +47,23 @@ export function CodeBlock({
   return (
     <div
       className={cn(
-        "overflow-hidden rounded-xl border border-border bg-card console-panel-sm",
+        "overflow-hidden rounded-2xl border border-border bg-card nebula-glass-sm",
         className
       )}
     >
-      <div className="flex items-center justify-between border-b border-border bg-muted/75 px-3.5 py-2 text-xs">
+      <div className="flex items-center justify-between border-b border-border bg-muted/55 px-3.5 py-2 text-xs">
         <div className="flex items-center gap-2 text-muted-foreground min-w-0">
-          <span className="hidden sm:inline-flex items-center gap-1 mr-0.5" aria-hidden="true">
-            <span className="h-2 w-2 rounded-full bg-cyan-400/90 shadow-[0_0_6px_rgba(34,211,238,0.8)]" />
-            <span className="h-2 w-2 rounded-full bg-indigo-400/75" />
-            <span className="h-2 w-2 rounded-full bg-emerald-400/75" />
-          </span>
           <FileCode2 className="h-3.5 w-3.5 shrink-0 text-primary" />
           <span className="truncate font-mono font-medium text-foreground">
             {filename || language}
           </span>
         </div>
         <div className="flex items-center gap-2 shrink-0">
-          <span className="rounded bg-background/80 px-1.5 py-0.5 font-mono text-[10px] uppercase tracking-wider text-muted-foreground border border-border">
-            {language}
-          </span>
+          {!filename && (
+            <span className="rounded-md bg-background/70 px-1.5 py-0.5 font-mono text-[10px] uppercase tracking-wider text-muted-foreground border border-border">
+              {language}
+            </span>
+          )}
           <button
             type="button"
             onClick={handleCopy}
@@ -94,10 +92,10 @@ export function CodeBlock({
       >
         {({ className: hlClass, style, tokens, getLineProps, getTokenProps }) => (
           <pre
-            className={cn(hlClass, "overflow-x-auto p-4 text-[12.5px] leading-relaxed font-mono bezel-inset")}
+            className={cn(hlClass, "overflow-x-auto p-4 text-[12.5px] leading-relaxed font-mono nebula-well")}
             style={{
               ...style,
-              backgroundColor: theme === "dark" ? "#070c16" : "#f4f8fd",
+              backgroundColor: theme === "dark" ? "#070818" : "#f6f7fe",
               margin: 0,
             }}
           >

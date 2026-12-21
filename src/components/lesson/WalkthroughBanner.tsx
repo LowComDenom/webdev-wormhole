@@ -2,7 +2,7 @@ import { useState } from "react";
 import { CheckCircle2, FolderTree, GitCommitHorizontal, Hammer } from "lucide-react";
 import type { Lesson } from "@/data/types";
 import { useStack } from "@/context/StackContext";
-import { resolveStackFilePath } from "@/data/projectTree";
+import { resolveStackFilePath, resolveStackText } from "@/data/projectTree";
 import { ProjectTreeCard } from "./ProjectTreeCard";
 import { renderInlineText } from "./inlineText";
 import { Badge } from "@/components/ui/badge";
@@ -14,23 +14,22 @@ export function WalkthroughBanner({ lesson }: { lesson: Lesson }) {
   const { walkthrough } = lesson;
 
   return (
-    <div className="rounded-xl border border-primary/45 bg-card console-panel p-4 space-y-3.5">
+    <div className="rounded-2xl border border-primary/35 bg-card nebula-glass p-4 space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
-          <span className="status-led shrink-0" />
           <Hammer className="h-4 w-4 text-primary shrink-0" />
-          <span className="text-xs font-display font-bold uppercase tracking-wider text-primary">
-            Relay Build Walkthrough · Step {lesson.number}
+          <span className="text-xs font-display font-semibold tracking-wide text-primary">
+            Relay Walkthrough · Step {lesson.number}
           </span>
         </div>
         <Button
           size="sm"
           variant="outline"
           onClick={() => setShowTreeInline((v) => !v)}
-          className="h-7 text-[11px] gap-1.5"
+          className="h-7 text-[11px] gap-1.5 xl:hidden"
         >
           <FolderTree className="h-3.5 w-3.5" />
-          {showTreeInline ? "Hide Directory Tree" : "Inspect Relay Directory Tree"}
+          {showTreeInline ? "Hide Directory Tree" : "Inspect Project Tree"}
         </Button>
       </div>
 
@@ -44,7 +43,7 @@ export function WalkthroughBanner({ lesson }: { lesson: Lesson }) {
 
         <p className="text-foreground/95">
           <span className="font-semibold text-foreground">In this step: </span>
-          {renderInlineText(resolveStackFilePath(walkthrough.buildGoal, stack))}
+          {renderInlineText(resolveStackText(walkthrough.buildGoal, stack))}
         </p>
 
         <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
@@ -72,7 +71,7 @@ export function WalkthroughBanner({ lesson }: { lesson: Lesson }) {
           })}
         </div>
 
-        <p className="flex items-start gap-1.5 rounded-lg bg-muted/75 border border-border/80 bezel-inset px-3 py-2 text-[11.5px] text-muted-foreground">
+        <p className="flex items-start gap-1.5 rounded-xl bg-muted/65 border border-border/70 nebula-well px-3 py-2 text-[11.5px] text-muted-foreground">
           <CheckCircle2 className="h-3.5 w-3.5 shrink-0 mt-0.5 text-emerald-500" />
           <span>
             <strong className="text-foreground">Milestone unlocked: </strong>

@@ -59,6 +59,15 @@ const FRAMEWORKS: FrameworkSpec[] = [
     domNodesTouched: "Updates only signal-bound views without Zone.js",
     accent: "#ec4899",
   },
+  {
+    id: "gpui",
+    name: "GPUI (Rust)",
+    model: "GPU-Accelerated Entity / Render Tree (120fps)",
+    stateSyntax: "Entity<ThreadView> via cx.new(|cx| ...)",
+    derivedSyntax: "cx.spawn() + cx.notify() on state update",
+    domNodesTouched: "No DOM — batches GPU quads & glyphs directly on Metal/Vulkan/DX",
+    accent: "#f59e0b",
+  },
 ];
 
 export function FrameworkComparatorLab() {
@@ -75,7 +84,7 @@ export function FrameworkComparatorLab() {
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-muted/50 px-4 py-3">
         <div className="flex items-center gap-2">
           <LayoutTemplate className="h-4 w-4 text-indigo-500" />
-          <span className="text-sm font-semibold">5-Framework Reactivity Comparator</span>
+          <span className="text-sm font-semibold">6-Framework UI Reactivity Comparator</span>
         </div>
         <div className="flex items-center gap-2">
           <Badge variant="indigo">Messages: {msgCount}</Badge>

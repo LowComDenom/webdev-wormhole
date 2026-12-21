@@ -23,7 +23,7 @@ export function CurriculumSidebar({ onNavigate }: { onNavigate?: () => void }) {
 
   return (
     <nav className="space-y-4">
-      <div className="rounded-md border border-border bg-card/80 px-2.5 py-1.5 flex items-center justify-between gap-2 text-[10.5px] font-mono text-muted-foreground">
+      <div className="rounded-xl border border-border bg-muted/60 nebula-well px-2.5 py-1.5 flex items-center justify-between gap-2 text-[10.5px] font-mono text-muted-foreground">
         <span className="inline-flex items-center gap-1 font-semibold text-foreground">
           <Clock className="h-3 w-3 text-primary" />
           Est. {formatDuration(TOTAL_CURRICULUM_MINUTES)}

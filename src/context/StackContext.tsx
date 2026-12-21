@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 
-export type FrontendPath = "react" | "svelte" | "solid" | "vue" | "angular";
+export type FrontendPath = "react" | "svelte" | "solid" | "vue" | "angular" | "gpui";
 export type BackendPath = "none" | "express";
 export type DatabasePath = "sqlite" | "drizzle" | "postgres";
 export type DeploymentPath = "cloudflare-d1" | "prisma-postgres" | "local-node";
@@ -34,6 +34,7 @@ export const FRONTEND_LABELS: Record<FrontendPath, string> = {
   solid: "SolidJS 2",
   vue: "Vue 3.6",
   angular: "Angular 22",
+  gpui: "GPUI (Rust)",
 };
 
 export const BACKEND_LABELS: Record<BackendPath, string> = {

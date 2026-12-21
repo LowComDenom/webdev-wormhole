@@ -20,7 +20,7 @@ WebDev Wormhole teaches developers—including accessible **TypeScript 6/7**, **
 
 Switch stacks live anywhere in the site using the global **Stack Path** bar:
 
-- **Frontend**: React 19 · Svelte 5 (Runes) · SolidJS 2 · Vue 3.6 (Vapor Mode) · Angular 22 (Zoneless, Signal Forms, `httpResource`)
+- **UI Clients**: React 19 · Svelte 5 (Runes) · SolidJS 2 · Vue 3.6 (Vapor Mode) · Angular 22 (Zoneless, Signal Forms, `httpResource`) · **GPUI (Rust)** native GPU desktop client (`https://gpui.rs/`)
 - **Backend**: No Framework (Web Standard `URLPattern`) · Express 5
 - **Database**: Raw SQLite (`STRICT` / FTS5 / `node:sqlite`) · Drizzle ORM · PostgreSQL (`tsvector`)
 - **Deployment**: Cloudflare Workers + D1 SQLite (Read Replication) + R2 · Optional Prisma 7 Postgres (`prisma.config.ts`)
@@ -30,7 +30,7 @@ Switch stacks live anywhere in the site using the global **Stack Path** bar:
 1. **Live SQLite Workbench** (`sql.js` WebAssembly engine preloaded with Relay's database)
 2. **Search & BM25 Ranking Sandbox**
 3. **OAuth PKCE & ECDSA P-256 Passkey Ceremony Lab** (`crypto.subtle`)
-4. **5-Framework Reactivity Comparator**
+4. **6-Framework UI Reactivity Comparator** (including native GPUI Rust)
 5. **Media Upload, Magic-Byte & HTTP 206 Waveform Lab**
 6. **Tailwind CSS & Houdini `@property` Motion Studio**
 7. **HTTP Middleware Pipeline Simulator**
@@ -41,7 +41,7 @@ Plus the full **Live Relay Messaging App Sandbox** with **X-Ray Mode**!
 
 ## Deployment-Ready Relay App (`/relay`)
 
-A complete, standalone, deployment-ready version of **Relay** lives in [`relay/`](./relay) at the root of this repository—organized into [`relay/backend/`](./relay/backend) (Cloudflare Workers + D1 SQLite + R2 + Durable Objects + Drizzle/Prisma 7) and [`relay/frontend/`](./relay/frontend) (Vite 6 + React 19 + TypeScript + Tailwind CSS v4). See [`relay/README.md`](./relay/README.md) or the in-app **Deploy Guide** to run locally, create your own repository, and deploy.
+A complete, standalone, deployment-ready version of **Relay** lives in [`relay/`](./relay) at the root of this repository—organized into [`relay/backend/`](./relay/backend) (Cloudflare Workers + D1 SQLite + R2 + Durable Objects + Drizzle/Prisma 7), [`relay/frontend/`](./relay/frontend) (Vite 6 + React 19 + TypeScript + Tailwind CSS v4), and [`relay/gpui/`](./relay/gpui) (native Rust GPUI desktop client connecting to local or deployed Workers). See [`relay/README.md`](./relay/README.md) or the in-app **Deploy Guide** to run locally, create your own repository, and deploy.
 
 ## Development
 

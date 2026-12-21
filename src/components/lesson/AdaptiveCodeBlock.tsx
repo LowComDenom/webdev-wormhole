@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Columns2, Layers } from "lucide-react";
+import { Columns2 } from "lucide-react";
 import {
   useStack,
   type BackendPath,
@@ -46,20 +46,10 @@ export function AdaptiveCodeBlock({
   };
 
   return (
-    <div className="space-y-2.5 rounded-xl border border-border bg-card/60 p-4">
+    <div className="space-y-2.5 rounded-2xl border border-border bg-card nebula-glass-sm p-4">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
-          <div className="flex items-center gap-2 flex-wrap">
-            <h4 className="text-sm font-semibold">{title}</h4>
-            <Badge variant="indigo" className="gap-1">
-              <Layers className="h-3 w-3" />
-              {dimension === "frontend"
-                ? "5 Frameworks"
-                : dimension === "backend"
-                  ? "2 Backend Paths"
-                  : "3 DB Paths"}
-            </Badge>
-          </div>
+          <h4 className="text-sm font-semibold">{title}</h4>
           {description && (
             <p className="mt-1 text-xs text-muted-foreground">{description}</p>
           )}

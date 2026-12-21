@@ -39,6 +39,21 @@ export interface RelayTreeSnapshot {
   activeFiles: ResolvedFileEntry[];
 }
 
+const GPUI_PATH_MAP: Record<string, string> = {
+  "frontend/package.json": "gpui/Cargo.toml",
+  "frontend/tsconfig.json": "gpui/Cargo.toml",
+  "frontend/vite.config.ts": "gpui/README.md",
+  "frontend/index.html": "gpui/src/theme.rs",
+  "frontend/src/main.tsx": "gpui/src/main.rs",
+  "frontend/src/App.tsx": "gpui/src/app.rs",
+  "frontend/src/lib/api.ts": "gpui/src/api.rs",
+  "frontend/src/lib/waveform.ts": "gpui/src/waveform.rs",
+  "frontend/src/lib/parseSearch.ts": "gpui/src/search.rs",
+  "frontend/src/index.css": "gpui/src/theme.rs",
+  "frontend/src/styles/motion.css": "gpui/src/theme.rs",
+  "frontend/.env.example": "gpui/.env.example",
+};
+
 /**
  * Resolves stack-aware file path tokens so the user's running Relay directory
  * tree reflects their chosen Frontend, Backend, and Database path.
@@ -51,7 +66,9 @@ export function resolveStackFilePath(templatePath: string, stack: StackSelection
         ? "vue"
         : stack.frontend === "angular"
           ? "component.ts"
-          : "tsx";
+          : stack.frontend === "gpui"
+            ? "rs"
+            : "tsx";
 
   const routerFile = stack.backend === "express" ? "app.express.ts" : "router.ts";
   const backendSuffix = stack.backend === "express" ? ".express.ts" : ".ts";
@@ -82,6 +99,21 @@ export function resolveStackFilePath(templatePath: string, stack: StackSelection
     .replaceAll("{dbQueriesFile}", dbQueriesFile)
     .replaceAll("{dbFtsFile}", dbFtsFile);
 
+  // Map web frontend paths onto the native Rust GPUI crate when GPUI is selected
+  if (stack.frontend === "gpui") {
+    if (out in GPUI_PATH_MAP) {
+      return GPUI_PATH_MAP[out];
+    }
+    if (out.startsWith("frontend/src/components/") && out.endsWith(".rs")) {
+      const file = out.split("/").pop()!;
+      const snake = file
+        .replace(/\.rs$/, "")
+        .replace(/([a-z0-9])([A-Z])/g, "$1_$2")
+        .toLowerCase();
+      return `gpui/src/components/${snake}.rs`;
+    }
+  }
+
   // Convert PascalCase component filenames to kebab-case for Angular 22 convention
   if (stack.frontend === "angular" && out.endsWith(".component.ts")) {
     const parts = out.split("/");
@@ -95,6 +127,16 @@ export function resolveStackFilePath(templatePath: string, stack: StackSelection
   }
 
   return out;
+}
+
+/**
+ * Resolves stack-aware file paths embedded inside backticks in walkthrough prose
+ * (e.g. "Create `frontend/src/components/ThreadHeader.{uiExt}`...").
+ */
+export function resolveStackText(text: string, stack: StackSelection): string {
+  return text.replace(/`([^`]+)`/g, (_match, inner: string) => {
+    return `\`${resolveStackFilePath(inner, stack)}\``;
+  });
 }
 
 function insertPath(root: TreeFolderNode, entry: ResolvedFileEntry) {

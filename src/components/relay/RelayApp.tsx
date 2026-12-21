@@ -262,7 +262,6 @@ export function RelayApp() {
             R
           </div>
           <span className="font-bold text-sm tracking-tight">Relay Messaging</span>
-          <Badge variant="emerald" className="text-[10px]">Live Interactive Sandbox</Badge>
           {xrayPin("auth", "Auth X-Ray")}
         </div>
 

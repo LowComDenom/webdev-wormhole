@@ -4,15 +4,15 @@ import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "@/lib/utils";
 
 const buttonVariants = cva(
-  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-lg text-sm font-semibold tracking-wide transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 cursor-pointer [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0",
+  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-xl text-sm font-medium transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 cursor-pointer [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0",
   {
     variants: {
       variant: {
-        default: "border border-primary/80 bg-primary text-primary-foreground cockpit-btn-primary hover:brightness-110",
-        destructive: "border border-destructive/80 bg-destructive text-destructive-foreground cockpit-btn hover:brightness-110",
-        outline: "border border-border bg-card text-foreground cockpit-btn hover:bg-accent hover:text-accent-foreground hover:border-primary/50",
-        secondary: "border border-border bg-secondary text-secondary-foreground cockpit-btn hover:bg-accent",
-        ghost: "hover:bg-accent/80 hover:text-accent-foreground",
+        default: "border border-primary/70 bg-primary text-primary-foreground starlight-btn-primary hover:brightness-110",
+        destructive: "border border-destructive/70 bg-destructive text-destructive-foreground starlight-btn hover:brightness-110",
+        outline: "border border-border bg-card text-foreground starlight-btn hover:bg-accent hover:text-accent-foreground hover:border-primary/45",
+        secondary: "border border-border bg-secondary text-secondary-foreground starlight-btn hover:bg-accent",
+        ghost: "hover:bg-accent/70 hover:text-accent-foreground",
         link: "text-primary underline-offset-4 hover:underline",
       },
       size: {

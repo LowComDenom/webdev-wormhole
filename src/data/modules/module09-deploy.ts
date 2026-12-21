@@ -276,6 +276,7 @@ export default {
           bullets: [
             "**Option A — Cloudflare Workers Static Assets (Recommended Single-Domain)**: Point `backend/wrangler.jsonc` at `\"assets\": { \"directory\": \"../frontend/dist\", \"binding\": \"ASSETS\" }`. Running `cd frontend && npm run build` followed by `cd ../backend && npm run deploy` ships both the SPA and API on **one HTTPS origin**—so `SameSite=Lax` session cookies, OAuth redirects, and WebAuthn Passkeys work effortlessly with zero CORS preflights.",
             "**Option B — Standalone Static Host (Cloudflare Pages, Vercel, Netlify, or GitHub Pages)**: Set `VITE_API_BASE_URL=https://relay-messaging.<account>.workers.dev` in `frontend/.env.production` (or your host's build env vars), publish `frontend/dist/`, and update `APP_ORIGIN` plus CORS headers (`Access-Control-Allow-Origin` and `Access-Control-Allow-Credentials: true`) on your Worker to trust your frontend domain.",
+            "**Option C — Native Desktop Client (`relay/gpui/`)**: Set `RELAY_API_URL=https://relay-messaging.<account>.workers.dev` in `relay/gpui/.env` and build/run a native 120fps Rust desktop binary via `cargo run --release` that talks directly to your deployed Workers HTTPS + `wss://` endpoints with zero browser engine.",
           ],
         },
         {
@@ -307,6 +308,11 @@ VITE_API_BASE_URL=`,
               title: "Option B (Alternative): Publish Standalone to Cloudflare Pages",
               detail: "Set `VITE_API_BASE_URL` first, rebuild `dist/`, and publish directly to Cloudflare Pages.",
               command: "cd relay/frontend && npx wrangler pages deploy dist --project-name relay-frontend",
+            },
+            {
+              title: "Option C (Optional): Connect the Native GPUI (Rust) Client",
+              detail: "Point `relay/gpui/.env` at your deployed Workers origin (`https://relay-messaging.<account>.workers.dev`) and launch the native desktop binary.",
+              command: "cd relay/gpui && cp .env.example .env && cargo run --release",
             },
           ],
         },

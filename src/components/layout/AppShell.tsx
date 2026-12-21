@@ -60,8 +60,8 @@ export function AppShell({ children }: { children: ReactNode }) {
                       key={item.to}
                       to={item.to}
                       onClick={() => setMobileOpen(false)}
-                      className={`flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium ${
-                        pathname === item.to ? "bg-primary text-primary-foreground cockpit-btn-primary" : "hover:bg-accent"
+                      className={`flex items-center gap-2 rounded-xl px-3 py-2 text-sm font-medium ${
+                        pathname === item.to ? "bg-primary text-primary-foreground starlight-btn-primary" : "hover:bg-accent"
                       }`}
                     >
                       <item.icon className="h-4 w-4" />
@@ -79,11 +79,11 @@ export function AppShell({ children }: { children: ReactNode }) {
               </SheetContent>
             </Sheet>
 
-            <Link to="/" className="flex items-center gap-2.5 tracking-wider text-sm sm:text-base">
-              <span className="flex h-8 w-8 items-center justify-center rounded-full border border-primary/70 bg-primary text-primary-foreground cockpit-btn-primary">
+            <Link to="/" className="flex items-center gap-2.5 text-sm sm:text-base">
+              <span className="flex h-8 w-8 items-center justify-center rounded-full border border-primary/60 bg-gradient-to-br from-violet-500 via-fuchsia-500 to-sky-400 text-white starlight-btn-primary">
                 <Orbit className="h-4 w-4" />
               </span>
-              <span className="whitespace-nowrap font-display font-bold uppercase text-sm sm:text-base tracking-wider">
+              <span className="whitespace-nowrap font-display font-bold text-base sm:text-lg tracking-tight">
                 WebDev Wormhole
               </span>
             </Link>
@@ -98,10 +98,10 @@ export function AppShell({ children }: { children: ReactNode }) {
                   <Link
                     key={item.to}
                     to={item.to}
-                    className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 font-mono text-[11.5px] font-semibold uppercase tracking-wide transition-all whitespace-nowrap ${
+                    className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-medium transition-all whitespace-nowrap ${
                       active
-                        ? "border border-primary/80 bg-primary text-primary-foreground cockpit-btn-primary"
-                        : "border border-transparent text-muted-foreground hover:border-border/70 hover:bg-accent/70 hover:text-foreground"
+                        ? "border border-primary/65 bg-primary text-primary-foreground starlight-btn-primary"
+                        : "border border-transparent text-muted-foreground hover:border-border/70 hover:bg-accent/65 hover:text-foreground"
                     }`}
                   >
                     <item.icon className="h-3.5 w-3.5" />
@@ -113,8 +113,8 @@ export function AppShell({ children }: { children: ReactNode }) {
           </div>
 
           <div className="flex items-center gap-2">
-            {/* Global telemetry progress readout */}
-            <div className="hidden sm:flex items-center gap-2 rounded-full border border-border bg-muted/85 bezel-inset px-3 py-1 text-[11px]">
+            {/* Global progress pill */}
+            <div className="hidden sm:flex items-center gap-2 rounded-full border border-border bg-muted/75 nebula-well px-3 py-1 text-[11px]">
               <Progress value={percent} className="w-16 h-1.5" />
               <span className="font-mono font-medium text-muted-foreground">
                 {completedLessons.length}/{ALL_LESSONS.length}
@@ -155,27 +155,22 @@ export function AppShell({ children }: { children: ReactNode }) {
 
       <main className="flex-1 min-w-0">{children}</main>
 
-      <footer className="border-t border-border console-panel py-6 text-xs text-muted-foreground">
+      <footer className="border-t border-border nebula-glass py-5 text-xs text-muted-foreground">
         <div className="mx-auto flex max-w-[1440px] flex-wrap items-center justify-between gap-3 px-4">
           <p className="leading-relaxed">
-            <strong className="font-display text-foreground">WebDev Wormhole</strong> — Interactive fullstack education building{" "}
-            <strong className="text-foreground">Relay</strong> with TypeScript, SQLite/Drizzle/Postgres, OAuth, Passkeys &amp; Cloudflare Workers.
+            <strong className="font-display text-foreground">WebDev Wormhole</strong> — Interactive fullstack guide to building{" "}
+            <strong className="text-foreground">Relay</strong>.
           </p>
-          <div className="flex flex-wrap items-center gap-3">
-            <a
-              href="https://github.com/LowComDenom/webdev-wormhole"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-1.5 rounded-full border border-border bg-muted/80 bezel-inset px-3 py-1 font-mono text-[11px] font-semibold text-foreground hover:border-primary/70 hover:text-primary transition-colors"
-            >
-              <Github className="h-3.5 w-3.5" />
-              <span>Source Repo</span>
-              <ExternalLink className="h-3 w-3 opacity-70" />
-            </a>
-            <span className="font-mono text-[11px]">
-              React 19 · Tailwind v4 · shadcn/ui · sql.js WASM
-            </span>
-          </div>
+          <a
+            href="https://github.com/LowComDenom/webdev-wormhole"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-1.5 rounded-full border border-border bg-muted/75 nebula-well px-3 py-1 text-xs font-medium text-foreground hover:border-primary/60 hover:text-primary transition-colors"
+          >
+            <Github className="h-3.5 w-3.5" />
+            <span>Source Repo</span>
+            <ExternalLink className="h-3 w-3 opacity-70" />
+          </a>
         </div>
       </footer>
     </div>

@@ -1,4 +1,4 @@
-import { Cloud, Database, FolderGit2, Github, MonitorSmartphone } from "lucide-react";
+import { Cloud, Cpu, Database, FolderGit2, Github, MonitorSmartphone } from "lucide-react";
 import { DeployConfigLab } from "@/components/labs/DeployConfigLab";
 import { ArchitectureDiagram } from "@/components/lesson/ArchitectureDiagram";
 import { CodeBlock } from "@/components/lesson/CodeBlock";
@@ -8,7 +8,6 @@ import {
   AccordionItem,
   AccordionTrigger,
 } from "@/components/ui/accordion";
-import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 
 export function DeployGuidePage() {
@@ -24,48 +23,41 @@ export function DeployGuidePage() {
       </header>
 
       {/* Deployment-Ready Relay Folder & Standalone Repo Guide (collapsed by default) */}
-      <Card className="border border-primary/50 bg-card/95 px-5 py-1">
+      <Card className="border border-primary/40 px-5 py-1">
         <Accordion type="single" collapsible>
           <AccordionItem value="relay-repo-guide" className="border-none">
             <AccordionTrigger className="hover:no-underline py-4">
               <div className="flex flex-wrap items-center justify-between gap-2 w-full pr-3 text-left">
                 <div className="space-y-1">
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="status-led shrink-0" />
                     <FolderGit2 className="h-4.5 w-4.5 text-primary shrink-0" />
-                    <span className="font-display text-sm sm:text-base font-bold tracking-wide uppercase">
-                      Deployment-Ready Relay Included in /relay (Backend + Frontend)
+                    <span className="font-display text-sm sm:text-base font-semibold tracking-tight">
+                      Deployment-Ready Relay Included in /relay (Backend + Frontend + GPUI)
                     </span>
-                    <Badge variant="emerald" className="font-mono text-[10.5px]">
-                      /relay/backend
-                    </Badge>
-                    <Badge variant="cyan" className="font-mono text-[10.5px]">
-                      /relay/frontend
-                    </Badge>
                   </div>
                   <p className="text-xs font-normal text-muted-foreground">
-                    Click to expand the step-by-step guide for creating your own standalone Git repository from the root <code>relay/</code> folder and running both backend and frontend locally.
+                    Expand for instructions on creating your own standalone repository from <code>relay/</code> and running the backend, web frontend, or native GPUI Rust client.
                   </p>
                 </div>
               </div>
             </AccordionTrigger>
             <AccordionContent className="space-y-4 pt-1 pb-4">
               <p className="text-xs text-muted-foreground leading-relaxed">
-                A complete, deployment-ready copy of <strong>Relay</strong> lives in the <code>relay/</code> directory at the root of the <code>webdev-wormhole</code> repository—split into <strong><code>relay/backend/</code></strong> (Cloudflare Workers entrypoint, D1 SQLite + FTS5 migrations, R2 HTTP 206 media streaming, Durable Objects WebSocket rooms, OAuth PKCE &amp; Passkeys, Zod 4 validators, BM25/fuzzy search, plus Drizzle &amp; Prisma 7 configs) and <strong><code>relay/frontend/</code></strong> (Vite 6 + React 19 + TypeScript + Tailwind CSS v4 SPA wired to <code>/api</code> and WebSockets).
+                A complete, deployment-ready copy of <strong>Relay</strong> lives in the <code>relay/</code> directory at the root of the <code>webdev-wormhole</code> repository—split into <strong><code>relay/backend/</code></strong> (Cloudflare Workers entrypoint, D1 SQLite + FTS5 migrations, R2 HTTP 206 media streaming, Durable Objects WebSocket rooms, OAuth PKCE &amp; Passkeys, Zod 4 validators, BM25/fuzzy search, plus Drizzle &amp; Prisma 7 configs), <strong><code>relay/frontend/</code></strong> (Vite 6 + React 19 + TypeScript + Tailwind CSS v4 SPA wired to <code>/api</code> and WebSockets), and <strong><code>relay/gpui/</code></strong> (native 120fps Rust desktop client built with GPUI connecting over HTTPS + <code>wss://</code>).
               </p>
               <div className="space-y-1.5 text-xs text-muted-foreground leading-relaxed">
                 <p className="font-semibold text-foreground text-sm">
                   Create Your Own Standalone Repository From <code>relay/</code>
                 </p>
                 <p>
-                  Extract just the <code>relay/</code> folder (containing both <code>backend/</code> and <code>frontend/</code>) into a brand-new Git repository with clean commit history:
+                  Extract just the <code>relay/</code> folder (containing <code>backend/</code>, <code>frontend/</code>, and <code>gpui/</code>) into a brand-new Git repository with clean commit history:
                 </p>
               </div>
               <CodeBlock
                 language="bash"
                 filename="create-your-relay-repo.sh"
                 showLineNumbers={false}
-                code={`# 1) Copy ONLY the relay/ folder (backend + frontend) into a new project directory
+                code={`# 1) Copy ONLY the relay/ folder (backend + frontend + gpui) into a new project directory
 npx degit LowComDenom/webdev-wormhole/relay my-relay-app
 cd my-relay-app
 
@@ -75,7 +67,7 @@ cd my-relay-app
 # 2) Initialize a fresh Git repository and create your first commit
 git init -b main
 git add -A
-git commit -m "Initial Relay messaging app (backend + frontend)"
+git commit -m "Initial Relay messaging app (backend + frontend + gpui)"
 
 # 3) Create a new GitHub repo (using GitHub CLI) and push—or create one on github.com and add origin
 gh repo create my-relay-app --public --source=. --remote=origin --push
@@ -93,7 +85,13 @@ npm run dev
 # 5) Terminal 2: Start the Vite frontend dev server on :5173 (proxies /api & /auth to :8787)
 cd frontend
 npm install
-npm run dev`}
+npm run dev
+
+# 6) Optional Native Desktop Client: Run the GPUI (Rust) client against local or deployed Relay
+cd gpui
+cp .env.example .env
+# Edit RELAY_API_URL in .env, then launch:
+cargo run --release`}
               />
             </AccordionContent>
           </AccordionItem>
@@ -209,6 +207,37 @@ npm run build
 npx wrangler pages deploy dist --project-name relay-frontend`}
             />
           </div>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2 text-base">
+            <Cpu className="h-4 w-4 text-amber-500" />
+            Connecting the Native GPUI (Rust) Client (<code>relay/gpui/</code>) to Your Deployed Backend
+          </CardTitle>
+          <CardDescription>
+            Build a GPU-accelerated desktop client powered by <a href="https://gpui.rs/" target="_blank" rel="noopener noreferrer" className="underline hover:text-primary">GPUI</a> that connects directly to your deployed Cloudflare Workers HTTPS &amp; <code>wss://</code> endpoints—no browser engine required.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-3">
+          <p className="text-xs text-muted-foreground leading-relaxed">
+            Requires the Rust stable toolchain (Edition 2024). Point <code>RELAY_API_URL</code> at your live <code>workers.dev</code> URL (or <code>http://localhost:8787</code> for local testing) and optionally supply <code>RELAY_SESSION_COOKIE</code> if signing in via browser OAuth/Passkey first.
+          </p>
+          <CodeBlock
+            language="bash"
+            filename="run-gpui-client.sh"
+            showLineNumbers={false}
+            code={`cd relay/gpui
+cp .env.example .env
+# Edit .env:
+#   RELAY_API_URL=https://relay-messaging.<your-subdomain>.workers.dev
+#   # Optional if reusing an OAuth/Passkey session cookie from your browser:
+#   # RELAY_SESSION_COOKIE=<value>
+
+# Launch optimized native desktop client (Metal / Vulkan / DirectX)
+cargo run --release`}
+          />
         </CardContent>
       </Card>
 

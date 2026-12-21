@@ -103,8 +103,8 @@ export function ProjectTreeCard({
   };
 
   return (
-    <div className="rounded-xl border border-border bg-card console-panel overflow-hidden">
-      <div className="flex items-center justify-between gap-2 border-b border-border bg-muted/70 px-3 py-2">
+    <div className="rounded-2xl border border-border bg-card nebula-glass overflow-hidden">
+      <div className="flex items-center justify-between gap-2 border-b border-border bg-muted/55 px-3 py-2">
         <div className="min-w-0">
           <p className="text-[11px] font-bold uppercase tracking-wider text-foreground truncate">
             Relay Project Tree

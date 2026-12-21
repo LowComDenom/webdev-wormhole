@@ -5,11 +5,9 @@ import {
   getLessonBySlug,
   getModuleById,
   getNextPrevLesson,
-  RELAY_FEATURES,
 } from "@/data/curriculum";
 import { useProgress } from "@/context/ProgressContext";
 import { CurriculumSidebar } from "@/components/layout/CurriculumSidebar";
-import { StackSelectorBar } from "@/components/layout/StackSelectorBar";
 import { LessonRenderer } from "@/components/lesson/LessonRenderer";
 import { ProjectTreeCard } from "@/components/lesson/ProjectTreeCard";
 import { WalkthroughBanner } from "@/components/lesson/WalkthroughBanner";
@@ -58,19 +56,15 @@ export function LessonPage() {
 
         {/* Main Content */}
         <article className="min-w-0 space-y-6 pb-16">
-          <header className="space-y-4 border-b border-border pb-6">
+          <header className="space-y-3.5 border-b border-border pb-6">
             <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-              <Link to="/curriculum" className="hover:text-foreground">
-                Curriculum
-              </Link>
-              <span>/</span>
               <span>Module {mod?.number}: {mod?.shortTitle}</span>
-              <span>/</span>
-              <span className="font-mono text-foreground">{lesson.number}</span>
+              <span>·</span>
+              <span className="font-mono text-foreground">Lesson {lesson.number}</span>
             </div>
 
             <div className="space-y-2">
-              <h1 className="text-3xl font-extrabold tracking-tight">{lesson.title}</h1>
+              <h1 className="text-3xl font-bold tracking-tight">{lesson.title}</h1>
               <p className="text-base text-muted-foreground leading-relaxed">{renderInlineText(lesson.subtitle)}</p>
             </div>
 
@@ -82,17 +76,7 @@ export function LessonPage() {
               <Badge variant={lesson.difficulty === "Beginner" ? "emerald" : lesson.difficulty === "Intermediate" ? "indigo" : "amber"}>
                 {lesson.difficulty}
               </Badge>
-              {lesson.relayFeatures.map((fid) => {
-                const feat = RELAY_FEATURES.find((f) => f.id === fid);
-                return feat ? (
-                  <Badge key={fid} variant="secondary" className="text-[11px]">
-                    {feat.shortLabel}
-                  </Badge>
-                ) : null;
-              })}
             </div>
-
-            {lesson.stackDimensions.length > 0 && <StackSelectorBar />}
           </header>
 
           <WalkthroughBanner lesson={lesson} />

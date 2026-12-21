@@ -1,23 +1,25 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
   <defs>
-    <linearGradient id="hull" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0%" stop-color="#2a3a58"/>
-      <stop offset="50%" stop-color="#141e33"/>
-      <stop offset="100%" stop-color="#090e1a"/>
-    </linearGradient>
-    <radialGradient id="portal" cx="50%" cy="50%" r="50%">
-      <stop offset="0%" stop-color="#040812"/>
-      <stop offset="48%" stop-color="#1e1b4b"/>
-      <stop offset="78%" stop-color="#22d3ee"/>
-      <stop offset="100%" stop-color="#6366f1"/>
+    <radialGradient id="nebula-bg" cx="35%" cy="30%" r="75%">
+      <stop offset="0%" stop-color="#3b1d6a"/>
+      <stop offset="50%" stop-color="#141338"/>
+      <stop offset="100%" stop-color="#050614"/>
+    </radialGradient>
+    <radialGradient id="wormhole-glow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#040510"/>
+      <stop offset="46%" stop-color="#4c1d95"/>
+      <stop offset="76%" stop-color="#c084fc"/>
+      <stop offset="92%" stop-color="#38bdf8"/>
+      <stop offset="100%" stop-color="#38bdf8" stop-opacity="0"/>
     </radialGradient>
   </defs>
-  <rect x="2" y="2" width="60" height="60" rx="14" fill="url(#hull)" stroke="#4d6894" stroke-width="2.5"/>
-  <circle cx="32" cy="32" r="20" fill="url(#portal)" stroke="#67e8f9" stroke-width="2"/>
-  <ellipse cx="32" cy="32" rx="14" ry="8" fill="none" stroke="#a5f3fc" stroke-width="1.6" opacity="0.85" transform="rotate(-24 32 32)"/>
-  <circle cx="32" cy="32" r="5.5" fill="#030712" stroke="#38bdf8" stroke-width="1.5"/>
-  <circle cx="11" cy="11" r="2.2" fill="#22d3ee"/>
-  <circle cx="53" cy="11" r="2.2" fill="#475569"/>
-  <circle cx="11" cy="53" r="2.2" fill="#475569"/>
-  <circle cx="53" cy="53" r="2.2" fill="#475569"/>
+  <rect width="64" height="64" rx="16" fill="url(#nebula-bg)"/>
+  <circle cx="32" cy="32" r="22" fill="url(#wormhole-glow)"/>
+  <ellipse cx="32" cy="32" rx="16" ry="8.5" fill="none" stroke="#e9d5ff" stroke-width="1.6" opacity="0.85" transform="rotate(-28 32 32)"/>
+  <ellipse cx="32" cy="32" rx="11.5" ry="6" fill="none" stroke="#7dd3fc" stroke-width="1.3" opacity="0.85" transform="rotate(22 32 32)"/>
+  <circle cx="32" cy="32" r="5" fill="#040510"/>
+  <circle cx="13" cy="14" r="1.4" fill="#fff"/>
+  <circle cx="51" cy="16" r="1.1" fill="#bae6fd"/>
+  <circle cx="48" cy="49" r="1.4" fill="#f5d0fe"/>
+  <circle cx="16" cy="48" r="1" fill="#fde68a"/>
 </svg>

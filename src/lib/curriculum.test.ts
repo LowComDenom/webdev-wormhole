@@ -38,6 +38,7 @@ describe("curriculum integrity", () => {
         if (section.dimension === "frontend") {
           expect(Object.keys(section.variants).sort()).toEqual([
             "angular",
+            "gpui",
             "react",
             "solid",
             "svelte",
@@ -130,6 +131,21 @@ describe("curriculum integrity", () => {
       expect(
         fs.existsSync(fullPath),
         `Expected project tree file relay/${relPath} to exist on disk`
+      ).toBe(true);
+    }
+
+    // Verify 1-to-1 alignment between the finalized GPUI (Rust) Project Tree and relay/gpui/ on disk
+    const gpuiTree = buildRelayTreeForLesson(
+      ALL_LESSONS[ALL_LESSONS.length - 1].slug,
+      { ...DEFAULT_STACK, frontend: "gpui" }
+    );
+    const gpuiFiles = collectFilePaths(gpuiTree.root);
+    expect(gpuiFiles.some((p) => p.startsWith("gpui/"))).toBe(true);
+    for (const relPath of gpuiFiles) {
+      const fullPath = path.join(relayRoot, relPath);
+      expect(
+        fs.existsSync(fullPath),
+        `Expected GPUI project tree file relay/${relPath} to exist on disk`
       ).toBe(true);
     }
   });

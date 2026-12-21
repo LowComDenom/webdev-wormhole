@@ -1,0 +1,129 @@
+import { useState } from "react";
+import { LayoutTemplate, MessageSquarePlus, RefreshCw } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+
+interface FrameworkSpec {
+  id: string;
+  name: string;
+  model: string;
+  stateSyntax: string;
+  derivedSyntax: string;
+  domNodesTouched: string;
+  accent: string;
+}
+
+const FRAMEWORKS: FrameworkSpec[] = [
+  {
+    id: "react",
+    name: "React 19",
+    model: "VDOM + Compiler / Hooks",
+    stateSyntax: "const [msgs, setMsgs] = useState([])",
+    derivedSyntax: "useOptimistic() / useMemo()",
+    domNodesTouched: "Re-runs component fn -> diffs fiber tree -> patches <li>",
+    accent: "#06b6d4",
+  },
+  {
+    id: "svelte",
+    name: "Svelte 5",
+    model: "Compiled Runes (Fine-Grained)",
+    stateSyntax: "let msgs = $state([])",
+    derivedSyntax: "let count = $derived(msgs.length)",
+    domNodesTouched: "Directly updates exact text node (no VDOM diff)",
+    accent: "#f97316",
+  },
+  {
+    id: "solid",
+    name: "SolidJS",
+    model: "Fine-Grained Signals",
+    stateSyntax: "const [msgs, setMsgs] = createSignal([])",
+    derivedSyntax: "const count = createMemo(() => msgs().length)",
+    domNodesTouched: "Component executes once -> signal subscriber mutates DOM",
+    accent: "#3b82f6",
+  },
+  {
+    id: "vue",
+    name: "Vue 3",
+    model: "Proxy Reactivity + Compiled VDOM",
+    stateSyntax: "const msgs = ref([])",
+    derivedSyntax: "const count = computed(() => msgs.value.length)",
+    domNodesTouched: "Proxy triggers block-tree fast-path patch on dynamic nodes",
+    accent: "#10b981",
+  },
+  {
+    id: "angular",
+    name: "Angular 19",
+    model: "Standalone + Signals",
+    stateSyntax: "msgs = signal([])",
+    derivedSyntax: "count = computed(() => this.msgs().length)",
+    domNodesTouched: "Marks only signal-consuming view template for update",
+    accent: "#ec4899",
+  },
+];
+
+export function FrameworkComparatorLab() {
+  const [pulse, setPulse] = useState(0);
+  const [msgCount, setMsgCount] = useState(4);
+
+  const fireEvent = () => {
+    setMsgCount((c) => c + 1);
+    setPulse((p) => p + 1);
+  };
+
+  return (
+    <div className="rounded-xl border border-border bg-card overflow-hidden">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-muted/50 px-4 py-3">
+        <div className="flex items-center gap-2">
+          <LayoutTemplate className="h-4 w-4 text-indigo-500" />
+          <span className="text-sm font-semibold">5-Framework Reactivity Comparator</span>
+        </div>
+        <div className="flex items-center gap-2">
+          <Badge variant="indigo">Messages: {msgCount}</Badge>
+          <Button size="sm" onClick={fireEvent} className="h-7 text-xs">
+            <MessageSquarePlus className="h-3.5 w-3.5" />
+            Emit New Message
+          </Button>
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() => setMsgCount(4)}
+            className="h-7 text-xs"
+          >
+            <RefreshCw className="h-3 w-3" />
+          </Button>
+        </div>
+      </div>
+
+      <div className="p-4 grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+        {FRAMEWORKS.map((fw) => (
+          <div
+            key={`${fw.id}-${pulse}`}
+            className="rounded-xl border border-border bg-background p-3.5 space-y-2 animate-msg-pop"
+            style={{ borderTopColor: fw.accent, borderTopWidth: 3 }}
+          >
+            <div className="flex items-center justify-between">
+              <span className="font-semibold text-sm">{fw.name}</span>
+              <span
+                className="rounded px-1.5 py-0.5 text-[10px] font-mono"
+                style={{ backgroundColor: `${fw.accent}20`, color: fw.accent }}
+              >
+                {msgCount} msgs
+              </span>
+            </div>
+            <p className="text-[11px] font-medium text-muted-foreground">{fw.model}</p>
+            <code className="block rounded bg-muted/70 px-2 py-1 font-mono text-[10.5px] break-all">
+              {fw.stateSyntax}
+            </code>
+            <code className="block rounded bg-muted/70 px-2 py-1 font-mono text-[10.5px] break-all">
+              {fw.derivedSyntax}
+            </code>
+            <p className="text-[11px] text-muted-foreground pt-1 leading-snug">
+              <span className="font-semibold text-foreground">Update path: </span>
+              {fw.domNodesTouched}
+            </p>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}

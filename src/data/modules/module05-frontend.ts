@@ -1,7 +1,4 @@
 import type { CurriculumModule } from "../types";
-import reactThreadRaw from "../../../relay/frontend/src/components/ThreadHeader.tsx?raw";
-import reactProfileRaw from "../../../relay/frontend/src/components/ProfileEditor.tsx?raw";
-import reactBarsRaw from "../../../relay/frontend/src/components/ActivityBars.tsx?raw";
 import frontendApiRaw from "../../../relay/frontend/src/lib/api.ts?raw";
 import viteConfigRaw from "../../../relay/frontend/vite.config.ts?raw";
 import gpuiCargoRaw from "../../../relay/gpui/Cargo.toml?raw";
@@ -32,15 +29,59 @@ export const module05: CurriculumModule = {
       sections: [
         prose("reactivity-models", "Unidirectional Data Flow, VDOM vs. Signals, Optimistic UI & GPUI", [
           "Modern UIs use **unidirectional data flow**: data flows *down* via props and user events flow *up* via callbacks. **React 19** pairs its Virtual DOM (Fiber) with the React Compiler, Actions, `useOptimistic`, and `<ViewTransition>`. **Signal frameworks**—**Svelte 5** (`$state`/`$derived`), **SolidJS 2** (`createSignal`/`createMemo`), **Vue 3.6** (Alien Signals + opt-in **Vapor Mode**), and **Angular 22** (zoneless default `OnPush`, `signal()`, `linkedSignal()`, and stable Signal Forms)—update exact DOM nodes without diffing whole trees.",
-          "**Optimistic UI** shows the sent bubble immediately at 0ms while the `POST` completes, rolling back cleanly on network failure. Always key list items with a stable database `id`. On our **GPUI (Rust)** desktop track (`https://gpui.rs/`), views are Rust `Entity<T>` structs implementing `Render` that batch GPU quads directly at 120fps, running network work on `cx.background_executor()` and redrawing via `cx.notify()`.",
+          "**Optimistic UI** shows the sent bubble immediately at 0ms while the `POST` completes, rolling back cleanly on network failure. Always key list items with a stable database `id`. Notice we intentionally stick to **plain semantic HTML and minimal basic CSS** across Module 5 so you can focus purely on state and reactivity—in **Module 7** we will style every Relay component with Tailwind CSS v4, modern selectors, dark/light tokens, and custom animations.",
+          "On our **GPUI (Rust)** desktop track (`https://gpui.rs/`), views are Rust `Entity<T>` structs implementing `Render` that batch GPU quads directly at 120fps, running network work on `cx.background_executor()` and redrawing via `cx.notify()`.",
         ]),
-        callout("info", "New to Rust & GPUI (gpui.rs)? 60-second primer", "**GPUI** is the hybrid GPU UI framework built for Zed. Views live in an **`Entity<T>`** arena and implement **`Render`** using Tailwind-style `div()` builders (`.flex()`, `.p(px(16.0))`, `.bg(rgb(0x0f1228))`). Async HTTP/WebSocket work runs off the UI thread on **`cx.background_executor()`**, updating state through `this.update(&mut cx, ...)` + **`cx.notify()`**.", { collapsible: true }),
+        callout("info", "New to Rust & GPUI (gpui.rs)? 60-second primer", "**GPUI** is the hybrid GPU UI framework built for Zed. Views live in an **`Entity<T>`** arena and implement **`Render`** using chained `div()` builders (`.flex()`, `.p(px(16.0))`, `.bg(rgb(0x0f1228))`). Async HTTP/WebSocket work runs off the UI thread on **`cx.background_executor()`**, updating state through `this.update(&mut cx, ...)` + **`cx.notify()`**.", { collapsible: true }),
         {
           type: "adaptiveCode", title: "Step 1: Build Relay's Optimistic Message Thread & Composer",
-          description: "Switch between all 6 UI tracks—React 19 and GPUI are loaded directly from `relay/`.",
+          description: "Switch between all 6 UI tracks—web examples use bare semantic HTML & basic CSS (styled fully in Module 7).",
           dimension: "frontend",
           variants: {
-            react: { label: "React 19", language: "tsx", filename: "frontend/src/components/ThreadHeader.tsx", note: "React 19 Compiler auto-memoizes renders; pair with `<ViewTransition>` and `<Activity>`.", code: reactThreadRaw.trim() },
+            react: {
+              label: "React 19", language: "tsx", filename: "frontend/src/components/ThreadHeader.tsx",
+              note: "React 19 Compiler auto-memoizes renders; pair with `<ViewTransition>` and `<Activity>`. Styled with Tailwind v4 & spring motion in Module 7.",
+              code: `// React 19 optimistic message thread using plain semantic HTML + minimal basic inline CSS
+import { useOptimistic, useState, useTransition, type FormEvent } from "react";
+interface Message { id: string; body: string; pending?: boolean }
+
+export function ThreadHeader({ title, initialMessages, sendToApi }: {
+  title: string; initialMessages: Message[]; sendToApi: (body: string) => Promise<Message>;
+}) {
+  const [messages, setMessages] = useState(initialMessages);
+  const [draft, setDraft] = useState("");
+  const [isPending, startTransition] = useTransition();
+  // Layers optimistic pending messages on top of confirmed messages; auto-reverts on error
+  const [optimisticMsgs, addOptimistic] = useOptimistic(
+    messages,
+    (cur, body: string) => [...cur, { id: \`tmp-\${Date.now()}\`, body, pending: true }]
+  );
+
+  function handleSend(e: FormEvent) {
+    e.preventDefault();
+    const text = draft.trim(); if (!text) return;
+    setDraft("");
+    startTransition(async () => {
+      addOptimistic(text);                    // 1) Instant 0ms UI update
+      const saved = await sendToApi(text);    // 2) POST /api/conversations/:id/messages
+      setMessages((prev) => [...prev, saved]); // 3) Commit confirmed DB record
+    });
+  }
+
+  return (
+    <section>
+      <header><h2>{title}</h2><span>{optimisticMsgs.length} messages {isPending && "(syncing...)"}</span></header>
+      <ul aria-live="polite">
+        {optimisticMsgs.map((m) => <li key={m.id} style={{ opacity: m.pending ? 0.6 : 1 }}>{m.body}</li>)}
+      </ul>
+      <form onSubmit={handleSend}>
+        <input value={draft} onChange={(e) => setDraft(e.target.value)} placeholder="Write a message..." />
+        <button type="submit">Send</button>
+      </form>
+    </section>
+  );
+}`,
+            },
             svelte: {
               label: "Svelte 5 (Runes)", language: "svelte", filename: "frontend/src/components/ThreadHeader.svelte",
               note: "Svelte 5 compiles components into plain JS functions powered by Runes (`$props`, `$state`, `$derived`).",
@@ -59,7 +100,7 @@ export const module05: CurriculumModule = {
 </script>
 <section>
   <header>{messages.length} messages {#if pendingCount > 0}(syncing...){/if}</header>
-  <ul>{#each messages as msg (msg.id)}<li class:opacity-60={msg.pending}>{msg.body}</li>{/each}</ul>
+  <ul>{#each messages as msg (msg.id)}<li style:opacity={msg.pending ? 0.6 : 1}>{msg.body}</li>{/each}</ul>
   <input bind:value={draft} /><button onclick={handleSend}>Send</button>
 </section>`,
             },
@@ -81,7 +122,7 @@ export function ThreadHeader(props: { initialMessages: Message[]; sendToApi: (b:
   return (
     <section>
       <header>{messages().length} messages <Show when={isSyncing()}>(syncing...)</Show></header>
-      <ul><For each={messages()}>{(m) => <li class={m.pending ? "opacity-60" : ""}>{m.body}</li>}</For></ul>
+      <ul><For each={messages()}>{(m) => <li style={{ opacity: m.pending ? 0.6 : 1 }}>{m.body}</li>}</For></ul>
       <input value={draft()} onInput={(e) => setDraft(e.currentTarget.value)} /><button onClick={handleSend}>Send</button>
     </section>
   );
@@ -107,7 +148,7 @@ async function handleSend() {
 <template>
   <section>
     <header>{{ messages.length }} messages <span v-if="isSyncing">(syncing...)</span></header>
-    <ul><li v-for="m in messages" :key="m.id" :class="{ 'opacity-60': m.pending }">{{ m.body }}</li></ul>
+    <ul><li v-for="m in messages" :key="m.id" :style="{ opacity: m.pending ? 0.6 : 1 }">{{ m.body }}</li></ul>
     <input v-model="draft" /><button @click="handleSend">Send</button>
   </section>
 </template>`,
@@ -123,7 +164,7 @@ interface Message { id: string; body: string; pending?: boolean }
 @Component({
   selector: "app-thread-header", imports: [FormField],
   template: \`<section><header>{{ messages().length }} messages @if (isSyncing()) { <span>(syncing...)</span> }</header>
-    <ul>@for (m of messages(); track m.id) { <li [class.opacity-60]="m.pending">{{ m.body }}</li> }</ul>
+    <ul>@for (m of messages(); track m.id) { <li [style.opacity]="m.pending ? 0.6 : 1">{{ m.body }}</li> }</ul>
     <form (submit)="$event.preventDefault(); handleSend()"><input [formField]="composer.draft" /><button type="submit">Send</button></form></section>\`,
 })
 export class ThreadHeaderComponent {
@@ -160,13 +201,42 @@ export class ThreadHeaderComponent {
       sections: [
         prose("profile-sync", "Controlled Forms, Accessible Inputs & Signal Forms", [
           "Every profile form hydrates from `/api/me`, keeps fields bound to reactive state (controlled inputs, `bind:value`, `v-model`, or Angular 22 **`[formField]` Signal Forms**), disables submit while invalid/saving, and still relies on backend Zod 4 validation for security.",
-          "For **accessibility**, connect every input to a visible `<label>`, mark invalid fields with `aria-invalid`, and announce saves via `role='status'`.",
+          "For **accessibility**, connect every input to a visible `<label>`, mark invalid fields with `aria-invalid`, and announce saves via `role='status'`. We keep styling strictly to basic form layout here and polish inputs, focus rings, and validation states with Tailwind CSS v4 in Module 7.",
         ]),
         callout("tip", "What Changed in Angular 22 (June 2026 Release)", "**Signal Forms** (`@angular/forms/signals`) and **`httpResource()`** are stable, **`OnPush` is default**, components are standalone without declaring `standalone: true`, `HttpClient` defaults to `fetch`, and `@Service()` replaces verbose `@Injectable({ providedIn: 'root' })`.", { collapsible: true }),
         {
           type: "adaptiveCode", title: "Step 1: Build Relay's Profile Editor Form", dimension: "frontend",
           variants: {
-            react: { label: "React 19", language: "tsx", filename: "frontend/src/components/ProfileEditor.tsx", code: reactProfileRaw.trim() },
+            react: {
+              label: "React 19", language: "tsx", filename: "frontend/src/components/ProfileEditor.tsx",
+              code: `// Controlled accessible profile form (styled with Tailwind CSS v4 in Module 7)
+import { useState, type FormEvent } from "react";
+export interface ProfileFormValues { displayName: string; bio: string; statusText: string; }
+
+export function ProfileEditor({ initial, onSave }: { initial: ProfileFormValues; onSave: (next: ProfileFormValues) => Promise<void> }) {
+  const [form, setForm] = useState(initial);
+  const [saving, setSaving] = useState(false);
+  const [saved, setSaved] = useState(false);
+  const valid = form.displayName.trim().length >= 2; // Derived validity—no extra state
+
+  async function submit(e: FormEvent) {
+    e.preventDefault(); if (!valid) return;
+    setSaving(true); setSaved(false);
+    try { await onSave(form); setSaved(true); } finally { setSaving(false); }
+  }
+
+  return (
+    <form onSubmit={submit} style={{ display: "grid", gap: 10 }}>
+      <label>Display Name <input value={form.displayName} onChange={(e) => setForm({ ...form, displayName: e.target.value })} aria-invalid={!valid} /></label>
+      {!valid && <p role="alert">Display name must be at least 2 characters.</p>}
+      <label>Status <input value={form.statusText} onChange={(e) => setForm({ ...form, statusText: e.target.value })} /></label>
+      <label>Bio <textarea rows={3} value={form.bio} onChange={(e) => setForm({ ...form, bio: e.target.value })} /></label>
+      <button type="submit" disabled={saving || !valid}>{saving ? "Saving..." : "Save Profile"}</button>
+      {saved && <span role="status">Profile saved.</span>}
+    </form>
+  );
+}`,
+            },
             svelte: {
               label: "Svelte 5", language: "svelte", filename: "frontend/src/components/ProfileEditor.svelte",
               code: `<script lang="ts">
@@ -176,10 +246,10 @@ export class ThreadHeaderComponent {
   let valid = $derived(form.displayName.trim().length >= 2);
   async function submit(e: SubmitEvent) { e.preventDefault(); if (!valid) return; saving = true; try { await onSave({ ...form }); } finally { saving = false; } }
 </script>
-<form onsubmit={submit} class="space-y-3">
-  <input bind:value={form.displayName} placeholder="Display name" />
-  <input bind:value={form.statusText} placeholder="Status" />
-  <textarea bind:value={form.bio} placeholder="Short bio"></textarea>
+<form onsubmit={submit} style="display: grid; gap: 10px;">
+  <label>Display Name <input bind:value={form.displayName} aria-invalid={!valid} /></label>
+  <label>Status <input bind:value={form.statusText} /></label>
+  <label>Bio <textarea bind:value={form.bio}></textarea></label>
   <button disabled={saving || !valid}>{saving ? "Saving..." : "Save Profile"}</button>
 </form>`,
             },
@@ -191,10 +261,10 @@ export function ProfileEditor(props: { initial: { displayName: string; bio: stri
   const [form, setForm] = createStore({ ...props.initial }), [saving, setSaving] = createSignal(false);
   async function submit(e: SubmitEvent) { e.preventDefault(); if (form.displayName.trim().length < 2) return; setSaving(true); try { await props.onSave({ ...form }); } finally { setSaving(false); } }
   return (
-    <form onSubmit={submit} class="space-y-3">
-      <input value={form.displayName} onInput={(e) => setForm("displayName", e.currentTarget.value)} />
-      <input value={form.statusText} onInput={(e) => setForm("statusText", e.currentTarget.value)} />
-      <textarea value={form.bio} onInput={(e) => setForm("bio", e.currentTarget.value)} />
+    <form onSubmit={submit} style={{ display: "grid", gap: "10px" }}>
+      <label>Display Name <input value={form.displayName} onInput={(e) => setForm("displayName", e.currentTarget.value)} /></label>
+      <label>Status <input value={form.statusText} onInput={(e) => setForm("statusText", e.currentTarget.value)} /></label>
+      <label>Bio <textarea value={form.bio} onInput={(e) => setForm("bio", e.currentTarget.value)} /></label>
       <button disabled={saving()}>{saving() ? "Saving..." : "Save Profile"}</button>
     </form>
   );
@@ -210,9 +280,11 @@ const form = reactive({ ...props.initial }), saving = ref(false), valid = comput
 async function submit() { if (!valid.value) return; saving.value = true; try { await props.onSave({ ...form }); } finally { saving.value = false; } }
 </script>
 <template>
-  <form @submit.prevent="submit" class="space-y-3">
-    <input v-model="form.displayName" placeholder="Display name" /><input v-model="form.statusText" placeholder="Status" />
-    <textarea v-model="form.bio" placeholder="Short bio"></textarea><button :disabled="saving || !valid">{{ saving ? "Saving..." : "Save Profile" }}</button>
+  <form @submit.prevent="submit" style="display: grid; gap: 10px;">
+    <label>Display Name <input v-model="form.displayName" /></label>
+    <label>Status <input v-model="form.statusText" /></label>
+    <label>Bio <textarea v-model="form.bio"></textarea></label>
+    <button :disabled="saving || !valid">{{ saving ? "Saving..." : "Save Profile" }}</button>
   </form>
 </template>`,
             },
@@ -225,13 +297,14 @@ export interface ProfileModel { displayName: string; statusText: string; bio: st
 
 @Component({
   selector: "app-profile-editor", imports: [FormField],
-  template: \`<form (submit)="$event.preventDefault(); submit()" class="space-y-3">
-    <input [formField]="profileForm.displayName" placeholder="Display name" />
+  template: \`<form (submit)="$event.preventDefault(); submit()" style="display: grid; gap: 10px;">
+    <label>Display Name <input [formField]="profileForm.displayName" /></label>
     <!-- Double invocation reads FieldState signals: field().touched() / field().errors() -->
     @if (profileForm.displayName().touched() && profileForm.displayName().invalid()) {
-      @for (err of profileForm.displayName().errors(); track err.kind) { <p class="text-xs text-rose-500">{{ err.message }}</p> }
+      @for (err of profileForm.displayName().errors(); track err.kind) { <p role="alert">{{ err.message }}</p> }
     }
-    <input [formField]="profileForm.statusText" /><textarea [formField]="profileForm.bio"></textarea>
+    <label>Status <input [formField]="profileForm.statusText" /></label>
+    <label>Bio <textarea [formField]="profileForm.bio"></textarea></label>
     <button type="submit" [disabled]="saving() || !profileForm().valid()">{{ saving() ? "Saving..." : "Save Profile" }}</button>
   </form>\`,
 })
@@ -258,17 +331,33 @@ export class ProfileEditorComponent {
         previousRecap: "In Lesson 5.2 we built Relay's validated profile editor (`ProfileEditor`).",
         buildGoal: "Create `frontend/src/components/ActivityBars.{uiExt}` to render activity metrics from Lesson 2.4 with derived scaling and zero charting bloat.",
         milestoneAfter: "Relay's core UI components are built—next, Lesson 5.4 wires them to live API fetching and WebSockets.",
-        createdFiles: [file("frontend/src/components/ActivityBars.{uiExt}", "Responsive accessible bar chart visualizing Relay's SQL activity analytics.")],
+        createdFiles: [file("frontend/src/components/ActivityBars.{uiExt}", "Accessible bar chart visualizing Relay's SQL activity analytics.")],
       },
       sections: [
         prose("stats-ui", "Derived State, Declarative Fetching & Zero-Bloat Charts", [
           "**Never duplicate derived values in mutable state**: compute `max = Math.max(1, ...days.map(d => d.count))` directly from props/signals so empty datasets never divide by zero (`NaN%`).",
-          "Normalized percentage bar heights with `role='img'` and `aria-label` beat heavy 200 KB charting packages. On Angular 22, stable **`httpResource()`** fetches declaratively with loading/error signals and automatic request cancellation.",
+          "Normalized percentage bar heights with `role='img'` and `aria-label` beat heavy 200 KB charting packages. On Angular 22, stable **`httpResource()`** fetches declaratively with loading/error signals and automatic request cancellation. Here we use only minimal inline flex/height CSS—Module 7 adds responsive cards, transitions, and animated loading skeletons.",
         ]),
         {
           type: "adaptiveCode", title: "Step 1: Build Relay's Daily Activity Bar Chart", dimension: "frontend",
           variants: {
-            react: { label: "React 19", language: "tsx", filename: "frontend/src/components/ActivityBars.tsx", code: reactBarsRaw.trim() },
+            react: {
+              label: "React 19", language: "tsx", filename: "frontend/src/components/ActivityBars.tsx",
+              code: `// Accessible proportional bar chart using only minimal inline layout CSS (polished in Module 7)
+export function ActivityBars({ days }: { days: Array<{ label: string; count: number }> }) {
+  const max = Math.max(1, ...days.map((d) => d.count)); // Floor at 1 avoids 0/0 NaN%
+  return (
+    <div style={{ display: "flex", alignItems: "flex-end", gap: 8, height: 140 }} role="img" aria-label="Daily messages chart">
+      {days.map((d) => (
+        <div key={d.label} style={{ flex: 1, height: "100%", display: "flex", flexDirection: "column", justifyContent: "flex-end", alignItems: "center" }}>
+          <div style={{ width: "100%", background: "#6366f1", height: \`\${Math.round((d.count / max) * 100)}%\` }} title={\`\${d.count} messages\`} />
+          <span>{d.label}</span>
+        </div>
+      ))}
+    </div>
+  );
+}`,
+            },
             svelte: {
               label: "Svelte 5", language: "svelte", filename: "frontend/src/components/ActivityBars.svelte",
               code: `<script lang="ts">
@@ -276,9 +365,11 @@ export class ProfileEditorComponent {
   let { days = [] } = $props<{ days: Array<{ label: string; count: number }> }>();
   let max = $derived(Math.max(1, ...days.map((d) => d.count)));
 </script>
-<div class="flex h-36 items-end gap-2" role="img" aria-label="Daily messages chart">
+<div style="display: flex; align-items: flex-end; gap: 8px; height: 140px;" role="img" aria-label="Daily messages chart">
   {#each days as d (d.label)}
-    <div class="flex flex-1 flex-col items-center gap-1"><div class="w-full rounded-t bg-indigo-500 transition-all" style:height="{Math.round((d.count / max) * 100)}%"></div><span class="text-[11px] opacity-70">{d.label}</span></div>
+    <div style="flex: 1; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; align-items: center;">
+      <div style="width: 100%; background: #6366f1;" style:height="{Math.round((d.count / max) * 100)}%"></div><span>{d.label}</span>
+    </div>
   {/each}
 </div>`,
             },
@@ -289,8 +380,12 @@ export class ProfileEditorComponent {
 export function ActivityBars(props: { days: Array<{ label: string; count: number }> }) {
   const max = createMemo(() => Math.max(1, ...props.days.map((d) => d.count)));
   return (
-    <div class="flex h-36 items-end gap-2" role="img" aria-label="Daily messages chart">
-      <For each={props.days}>{(d) => <div class="flex flex-1 flex-col items-center gap-1"><div class="w-full rounded-t bg-indigo-500 transition-all" style={{ height: \`\${Math.round((d.count / max()) * 100)}%\` }} /><span class="text-[11px] opacity-70">{d.label}</span></div>}</For>
+    <div style={{ display: "flex", "align-items": "flex-end", gap: "8px", height: "140px" }} role="img" aria-label="Daily messages chart">
+      <For each={props.days}>{(d) => (
+        <div style={{ flex: 1, height: "100%", display: "flex", "flex-direction": "column", "justify-content": "flex-end", "align-items": "center" }}>
+          <div style={{ width: "100%", background: "#6366f1", height: \`\${Math.round((d.count / max()) * 100)}%\` }} /><span>{d.label}</span>
+        </div>
+      )}</For>
     </div>
   );
 }`,
@@ -304,8 +399,10 @@ const props = defineProps<{ days: Array<{ label: string; count: number }> }>();
 const max = computed(() => Math.max(1, ...props.days.map((d) => d.count)));
 </script>
 <template>
-  <div class="flex h-36 items-end gap-2" role="img" aria-label="Daily messages chart">
-    <div v-for="d in days" :key="d.label" class="flex flex-1 flex-col items-center gap-1"><div class="w-full rounded-t bg-indigo-500 transition-all" :style="{ height: Math.round((d.count / max) * 100) + '%' }" /><span class="text-[11px] opacity-70">{{ d.label }}</span></div>
+  <div style="display: flex; align-items: flex-end; gap: 8px; height: 140px;" role="img" aria-label="Daily messages chart">
+    <div v-for="d in days" :key="d.label" style="flex: 1; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; align-items: center;">
+      <div style="width: 100%; background: #6366f1;" :style="{ height: Math.round((d.count / max) * 100) + '%' }" /><span>{{ d.label }}</span>
+    </div>
   </div>
 </template>`,
             },
@@ -319,11 +416,13 @@ interface DayActivity { label: string; count: number }
 
 @Component({
   selector: "app-activity-bars",
-  template: \`@if (stats.isLoading()) { <div class="h-36 rounded-lg bg-muted animate-pulse"></div> }
-    @else if (stats.error()) { <p class="text-xs text-rose-500">Failed to load stats.</p> }
-    @else { <div class="flex h-36 items-end gap-2" role="img" aria-label="Daily messages chart">
+  template: \`@if (stats.isLoading()) { <p>Loading activity stats...</p> }
+    @else if (stats.error()) { <p role="alert">Failed to load stats.</p> }
+    @else { <div style="display: flex; align-items: flex-end; gap: 8px; height: 140px;" role="img" aria-label="Daily messages chart">
       @for (d of days(); track d.label) { @let pct = (d.count / max()) * 100;
-        <div class="flex flex-1 flex-col items-center gap-1"><div class="w-full rounded-t bg-indigo-500 transition-all" [style.height.%]="pct"></div><span class="text-[11px] opacity-70">{{ d.label }}</span></div>
+        <div style="flex: 1; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; align-items: center;">
+          <div style="width: 100%; background: #6366f1;" [style.height.%]="pct"></div><span>{{ d.label }}</span>
+        </div>
       }</div> }\`,
 })
 export class ActivityBarsComponent {

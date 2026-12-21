@@ -130,8 +130,10 @@ export function indexById<T extends { id: string }>(items: T[]): Record<string, 
 // 4) Utility types: derive partial profile updates without duplicating Profile
 export interface Profile { userId: string; displayName: string; bio: string; statusText: string; accentColor: string; }
 export type UpdateProfileInput = Partial<Omit<Profile, "userId">>;`, "Every layer of Relay imports these exact contracts from `src/shared/types.ts`."),
-        prose("ts-runtime-validation", "Compile-Time Types vs. Runtime Validation (Zod 4)", [
-          "Because TypeScript erases types at runtime, always validate untrusted `unknown` network inputs at API trust boundaries with **Zod 4** and infer the static TypeScript type via `z.infer<typeof Schema>`. Zod 4 provides unified `error` options, top-level `z.email()`/`z.uuid()`, and built-in `z.toJSONSchema()`.",
+        prose("what-is-zod", "What Is Zod? Runtime Validation for TypeScript", [
+          "**Zod** is a TypeScript-first schema declaration and runtime validation library. Because TypeScript erases every type before your code runs, static interfaces alone cannot stop a malformed HTTP request (`{ displayName: 12345 }`) from reaching your database.",
+          "With Zod, you define a single schema describing valid data (`z.object({ ... })`) and validate untrusted `unknown` inputs at every trust boundary (API bodies, URL params, env vars). Call `.parse(raw)` when you want invalid input to throw, or `.safeParse(raw)` to handle errors cleanly without `try/catch`—then derive the exact TypeScript type via **`z.infer<typeof Schema>`** so runtime checks and static types never drift apart.",
+          "**Zod 4** introduces a unified `error` option, top-level format helpers (`z.email()`, `z.uuid()`), `z.flattenError()` for clean API error responses, and built-in `z.toJSONSchema()` for OpenAPI/tooling.",
         ]),
         codeBlock("Step 3: Create Zod 4 Runtime Validators", "backend/src/shared/validators.ts", "typescript", `import { z } from "zod";
 
@@ -173,7 +175,11 @@ export const createGroupJsonSchema = z.toJSONSchema(CreateGroupSchema);`),
         createdFiles: [file("backend/src/server/runtime.ts", "Portable Web Crypto SHA-256, Temporal timestamps, and ReadableStream utilities.")],
       },
       sections: [
-        callout("beginner-node", "New to Node.js? Mental model in 60 seconds", "Modern **Node.js 24 LTS & 26 Active LTS** run TypeScript natively via type stripping (`node src/server.ts`), ship built-in SQLite (`node:sqlite`), load `.env` files natively (`process.loadEnvFile()`), and enable **Temporal** by default in Node 26. Node coordinates async I/O on a single main thread driven by the Event Loop.", { collapsible: true }),
+        prose("what-is-node", "What Is Node.js?", [
+          "**Node.js** is an open-source runtime that executes JavaScript and TypeScript outside the web browser—powering API servers, CLI tools, build pipelines, and local development servers. Under the hood, it pairs Chrome's **V8** JavaScript engine with **libuv**, an event-driven C library that handles thousands of concurrent network connections and file operations without spawning one OS thread per request.",
+          "Modern **Node.js 24 LTS & 26 Active LTS** include almost everything a fullstack developer used to install packages for: native TypeScript execution via type stripping (`node src/server.ts`), built-in `fetch` and Web Crypto (`crypto.subtle`), a built-in SQLite driver (`node:sqlite`), `.env` loading (`process.loadEnvFile()`), and the **Temporal** date/time API in Node 26. In Relay, Node powers our local tooling, tests, and optional Express 5 backend while sharing Web Standard code with Cloudflare Workers.",
+        ]),
+        callout("beginner-node", "Node.js quick mental model", "Instead of blocking a thread while waiting for SQLite or an HTTP call to finish, Node registers the work with the OS and immediately moves on to the next incoming request—resuming your `async` function as soon as the result arrives.", { collapsible: true }),
         prose("esm-async-streams", "ESM Modules, `async`/`await`, Buffers & Streams", [
           "**ES Modules (ESM)** (`import`/`export`, enabled via `\"type\": \"module\"`) work identically across browsers, Node, and Workers—always prefix Node built-ins with `node:` (e.g., `node:fs`).",
           "**`async`/`await`** pauses only the awaiting function while the Event Loop keeps serving other chat messages. For binary media, `Uint8Array` holds raw bytes in memory, while **`ReadableStream<Uint8Array>`** processes uploads chunk-by-chunk so a 25 MB voice note never spikes server RAM.",

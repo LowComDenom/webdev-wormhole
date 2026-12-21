@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from "react";
 import { Link, useLocation } from "react-router-dom";
-import { BookOpen, Cloud, ExternalLink, FlaskConical, Github, Menu, MessageSquare, Moon, Orbit, SlidersHorizontal, Sun } from "lucide-react";
+import { BookOpen, Cloud, ExternalLink, FlaskConical, Github, Layers, Menu, MessageSquare, Moon, Orbit, SlidersHorizontal, Sun } from "lucide-react";
 import { ALL_LESSONS } from "@/data/curriculum";
 import { useProgress } from "@/context/ProgressContext";
 import { useTheme } from "@/context/ThemeContext";
@@ -17,6 +17,7 @@ const NAV_ITEMS = [
   { to: "/labs", label: "Interactive Labs", icon: FlaskConical },
   { to: "/sandbox", label: "Live Relay App", icon: MessageSquare },
   { to: "/deploy", label: "Deploy Guide", icon: Cloud },
+  { to: "/resources", label: "Tech Stack", icon: Layers },
 ];
 
 export function AppShell({ children }: { children: ReactNode }) {

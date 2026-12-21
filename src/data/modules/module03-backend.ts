@@ -21,6 +21,10 @@ export const module03: CurriculumModule = {
         createdFiles: [file("backend/src/server/{routerFile}", "Core HTTP router, middleware pipeline, and centralized error boundary.")],
       },
       sections: [
+        prose("what-is-express", "What Is Express?", [
+          "**Express** is the most widely used minimalist web framework for Node.js. Rather than imposing a rigid MVC folder hierarchy, Express gives you two clean primitives: an **`app` / `Router`** for mapping HTTP methods and URL paths (`/conversations/:id/messages`) to handler functions, and composable **`(req, res, next)` middleware** functions for parsing JSON, checking auth cookies, logging, and error handling.",
+          "**Express 5** modernizes the classic API with automatic forwarding of rejected `async` route promises straight to your 4-argument error middleware—eliminating repetitive `try/catch` wrappers on every handler. In Relay, you can build the backend either **framework-free** on Web Standard `Request`/`Response` + `URLPattern` (native to Cloudflare Workers) or with **Express 5** on Node.js—both follow the exact same middleware onion model.",
+        ]),
         prose("middleware-pattern", "URLPattern Routing & The Middleware Onion Model", [
           "Cross-cutting concerns—CORS, request timing, session auth, and error catching—wrap your route handlers like an **onion**: code *before* `await next()` runs on the way in, and code *after* `await next()` finalizes the outgoing `Response`.",
           "On the **No Framework** path, Web Standard **`URLPattern`** extracts `:id` params in ~25 lines with zero dependencies. On **Express 5**, `express()` manages the router and automatically forwards rejected `async` handler promises to your error middleware.",

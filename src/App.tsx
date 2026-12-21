@@ -9,6 +9,7 @@ import { LessonPage } from "@/pages/LessonPage";
 import { LabsPage } from "@/pages/LabsPage";
 import { RelaySandboxPage } from "@/pages/RelaySandboxPage";
 import { DeployGuidePage } from "@/pages/DeployGuidePage";
+import { ResourcesPage } from "@/pages/ResourcesPage";
 
 export function App() {
   return (
@@ -25,6 +26,7 @@ export function App() {
                 <Route path="/labs/:labId" element={<LabsPage />} />
                 <Route path="/sandbox" element={<RelaySandboxPage />} />
                 <Route path="/deploy" element={<DeployGuidePage />} />
+                <Route path="/resources" element={<ResourcesPage />} />
                 <Route path="*" element={<HomePage />} />
               </Routes>
             </AppShell>

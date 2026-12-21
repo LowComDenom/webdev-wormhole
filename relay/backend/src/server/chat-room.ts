@@ -4,12 +4,9 @@ import type { Env } from "../env";
 // Hibernatable WebSocket coordinator: one Durable Object instance per conversation_id
 export class ChatRoom extends DurableObject<Env> {
   async fetch(request: Request): Promise<Response> {
-    if (request.headers.get("Upgrade") !== "websocket") {
-      return new Response("Expected WebSocket upgrade", { status: 426 });
-    }
-    const pair = new WebSocketPair();
-    const [client, server] = Object.values(pair);
-    this.ctx.acceptWebSocket(server!);
+    if (request.headers.get("Upgrade") !== "websocket") return new Response("Expected WebSocket upgrade", { status: 426 });
+    const [client, server] = Object.values(new WebSocketPair());
+    this.ctx.acceptWebSocket(server!); // Hibernation keeps sockets open with zero idle RAM
     return new Response(null, { status: 101, webSocket: client });
   }
 
@@ -22,7 +19,5 @@ export class ChatRoom extends DurableObject<Env> {
     }
   }
 
-  async webSocketClose(ws: WebSocket) {
-    ws.close(1000, "Closed cleanly");
-  }
+  async webSocketClose(ws: WebSocket) { ws.close(1000, "Closed cleanly"); }
 }

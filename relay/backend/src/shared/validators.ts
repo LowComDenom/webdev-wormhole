@@ -3,13 +3,7 @@ import { z } from "zod";
 
 export const RegisterDemoUserSchema = z.object({
   email: z.email({ error: "Enter a valid email address" }),
-  handle: z
-    .string()
-    .trim()
-    .toLowerCase()
-    .min(2)
-    .max(24)
-    .regex(/^[a-z0-9_.-]+$/, { error: "Handle may contain letters, numbers, _, ., -" }),
+  handle: z.string().trim().toLowerCase().min(2).max(24).regex(/^[a-z0-9_.-]+$/, { error: "Use letters, numbers, _, ., -" }),
   displayName: z.string().trim().min(2).max(50),
 });
 
@@ -21,16 +15,11 @@ export const UpdateProfileSchema = z.object({
 });
 
 export const CreateConversationSchema = z.discriminatedUnion("kind", [
-  z.object({
-    kind: z.literal("dm"),
-    peerUserId: z.string().min(1),
-  }),
+  z.object({ kind: z.literal("dm"), peerUserId: z.string().min(1) }),
   z.object({
     kind: z.literal("group"),
     title: z.string().trim().min(2).max(60),
-    memberIds: z
-      .array(z.string().min(1))
-      .min(2, { error: "Add at least 2 other users so the group has 3+ total members" }),
+    memberIds: z.array(z.string().min(1)).min(2, { error: "Add at least 2 other users so the group has 3+ total members" }),
   }),
 ]);
 

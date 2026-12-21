@@ -1,50 +1,17 @@
-import { forwardRef, type ComponentPropsWithoutRef, type ElementRef } from "react";
+import type { ComponentProps } from "react";
 import * as TabsPrimitive from "@radix-ui/react-tabs";
 import { cn } from "@/lib/utils";
 
 export const Tabs = TabsPrimitive.Root;
-
-export const TabsList = forwardRef<
-  ElementRef<typeof TabsPrimitive.List>,
-  ComponentPropsWithoutRef<typeof TabsPrimitive.List>
->(({ className, ...props }, ref) => (
-  <TabsPrimitive.List
-    ref={ref}
-    className={cn(
-      "inline-flex min-h-9 flex-wrap items-center gap-1 rounded-lg bg-muted p-1 text-muted-foreground",
-      className
-    )}
-    {...props}
-  />
-));
-TabsList.displayName = "TabsList";
-
-export const TabsTrigger = forwardRef<
-  ElementRef<typeof TabsPrimitive.Trigger>,
-  ComponentPropsWithoutRef<typeof TabsPrimitive.Trigger>
->(({ className, ...props }, ref) => (
+export const TabsList = ({ className, ...props }: ComponentProps<typeof TabsPrimitive.List>) => (
+  <TabsPrimitive.List className={cn("inline-flex min-h-9 flex-wrap items-center gap-1 rounded-lg bg-muted p-1 text-muted-foreground", className)} {...props} />
+);
+export const TabsTrigger = ({ className, ...props }: ComponentProps<typeof TabsPrimitive.Trigger>) => (
   <TabsPrimitive.Trigger
-    ref={ref}
-    className={cn(
-      "inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-md px-3 py-1 text-xs font-medium transition-all cursor-pointer",
-      "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-      "data-[state=active]:bg-background data-[state=active]:text-foreground data-[state=active]:shadow-xs",
-      "hover:text-foreground disabled:pointer-events-none disabled:opacity-50",
-      className
-    )}
+    className={cn("inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-md px-3 py-1 text-xs font-medium transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring data-[state=active]:bg-background data-[state=active]:text-foreground data-[state=active]:shadow-xs hover:text-foreground disabled:pointer-events-none disabled:opacity-50", className)}
     {...props}
   />
-));
-TabsTrigger.displayName = "TabsTrigger";
-
-export const TabsContent = forwardRef<
-  ElementRef<typeof TabsPrimitive.Content>,
-  ComponentPropsWithoutRef<typeof TabsPrimitive.Content>
->(({ className, ...props }, ref) => (
-  <TabsPrimitive.Content
-    ref={ref}
-    className={cn("mt-3 focus-visible:outline-none", className)}
-    {...props}
-  />
-));
-TabsContent.displayName = "TabsContent";
+);
+export const TabsContent = ({ className, ...props }: ComponentProps<typeof TabsPrimitive.Content>) => (
+  <TabsPrimitive.Content className={cn("mt-3 focus-visible:outline-none", className)} {...props} />
+);

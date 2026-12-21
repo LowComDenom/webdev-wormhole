@@ -1,42 +1,20 @@
 {
+  // Cloudflare Workers config: binds D1 SQLite, R2 media storage, Durable Objects, and static frontend assets
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "relay-messaging",
   "main": "src/worker.ts",
   "compatibility_date": "2026-12-01",
   "compatibility_flags": ["nodejs_compat"],
-  "assets": {
-    "directory": "../frontend/dist",
-    "binding": "ASSETS"
-  },
+  // Serve the built Vite SPA from ../frontend/dist on the same HTTPS origin (zero CORS)
+  "assets": { "directory": "../frontend/dist", "binding": "ASSETS" },
   "d1_databases": [
-    {
-      "binding": "DB",
-      "database_name": "relay-db",
-      "database_id": "REPLACE_WITH_YOUR_D1_DATABASE_ID"
-    }
+    { "binding": "DB", "database_name": "relay-db", "database_id": "REPLACE_WITH_YOUR_D1_DATABASE_ID" }
   ],
   "r2_buckets": [
-    {
-      "binding": "MEDIA",
-      "bucket_name": "relay-media"
-    }
+    { "binding": "MEDIA", "bucket_name": "relay-media" }
   ],
-  "durable_objects": {
-    "bindings": [
-      {
-        "name": "ROOMS",
-        "class_name": "ChatRoom"
-      }
-    ]
-  },
-  "migrations": [
-    {
-      "tag": "v1",
-      "new_sqlite_classes": ["ChatRoom"]
-    }
-  ],
-  "vars": {
-    "APP_ORIGIN": "http://localhost:8787",
-    "RP_ID": "localhost"
-  }
+  // Durable Object class exported from src/worker.ts for real-time WebSocket chat rooms
+  "durable_objects": { "bindings": [{ "name": "ROOMS", "class_name": "ChatRoom" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["ChatRoom"] }],
+  "vars": { "APP_ORIGIN": "http://localhost:8787", "RP_ID": "localhost" }
 }

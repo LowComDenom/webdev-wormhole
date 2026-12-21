@@ -26,14 +26,14 @@ export const module04: CurriculumModule = {
         previousRecap:
           "In Module 3 we built Relay's router, message REST endpoint, and real-time Durable Object WebSocket room—now we replace the placeholder auth check with real sessions.",
         buildGoal:
-          "Create `src/server/auth/sessions.ts` to mint cryptographically random opaque session tokens, hash them with SHA-256 before storing in SQLite, and resolve cookies on every API request.",
+          "Create `backend/src/server/auth/sessions.ts` to mint cryptographically random opaque session tokens, hash them with SHA-256 before storing in SQLite, and resolve cookies on every API request.",
         milestoneAfter:
           "Relay's auth middleware can issue, verify, and revoke 14-day sessions safely without ever storing raw tokens in the database.",
         createdFiles: [
-          { path: "src/server/auth/sessions.ts", note: "Creates SHA-256 hashed session rows and parses HttpOnly cookies." },
+          { path: "backend/src/server/auth/sessions.ts", note: "Creates SHA-256 hashed session rows and parses HttpOnly cookies." },
         ],
         modifiedFiles: [
-          { path: "src/server/{routerFile}", note: "Wires resolveSessionUser() into the request pipeline." },
+          { path: "backend/src/server/{routerFile}", note: "Wires resolveSessionUser() into the request pipeline." },
         ],
       },
       sections: [
@@ -54,10 +54,10 @@ export const module04: CurriculumModule = {
         {
           type: "code",
           title: "Step 1: Implement Hashed Session Creation & Verification",
-          filename: "src/server/auth/sessions.ts",
+          filename: "backend/src/server/auth/sessions.ts",
           language: "typescript",
           code: `// Reuse our portable Web Crypto SHA-256 helper from Lesson 1.3
-import { sha256Hex } from "../runtime-basics";
+import { sha256Hex } from "../runtime";
 
 const SESSION_COOKIE = "relay_session";
 const SESSION_TTL_SEC = 60 * 60 * 24 * 14; // 14-day sliding expiration window
@@ -138,11 +138,11 @@ export async function resolveSessionUser(db: D1Database, request: Request): Prom
         previousRecap:
           "In Lesson 4.1 we built `sessions.ts` so Relay can issue and validate secure session cookies.",
         buildGoal:
-          "Create `src/server/auth/oauth{backendSuffix}` to handle the OAuth 2.0 + PKCE callback, verify `state`, exchange the authorization code, link the provider row in `oauth_accounts`, and set a Relay session cookie.",
+          "Create `backend/src/server/auth/oauth{backendSuffix}` to handle the OAuth 2.0 + PKCE callback, verify `state`, exchange the authorization code, link the provider row in `oauth_accounts`, and set a Relay session cookie.",
         milestoneAfter:
           "Users can sign into Relay with GitHub or Google and link multiple providers to one Relay account.",
         createdFiles: [
-          { path: "src/server/auth/oauth{backendSuffix}", note: "OAuth 2.0 + PKCE callback verification, token exchange, and account linking." },
+          { path: "backend/src/server/auth/oauth{backendSuffix}", note: "OAuth 2.0 + PKCE callback verification, token exchange, and account linking." },
         ],
       },
       sections: [
@@ -171,7 +171,7 @@ export async function resolveSessionUser(db: D1Database, request: Request): Prom
             none: {
               label: "No Framework (Web Standard)",
               language: "typescript",
-              filename: "src/server/auth/oauth.ts",
+              filename: "backend/src/server/auth/oauth.ts",
               code: `// Handles GET /auth/github/callback?code=...&state=... after the user approves login on GitHub
 export async function handleGithubCallback(request: Request, env: Env): Promise<Response> {
   // 1) Read the one-time authorization \`code\` and anti-CSRF \`state\` from the redirect URL
@@ -224,7 +224,7 @@ export async function handleGithubCallback(request: Request, env: Env): Promise<
             express: {
               label: "Express 5",
               language: "typescript",
-              filename: "src/server/auth/oauth.express.ts",
+              filename: "backend/src/server/auth/oauth.express.ts",
               code: `import { Router } from "express";
 
 export const oauthRouter = Router();
@@ -308,11 +308,11 @@ oauthRouter.get("/auth/github/callback", async (req, res) => {
         previousRecap:
           "In Lesson 4.2 we enabled GitHub/Google sign-in with OAuth 2.0 PKCE.",
         buildGoal:
-          "Create `src/server/auth/passkeys.ts` to verify cryptographic WebAuthn passkey assertions against the stored public key and update monotonic sign counters.",
+          "Create `backend/src/server/auth/passkeys.ts` to verify cryptographic WebAuthn passkey assertions against the stored public key and update monotonic sign counters.",
         milestoneAfter:
           "Relay's complete authentication subsystem (Sessions + OAuth PKCE + Passkeys) is finished—next, Module 5 builds the reactive frontend UI.",
         createdFiles: [
-          { path: "src/server/auth/passkeys.ts", note: "Verifies WebAuthn ECDSA P-256 passkey assertions and monotonic sign counters." },
+          { path: "backend/src/server/auth/passkeys.ts", note: "Verifies WebAuthn ECDSA P-256 passkey assertions and monotonic sign counters." },
         ],
       },
       sections: [
@@ -336,7 +336,7 @@ oauthRouter.get("/auth/github/callback", async (req, res) => {
         {
           type: "code",
           title: "Step 1: Verify Passkey Assertions & Update Sign Counters",
-          filename: "src/server/auth/passkeys.ts",
+          filename: "backend/src/server/auth/passkeys.ts",
           language: "typescript",
           code: `// @simplewebauthn/server handles COSE public-key decoding and WebAuthn signature verification
 import { verifyAuthenticationResponse } from "@simplewebauthn/server";

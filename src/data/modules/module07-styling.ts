@@ -26,11 +26,11 @@ export const module07: CurriculumModule = {
         previousRecap:
           "In Module 6 we wired up secure image/audio uploads, HTTP 206 streaming, and Web Audio waveforms.",
         buildGoal:
-          "Create `src/client/index.css` defining Relay's semantic light/dark CSS variables, Tailwind v4 `@theme inline` tokens, and container-query layout rules.",
+          "Create `frontend/src/index.css` defining Relay's semantic light/dark CSS variables, Tailwind v4 `@theme inline` tokens, and container-query layout rules.",
         milestoneAfter:
           "Relay switches cleanly between dark and light themes with zero hardcoded colors and adapts attachment cards inside any sidebar or split pane.",
         createdFiles: [
-          { path: "src/client/index.css", note: "Tailwind v4 entry, semantic color tokens, dark variant, and container queries." },
+          { path: "frontend/src/index.css", note: "Tailwind v4 entry, semantic color tokens, dark variant, and container queries." },
         ],
       },
       sections: [
@@ -47,7 +47,7 @@ export const module07: CurriculumModule = {
         {
           type: "code",
           title: "Step 1: Define Relay's Tailwind v4 Tokens & Container Rules",
-          filename: "src/client/index.css",
+          filename: "frontend/src/index.css",
           language: "css",
           code: `/* Tailwind v4 imports the entire engine in one CSS line (no tailwind.config.js needed) */
 @import "tailwindcss";
@@ -124,13 +124,13 @@ export const module07: CurriculumModule = {
       embeddedLab: "animation-studio",
       walkthrough: {
         previousRecap:
-          "In Lesson 7.1 we established Relay's semantic design tokens, dark mode, and container queries in `src/client/index.css`.",
+          "In Lesson 7.1 we established Relay's semantic design tokens, dark mode, and container queries in `frontend/src/index.css`.",
         buildGoal:
-          "Create `src/client/styles/motion.css` hand-crafting Relay's tactile message pop-in spring, GPU-accelerated `@property` gradient border, typing indicator wave, and reduced-motion safeguards.",
+          "Create `frontend/src/styles/motion.css` hand-crafting Relay's tactile message pop-in spring, GPU-accelerated `@property` gradient border, typing indicator wave, and reduced-motion safeguards.",
         milestoneAfter:
           "Relay feels fluid and alive at 60fps while staying accessible for users who prefer reduced motion—next, Module 8 builds our group-wide search algorithms.",
         createdFiles: [
-          { path: "src/client/styles/motion.css", note: "Spring keyframes, Houdini @property rotating border, typing waves, and reduced-motion rules." },
+          { path: "frontend/src/styles/motion.css", note: "Spring keyframes, Houdini @property rotating border, typing waves, and reduced-motion rules." },
         ],
       },
       sections: [
@@ -147,7 +147,7 @@ export const module07: CurriculumModule = {
         {
           type: "code",
           title: "Step 1: Hand-Craft Relay's Motion System",
-          filename: "src/client/styles/motion.css",
+          filename: "frontend/src/styles/motion.css",
           language: "css",
           code: `/* 1) CSS Houdini @property registers --wormhole-angle as a numeric <angle> so the GPU can interpolate it */
 @property --wormhole-angle {

@@ -1,38 +1,55 @@
 # Relay — Deployment-Ready Fullstack Messaging App
 
-This directory contains the complete, deployment-ready **Relay** messaging application built throughout the **WebDev Wormhole** curriculum.
+This directory contains the complete, deployment-ready **Relay** fullstack messaging application built throughout the **WebDev Wormhole** curriculum, cleanly split into two folders:
 
-## Features Included
+- **`backend/`** — Cloudflare Workers + D1 SQLite (with FTS5) + R2 Media (HTTP 206 Range streaming) + Durable Objects WebSockets + OAuth 2.0 PKCE + Passkeys + optional Drizzle & Prisma 7 Postgres configs
+- **`frontend/`** — Vite 6 + React 19 + TypeScript + Tailwind CSS v4 SPA (proxying `/api` and `/auth` to `http://localhost:8787` during local dev, and building static assets to `frontend/dist/` for production)
 
-- **User Accounts**: SHA-256 hashed opaque session cookies (`HttpOnly; Secure; SameSite=Lax`), GitHub OAuth 2.0 PKCE (`S256`), and WebAuthn Passkeys (`@simplewebauthn/server`)
-- **User Profiles**: Upsertable display name, status, bio, and accent color (`GET/PATCH /api/profile`)
-- **Direct Messaging (1-on-1)** & **Message Groups (3+ People)**: Unified normalized schema with atomic `D1.batch()` group creation and `conversation_members` authorization
-- **Real-Time Messaging**: Cloudflare Durable Object `ChatRoom` with Hibernatable WebSockets
-- **Image & Audio Uploads / Playback**: Magic-byte MIME verification, Cloudflare R2 storage, and `HTTP 206 Partial Content` Range streaming
-- **User Statistics & Data**: Single-query SQLite CTEs + `LAG()` / `RANK()` window functions (`GET /api/stats`)
-- **Group-Wide Search**: SQLite FTS5 + TypeScript Okapi BM25 & Damerau-Levenshtein fuzzy scoring across message text, filenames, image captions/OCR, and audio transcripts
-- **Optional ORM/DB Configs**: Includes `drizzle.config.ts` + `src/db/schema.ts` and Prisma 7 `prisma.config.ts` + `prisma/schema.prisma`
+## 1. Run Locally (Backend + Frontend)
 
-## Quickstart (Local Dev via Wrangler Miniflare)
+Open two terminals:
 
 ```bash
+# Terminal 1 — Cloudflare Workers backend + local D1 SQLite (Miniflare) on :8787
+cd backend
 npm install
 cp .env.example .dev.vars
 npm run db:migrate:local
 npm run dev
 ```
 
-Open `http://localhost:8787` to use Relay locally!
+```bash
+# Terminal 2 — Vite frontend with HMR & /api proxy on :5173
+cd frontend
+npm install
+npm run dev
+```
 
-## Deploy to Cloudflare Workers + D1 + R2
+Open `http://localhost:5173` — Vite automatically proxies `/api/*` (including WebSocket upgrades) and `/auth/*` to your local Worker on port `8787` with zero CORS issues!
+
+## 2. Deploy Together on Cloudflare Workers (Recommended Single-Domain Path)
+
+`backend/wrangler.jsonc` is preconfigured with `"assets": { "directory": "../frontend/dist", "binding": "ASSETS" }`, so Cloudflare Workers serves both your built frontend and your API on one domain:
 
 ```bash
+# 1) Build the production frontend bundle into frontend/dist/
+cd frontend
+npm run build
+
+# 2) Provision Cloudflare D1 & R2 (first time only), migrate, and deploy
+cd ../backend
 npx wrangler login
 npx wrangler d1 create relay-db
 npx wrangler r2 bucket create relay-media
-# Paste your D1 database_id into wrangler.jsonc
+# Paste your D1 database_id into backend/wrangler.jsonc
 npm run db:migrate:remote
 npx wrangler secret put GITHUB_CLIENT_ID
 npx wrangler secret put GITHUB_CLIENT_SECRET
 npm run deploy
 ```
+
+## 3. Alternative: Deploy the Frontend Separately (Cloudflare Pages / Vercel / GitHub Pages)
+
+1. Set `VITE_API_BASE_URL=https://relay-messaging.<your-subdomain>.workers.dev` in your frontend host's environment variables (or `frontend/.env.production`).
+2. Run `cd frontend && npm run build` and publish `frontend/dist/`.
+3. Update `APP_ORIGIN` in `backend/wrangler.jsonc` to your frontend domain so session cookies and WebAuthn origins match.

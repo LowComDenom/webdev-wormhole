@@ -32,13 +32,13 @@ export const module10: CurriculumModule = {
       stackDimensions: [],
       walkthrough: {
         previousRecap:
-          "In Module 9 we wired `src/worker.ts` and configured production deployment for Cloudflare Workers, D1 SQLite, R2, and optional Prisma 7 Postgres.",
+          "In Module 9 we wired `backend/src/worker.ts` and configured production deployment for Cloudflare Workers, D1 SQLite, R2, static frontend assets, and optional Prisma 7 Postgres.",
         buildGoal:
-          "Create `src/lib/relay.test.ts` verifying Relay's search ranking and security invariants, then run our final pre-launch checklist across the entire completed repository.",
+          "Create `backend/src/shared/search.test.ts` verifying Relay's search ranking and security invariants, then run our final pre-launch checklist across both `relay/backend/` and `relay/frontend/`.",
         milestoneAfter:
           "Congratulations—your complete Relay fullstack messaging app is built, tested, and ready to ship! Open the Live Relay App tab to test every feature with X-Ray Mode.",
         createdFiles: [
-          { path: "src/lib/relay.test.ts", note: "Automated Vitest suite verifying search ranking, OCR matching, and core Relay logic." },
+          { path: "backend/src/shared/search.test.ts", note: "Automated Vitest suite verifying search ranking, OCR matching, and core Relay logic." },
         ],
       },
       sections: [
@@ -49,17 +49,17 @@ export const module10: CurriculumModule = {
           paragraphs: [
             "A practical **testing pyramid** invests most tests at the fast bottom layer (**unit tests** for pure TypeScript logic like BM25 ranking, fuzzy matching, and query parsing), adds focused **integration tests** in the middle (checking SQLite foreign-key cascades, 3+ member group transactions, and `403` IDOR protection on private DMs), and finishes with a handful of end-to-end browser checks.",
             "If you are new to **Vitest**, three tiny functions power 95% of tests: **`describe('group', ...)`** organizes related tests under one heading, **`it('does X', ...)`** defines a single test case, and **`expect(actual).toBe(expected)`** asserts that your code produced the right answer—failing CI immediately if a future refactor introduces a regression.",
-            "Look at your completed **Relay Project Tree** on the right: every file from `tsconfig.json` and `migrations/` through `src/server/`, `src/client/`, `wrangler.jsonc`, and `src/lib/relay.test.ts` is now in place! Head to the **Live Relay App** tab in the top navigation bar to test all 7 features together with **X-Ray Mode**.",
+            "Look at your completed **Relay Project Tree** on the right: every file from `backend/package.json` and `backend/migrations/` through `backend/src/`, `frontend/src/`, `backend/wrangler.jsonc`, and `backend/src/shared/search.test.ts` now matches the deployment-ready `relay/` directory! Head to the **Live Relay App** tab in the top navigation bar to test all 7 features together with **X-Ray Mode**.",
           ],
         },
         {
           type: "code",
           title: "Step 1: Write Relay's Automated Vitest Suite",
-          filename: "src/lib/relay.test.ts",
+          filename: "backend/src/shared/search.test.ts",
           language: "typescript",
           code: `// Vitest gives Jest-compatible test primitives with native TypeScript & ESM support
 import { describe, expect, it } from "vitest";
-import { searchMessages } from "./searchEngine";
+import { searchMessages } from "./search";
 
 // describe() groups related assertions under a readable report heading
 describe("Relay group search", () => {

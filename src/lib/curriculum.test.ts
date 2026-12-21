@@ -1,14 +1,34 @@
+import fs from "node:fs";
+import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { ALL_LESSONS, MODULES } from "@/data/curriculum";
-import { buildRelayTreeForLesson } from "@/data/projectTree";
+import {
+  ALL_LESSONS,
+  MODULES,
+  TOTAL_CURRICULUM_MINUTES,
+  formatDuration,
+} from "@/data/curriculum";
+import { buildRelayTreeForLesson, type TreeNode } from "@/data/projectTree";
 import { DEFAULT_STACK } from "@/context/StackContext";
 
+function collectFilePaths(node: TreeNode, out: string[] = []): string[] {
+  if (node.kind === "file") {
+    out.push(node.path);
+  } else {
+    for (const child of node.children) collectFilePaths(child, out);
+  }
+  return out;
+}
+
 describe("curriculum integrity", () => {
-  it("contains 10 modules and 28 unique lessons", () => {
+  it("contains 10 modules, unique lessons, and accurate total duration estimates", () => {
     expect(MODULES).toHaveLength(10);
-    expect(ALL_LESSONS.length).toBeGreaterThanOrEqual(25);
+    expect(ALL_LESSONS.length).toBeGreaterThanOrEqual(30);
     const slugs = new Set(ALL_LESSONS.map((l) => l.slug));
     expect(slugs.size).toBe(ALL_LESSONS.length);
+    expect(TOTAL_CURRICULUM_MINUTES).toBeGreaterThan(360);
+    expect(formatDuration(45)).toBe("45 min");
+    expect(formatDuration(120)).toBe("2h");
+    expect(formatDuration(135)).toBe("2h 15m");
   });
 
   it("provides all required stack variants on every adaptiveCode block", () => {
@@ -96,7 +116,22 @@ describe("curriculum integrity", () => {
       database: "drizzle",
     });
     const activePaths = angularTree.activeFiles.map((f) => f.path);
-    expect(activePaths).toContain("src/client/components/thread-header.component.ts");
+    expect(activePaths).toContain("frontend/src/components/thread-header.component.ts");
+
+    // Verify 1-to-1 alignment between the finalized default Project Tree and the actual relay/ directory on disk
+    const finalTree = buildRelayTreeForLesson(
+      ALL_LESSONS[ALL_LESSONS.length - 1].slug,
+      DEFAULT_STACK
+    );
+    const treeFiles = collectFilePaths(finalTree.root);
+    const relayRoot = path.resolve(process.cwd(), "relay");
+    for (const relPath of treeFiles) {
+      const fullPath = path.join(relayRoot, relPath);
+      expect(
+        fs.existsSync(fullPath),
+        `Expected project tree file relay/${relPath} to exist on disk`
+      ).toBe(true);
+    }
   });
 
   it("thoroughly defines TypeScript generics and comments every code block across the course", () => {

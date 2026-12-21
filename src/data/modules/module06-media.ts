@@ -26,11 +26,11 @@ export const module06: CurriculumModule = {
         previousRecap:
           "In Module 5 we built Relay's chat thread, profile editor, and stats UI components.",
         buildGoal:
-          "Create `src/server/routes/media{backendSuffix}` to verify file magic bytes on upload and serve stored images/audio with `ETag` caching and `HTTP 206 Range` byte-slicing.",
+          "Create `backend/src/server/routes/media{backendSuffix}` to verify file magic bytes on upload and serve stored images/audio with `ETag` caching and `HTTP 206 Range` byte-slicing.",
         milestoneAfter:
           "Relay safely stores uploaded images and voice notes and streams seekable audio smoothly in Chrome, Firefox, and Safari.",
         createdFiles: [
-          { path: "src/server/routes/media{backendSuffix}", note: "Magic-byte MIME validation and HTTP 206 Range streaming endpoint." },
+          { path: "backend/src/server/routes/media{backendSuffix}", note: "Magic-byte MIME validation and HTTP 206 Range streaming endpoint." },
         ],
       },
       sections: [
@@ -52,7 +52,7 @@ export const module06: CurriculumModule = {
             none: {
               label: "No Framework (Workers + R2)",
               language: "typescript",
-              filename: "src/server/routes/media.ts",
+              filename: "backend/src/server/routes/media.ts",
               code: `// Inspect the first 12 raw bytes of an upload to verify its true MIME type
 export function sniffMimeType(head: Uint8Array): string | null {
   // PNG files always begin with hex bytes 89 50 4E 47 ("\x89PNG")
@@ -95,7 +95,7 @@ export async function serveMediaRange(request: Request, env: Env, key: string): 
             express: {
               label: "Express 5 (Local Filesystem)",
               language: "typescript",
-              filename: "src/server/routes/media.express.ts",
+              filename: "backend/src/server/routes/media.express.ts",
               code: `import fs from "node:fs";
 import path from "node:path";
 import { Router } from "express";
@@ -170,11 +170,11 @@ mediaRouter.get("/media/:key", (req, res) => {
         previousRecap:
           "In Lesson 6.1 we built the backend magic-byte validator and HTTP 206 Range media streaming endpoint.",
         buildGoal:
-          "Create `src/client/waveform.ts` to decode recorded/uploaded voice memos in the browser and bucket raw PCM audio samples into 48 normalized waveform bars.",
+          "Create `frontend/src/lib/waveform.ts` to decode recorded/uploaded voice memos in the browser and bucket raw PCM audio samples into 48 normalized waveform bars.",
         milestoneAfter:
           "Relay renders instant image previews and scrubbable audio waveforms—next, Module 7 polishes Relay's visual design and animations from scratch.",
         createdFiles: [
-          { path: "src/client/waveform.ts", note: "Web Audio API decoder that extracts 48 normalized waveform amplitude peaks." },
+          { path: "frontend/src/lib/waveform.ts", note: "Web Audio API decoder that extracts 48 normalized waveform amplitude peaks." },
         ],
       },
       sections: [
@@ -190,7 +190,7 @@ mediaRouter.get("/media/:key", (req, res) => {
         {
           type: "code",
           title: "Step 1: Extract 48 Normalized Waveform Peaks in the Browser",
-          filename: "src/client/waveform.ts",
+          filename: "frontend/src/lib/waveform.ts",
           language: "typescript",
           code: `// Decodes an uploaded or recorded audio Blob once and returns 48 bar heights (0.14..1.0)
 export async function computeWaveformPeaks(file: Blob, barCount = 48): Promise<number[]> {

@@ -153,7 +153,7 @@ export function LessonPage() {
         </article>
 
         {/* Right Rail: On this page + Live Relay Project Tree */}
-        <aside className="hidden xl:block sticky top-20 self-start space-y-5 text-xs">
+        <aside className="hidden xl:block sticky top-20 self-start space-y-5 text-xs min-w-0 pr-1.5 pb-1.5">
           {headings.length > 0 && (
             <div className="space-y-2">
               <p className="font-semibold uppercase tracking-wider text-muted-foreground text-[10.5px]">

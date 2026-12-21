@@ -26,11 +26,12 @@ export const module09: CurriculumModule = {
         previousRecap:
           "In Modules 1–8 we built every single layer of Relay—database, API routes, auth, frontend UI, media pipeline, motion styles, and search.",
         buildGoal:
-          "Create `src/worker.ts`, the single Cloudflare Workers entrypoint that wires together our router (Lesson 3.1), Durable Object `ChatRoom` (Lesson 3.3), and R2 `serveMediaRange` handler (Lesson 6.1).",
+          "Create `backend/src/env.ts` and `backend/src/worker.ts`, the single Cloudflare Workers entrypoint that wires together our router (Lesson 3.1), Durable Object `ChatRoom` (Lesson 3.3), R2 `serveMediaRange` handler (Lesson 6.1), and static frontend assets.",
         milestoneAfter:
           "Relay runs locally inside Wrangler's Miniflare edge simulator as one cohesive fullstack edge application.",
         createdFiles: [
-          { path: "src/worker.ts", note: "Typed ExportedHandler<Env> wiring REST routes, R2 media streaming, and ChatRoom WebSockets." },
+          { path: "backend/src/env.ts", note: "Typed Cloudflare Workers Env bindings (DB, MEDIA, ROOMS, ASSETS, OAuth secrets)." },
+          { path: "backend/src/worker.ts", note: "Typed ExportedHandler<Env> wiring REST routes, R2 media streaming, and ChatRoom WebSockets." },
         ],
       },
       sections: [
@@ -52,8 +53,8 @@ export const module09: CurriculumModule = {
         },
         {
           type: "code",
-          title: "Step 1: Wire Relay Together in src/worker.ts",
-          filename: "src/worker.ts",
+          title: "Step 1: Wire Relay Together in backend/src/worker.ts",
+          filename: "backend/src/worker.ts",
           language: "typescript",
           code: `// Re-export the ChatRoom class (Lesson 3.3) so Wrangler binds it as a Durable Object
 export { ChatRoom } from "./server/chat-room";
@@ -126,13 +127,14 @@ export default {
       embeddedLab: "deploy-config",
       walkthrough: {
         previousRecap:
-          "In Lesson 9.1 we wired Relay's API, media, and WebSocket handlers into `src/worker.ts`.",
+          "In Lesson 9.1 we wired Relay's API, media, and WebSocket handlers into `backend/src/worker.ts`.",
         buildGoal:
-          "Create `wrangler.jsonc` binding `DB` (D1 SQLite), `MEDIA` (R2), and `ROOMS` (Durable Objects), then deploy Relay globally with Wrangler.",
+          "Create `backend/wrangler.jsonc` binding `DB` (D1 SQLite), `MEDIA` (R2), `ROOMS` (Durable Objects), and `ASSETS` (`../frontend/dist`), plus `backend/drizzle.config.ts`, then deploy Relay globally with Wrangler.",
         milestoneAfter:
-          "Relay is live on Cloudflare's global edge with zero-ops D1 SQLite, R2 media storage, and automated backups.",
+          "Relay's backend and built frontend are live together on Cloudflare's global edge with zero-ops D1 SQLite, R2 media storage, and automated backups.",
         createdFiles: [
-          { path: "wrangler.jsonc", note: "Cloudflare Workers config declaring D1, R2, Durable Objects, and nodejs_compat." },
+          { path: "backend/wrangler.jsonc", note: "Cloudflare Workers config declaring D1, R2, Durable Objects, and ../frontend/dist static assets." },
+          { path: "backend/drizzle.config.ts", note: "Optional Drizzle Kit migration config for D1 SQLite." },
         ],
       },
       sections: [
@@ -140,7 +142,7 @@ export default {
           type: "callout",
           variant: "tip",
           title: "Want the finished deployment-ready code?",
-          body: "The complete, deployment-ready Relay repository lives in the `relay/` folder at the root of this repository (including `wrangler.jsonc`, `migrations/`, `src/worker.ts`, and optional Drizzle & Prisma 7 configs). Open the **Deploy Guide** tab in the top navigation bar for a copy-paste guide on creating your own standalone Git repo from `relay/`.",
+          body: "The complete, deployment-ready Relay repository lives in the `relay/` folder at the root of this repository—organized into `relay/backend/` (Workers, D1 migrations, R2, Durable Objects, Drizzle & Prisma 7) and `relay/frontend/` (Vite + React 19 + Tailwind CSS v4). Open the **Deploy Guide** tab in the top navigation bar for copy-paste instructions on running locally, deploying, or creating your own standalone Git repo.",
         },
         {
           type: "prose",
@@ -189,8 +191,8 @@ export default {
         },
         {
           type: "code",
-          title: "Step 1: Configure wrangler.jsonc",
-          filename: "wrangler.jsonc",
+          title: "Step 1: Configure backend/wrangler.jsonc",
+          filename: "backend/wrangler.jsonc",
           language: "json",
           code: `{
   // Enables editor autocomplete & schema validation for every Wrangler setting
@@ -252,12 +254,12 @@ export default {
         previousRecap:
           "In Lesson 9.2 we deployed Relay on Cloudflare Workers + D1 SQLite.",
         buildGoal:
-          "Add the optional PostgreSQL deployment configs (`prisma.config.ts` and `prisma/schema.prisma`) using Prisma 7's Rust-free edge client.",
+          "Add the optional PostgreSQL deployment configs (`backend/prisma.config.ts` and `backend/prisma/schema.prisma`) using Prisma 7's Rust-free edge client.",
         milestoneAfter:
           "You can deploy Relay on either D1 SQLite or Prisma Postgres—next, Module 10 finishes the course with automated tests and our launch audit.",
         createdFiles: [
-          { path: "prisma.config.ts", note: "Prisma 7 config declaring schema path, migrations folder, and DATABASE_URL." },
-          { path: "prisma/schema.prisma", note: "Prisma 7 PostgreSQL schema with Rust-free Cloudflare generator." },
+          { path: "backend/prisma.config.ts", note: "Prisma 7 config declaring schema path, migrations folder, and DATABASE_URL." },
+          { path: "backend/prisma/schema.prisma", note: "Prisma 7 PostgreSQL schema with Rust-free Cloudflare generator." },
         ],
       },
       sections: [
@@ -272,8 +274,8 @@ export default {
         },
         {
           type: "code",
-          title: "Step 1: Create prisma.config.ts (Prisma 7 Configuration)",
-          filename: "prisma.config.ts",
+          title: "Step 1: Create backend/prisma.config.ts (Prisma 7 Configuration)",
+          filename: "backend/prisma.config.ts",
           language: "typescript",
           code: `// Load local .env variables when running \`npx prisma migrate deploy\` locally
 import "dotenv/config";
@@ -293,8 +295,8 @@ export default defineConfig({
         },
         {
           type: "code",
-          title: "Step 2: Define prisma/schema.prisma (Prisma 7 Generator)",
-          filename: "prisma/schema.prisma",
+          title: "Step 2: Define backend/prisma/schema.prisma (Prisma 7 Generator)",
+          filename: "backend/prisma/schema.prisma",
           language: "prisma",
           code: `// Prisma 7 Rust-free client: emits plain TypeScript directly into src/generated/prisma
 generator client {

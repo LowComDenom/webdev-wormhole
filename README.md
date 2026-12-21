@@ -41,7 +41,7 @@ Plus the full **Live Relay Messaging App Sandbox** with **X-Ray Mode**!
 
 ## Deployment-Ready Relay App (`/relay`)
 
-A complete, standalone, deployment-ready version of **Relay** lives in [`relay/`](./relay) at the root of this repository. See [`relay/README.md`](./relay/README.md) or the in-app **Deploy Guide** to spin up your own repository and deploy directly to Cloudflare Workers + D1 + R2 (or Prisma 7 Postgres).
+A complete, standalone, deployment-ready version of **Relay** lives in [`relay/`](./relay) at the root of this repository—organized into [`relay/backend/`](./relay/backend) (Cloudflare Workers + D1 SQLite + R2 + Durable Objects + Drizzle/Prisma 7) and [`relay/frontend/`](./relay/frontend) (Vite 6 + React 19 + TypeScript + Tailwind CSS v4). See [`relay/README.md`](./relay/README.md) or the in-app **Deploy Guide** to run locally, create your own repository, and deploy.
 
 ## Development
 

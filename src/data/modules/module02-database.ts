@@ -31,7 +31,7 @@ export const module02: CurriculumModule = {
         milestoneAfter:
           "Relay's database schema is ready to store accounts, profiles, 1-on-1 DMs, 3+ person groups, and media metadata—and you can query it live in the SQLite Workbench below.",
         createdFiles: [
-          { path: "{dbInitFile}", note: "Core Relay relational tables, foreign keys, CHECK constraints, and composite message index." },
+          { path: "backend/{dbInitFile}", note: "Core Relay relational tables, foreign keys, CHECK constraints, and composite message index." },
         ],
       },
       sections: [
@@ -67,7 +67,7 @@ export const module02: CurriculumModule = {
             sqlite: {
               label: "Raw SQLite",
               language: "sql",
-              filename: "migrations/0001_init.sql",
+              filename: "backend/migrations/0001_init.sql",
               code: `-- Enable foreign key enforcement (required per SQLite connection!)
 PRAGMA foreign_keys = ON;
 -- Write-Ahead Logging lets concurrent reads happen without blocking writes
@@ -138,7 +138,7 @@ CREATE INDEX idx_messages_conv_time ON messages(conversation_id, created_at DESC
             drizzle: {
               label: "Drizzle ORM",
               language: "typescript",
-              filename: "src/db/schema.ts",
+              filename: "backend/src/db/schema.ts",
               code: `// Drizzle lets you define SQLite tables in TypeScript so queries are fully type-checked
 import { sqliteTable, text, integer, primaryKey, index } from "drizzle-orm/sqlite-core";
 import { sql } from "drizzle-orm";
@@ -209,7 +209,7 @@ export const messages = sqliteTable(
             postgres: {
               label: "PostgreSQL",
               language: "sql",
-              filename: "migrations/0001_init_pg.sql",
+              filename: "backend/migrations/0001_init_pg.sql",
               code: `-- PostgreSQL supports first-class named ENUM types and timezone-aware TIMESTAMPTZ
 CREATE TYPE user_role AS ENUM ('admin', 'member');
 CREATE TYPE conversation_kind AS ENUM ('dm', 'group');
@@ -300,7 +300,7 @@ CREATE INDEX idx_messages_conv_time ON messages(conversation_id, created_at DESC
         milestoneAfter:
           "Relay can safely create or update user profiles in one query and create 3+ person groups atomically without leaving orphaned rows.",
         createdFiles: [
-          { path: "{dbQueriesFile}", note: "Parameterized profile upsert and atomic 3+ person group creation queries." },
+          { path: "backend/{dbQueriesFile}", note: "Parameterized profile upsert, atomic group creation, pagination, and stats queries." },
         ],
       },
       sections: [
@@ -322,7 +322,7 @@ CREATE INDEX idx_messages_conv_time ON messages(conversation_id, created_at DESC
             sqlite: {
               label: "Raw SQLite",
               language: "typescript",
-              filename: "src/db/queries.ts",
+              filename: "backend/src/db/queries.ts",
               code: `// 1) Profile UPSERT: inserts on first login, updates on subsequent edits—in ONE round-trip
 export async function upsertProfile(db: D1Database, input: {
   userId: string; displayName: string; bio: string; statusText: string;
@@ -373,7 +373,7 @@ export async function createGroup(db: D1Database, title: string, ownerId: string
             drizzle: {
               label: "Drizzle ORM",
               language: "typescript",
-              filename: "src/db/queries.drizzle.ts",
+              filename: "backend/src/db/queries.drizzle.ts",
               code: `import { sql } from "drizzle-orm";
 import { conversations, conversationMembers, profiles } from "./schema";
 
@@ -424,7 +424,7 @@ export async function createGroup(db: DrizzleD1, title: string, ownerId: string,
             postgres: {
               label: "PostgreSQL",
               language: "sql",
-              filename: "src/db/queries.pg.sql",
+              filename: "backend/src/db/queries.pg.sql",
               code: `-- 1) Parameterized upsert ($1..$4) returning the updated profile in one round-trip
 INSERT INTO profiles (user_id, display_name, bio, status_text, updated_at)
 VALUES ($1, $2, $3, $4, now())
@@ -487,8 +487,9 @@ COMMIT; -- Persists both inserts atomically; any error aborts the whole block`,
           "Write Relay's chat-history query joining `messages`, `users`, `profiles`, and `attachments` with constant-time keyset pagination.",
         milestoneAfter:
           "Relay can fetch infinite-scroll DM and group chat pages in sub-millisecond time without scanning old history.",
-        createdFiles: [
-          { path: "{dbThreadFile}", note: "Keyset-paginated chat history query joining sender profiles and optional attachments." },
+        createdFiles: [],
+        modifiedFiles: [
+          { path: "backend/{dbQueriesFile}", note: "Adds keyset-paginated chat history query joining sender profiles and optional attachments." },
         ],
       },
       sections: [
@@ -510,7 +511,7 @@ COMMIT; -- Persists both inserts atomically; any error aborts the whole block`,
             sqlite: {
               label: "Raw SQLite",
               language: "sql",
-              filename: "queries/thread-page.sql",
+              filename: "backend/src/db/queries.ts (thread page)",
               code: `-- Prefix with EXPLAIN QUERY PLAN to confirm idx_messages_conv_time is used (no full SCAN)
 SELECT
   m.id,
@@ -537,7 +538,7 @@ LIMIT 30;`,
             drizzle: {
               label: "Drizzle ORM",
               language: "typescript",
-              filename: "src/db/messages.ts",
+              filename: "backend/src/db/queries.drizzle.ts (thread page)",
               code: `// Drizzle query helpers map directly to SQL operators (=, <, AND, DESC)
 import { and, desc, eq, lt } from "drizzle-orm";
 import { messages, users, profiles } from "./schema";
@@ -576,7 +577,7 @@ export async function getMessagePage(
             postgres: {
               label: "PostgreSQL",
               language: "sql",
-              filename: "queries/thread-page.pg.sql",
+              filename: "backend/src/db/queries.pg.sql (thread page)",
               code: `-- Postgres can aggregate multiple attachments per message into a clean JSON array
 SELECT
   m.id,
@@ -639,8 +640,9 @@ LIMIT 30;`,
           "Build Relay's single-round-trip analytics query computing messages sent, media uploaded, average reply latency, and team leaderboard rank.",
         milestoneAfter:
           "Relay's User Statistics backend query is complete and ready to feed the frontend dashboard in Module 5.3.",
-        createdFiles: [
-          { path: "{dbStatsFile}", note: "CTE + Window Function analytics query powering Relay's User Statistics dashboard." },
+        createdFiles: [],
+        modifiedFiles: [
+          { path: "backend/{dbQueriesFile}", note: "Adds CTE + Window Function analytics query powering Relay's User Statistics dashboard." },
         ],
       },
       sections: [
@@ -662,7 +664,7 @@ LIMIT 30;`,
             sqlite: {
               label: "Raw SQLite",
               language: "sql",
-              filename: "queries/user-stats.sql",
+              filename: "backend/src/db/queries.ts (user stats)",
               code: `-- CTE #1: For each message, peek at the previous message in the SAME conversation
 WITH message_gaps AS (
   SELECT
@@ -705,7 +707,7 @@ ORDER BY activity_rank ASC;`,
             drizzle: {
               label: "Drizzle ORM",
               language: "typescript",
-              filename: "src/db/stats.ts",
+              filename: "backend/src/db/queries.drizzle.ts (user stats)",
               code: `import { sql } from "drizzle-orm";
 
 // Explicit TypeScript interface matching the SQL column aliases below
@@ -746,7 +748,7 @@ export async function getUserStats(db: DrizzleD1): Promise<UserStatRow[]> {
             postgres: {
               label: "PostgreSQL",
               language: "sql",
-              filename: "queries/user-stats.pg.sql",
+              filename: "backend/src/db/queries.pg.sql (user stats)",
               code: `-- CTE computing inter-message timestamps inside each thread
 WITH gaps AS (
   SELECT
@@ -809,7 +811,7 @@ ORDER BY activity_rank ASC;`,
         milestoneAfter:
           "Relay's database layer is 100% complete—ready for Module 3's HTTP API routes to read, write, and search it.",
         createdFiles: [
-          { path: "{dbFtsFile}", note: "Full-text search virtual table / tsvector index covering message text and attachment metadata." },
+          { path: "backend/{dbFtsFile}", note: "Full-text search virtual table / tsvector index covering message text and attachment metadata." },
         ],
       },
       sections: [
@@ -830,7 +832,7 @@ ORDER BY activity_rank ASC;`,
             sqlite: {
               label: "Raw SQLite (FTS5)",
               language: "sql",
-              filename: "migrations/0002_fts5.sql",
+              filename: "backend/migrations/0002_fts5.sql",
               code: `-- Virtual table storing an inverted index across message text and attachment content
 CREATE VIRTUAL TABLE search_index USING fts5(
   message_id UNINDEXED,        -- Stored for joining back to messages, not tokenized
@@ -863,7 +865,7 @@ LIMIT 25;`,
             drizzle: {
               label: "Drizzle ORM",
               language: "typescript",
-              filename: "src/db/search.ts",
+              filename: "backend/src/db/search.ts",
               code: `import { sql } from "drizzle-orm";
 
 // Safely wrap user input into FTS5 prefix terms so special characters can't cause syntax errors
@@ -900,7 +902,7 @@ export async function searchConversationFts(
             postgres: {
               label: "PostgreSQL (tsvector)",
               language: "sql",
-              filename: "migrations/0002_fts_pg.sql",
+              filename: "backend/migrations/0002_fts_pg.sql",
               code: `-- Add a pre-tokenized tsvector column and a GIN (Generalized Inverted) index
 ALTER TABLE messages ADD COLUMN search_vec tsvector;
 CREATE INDEX idx_messages_search_gin ON messages USING GIN (search_vec);

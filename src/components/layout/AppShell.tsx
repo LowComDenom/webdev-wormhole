@@ -38,13 +38,13 @@ export function AppShell({ children }: { children: ReactNode }) {
   const percent = getCompletionPercent(ALL_LESSONS.length);
 
   return (
-    <div className="min-h-screen flex flex-col bg-background text-foreground">
+    <div className="min-h-screen flex flex-col bg-background text-foreground overflow-x-clip">
       <header className="sticky top-0 z-40 border-b-2 border-border glass-panel">
-        <div className="mx-auto flex h-14 max-w-[1440px] items-center justify-between gap-3 px-4">
-          <div className="flex items-center gap-3">
+        <div className="mx-auto flex h-14 max-w-[1440px] items-center justify-between gap-2 px-4">
+          <div className="flex items-center gap-2.5 min-w-0">
             <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
               <SheetTrigger asChild>
-                <Button variant="ghost" size="icon" className="lg:hidden h-8 w-8" aria-label="Open menu">
+                <Button variant="ghost" size="icon" className="xl:hidden h-8 w-8 shrink-0" aria-label="Open menu">
                   <Menu className="h-4 w-4" />
                 </Button>
               </SheetTrigger>
@@ -86,7 +86,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               </span>
             </Link>
 
-            <nav className="hidden lg:flex items-center gap-1 ml-2">
+            <nav className="hidden xl:flex items-center gap-1 ml-2">
               {NAV_ITEMS.map((item) => {
                 const active =
                   item.to === "/"
@@ -151,7 +151,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         </div>
       </header>
 
-      <main className="flex-1">{children}</main>
+      <main className="flex-1 min-w-0">{children}</main>
 
       <footer className="border-t-2 border-dashed border-border bg-card/85 py-6 text-xs text-muted-foreground">
         <div className="mx-auto flex max-w-[1440px] flex-wrap items-center justify-between gap-3 px-4">

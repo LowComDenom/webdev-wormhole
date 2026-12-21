@@ -14,7 +14,7 @@ export function WalkthroughBanner({ lesson }: { lesson: Lesson }) {
   const { walkthrough } = lesson;
 
   return (
-    <div className="rounded-md border-2 border-dashed border-border bg-card kraft-tape stencil-card p-4 space-y-3.5">
+    <div className="mt-2 rounded-md border-2 border-dashed border-border bg-card kraft-tape stencil-card p-4 space-y-3.5">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           <Hammer className="h-4 w-4 text-primary" />
@@ -54,18 +54,18 @@ export function WalkthroughBanner({ lesson }: { lesson: Lesson }) {
           {walkthrough.createdFiles.map((f) => {
             const resolved = resolveStackFilePath(f.path, stack);
             return (
-              <Badge key={f.path} variant="emerald" className="font-mono text-[10.5px] gap-1">
+              <Badge key={f.path} variant="emerald" className="font-mono text-[10.5px] gap-1 break-all">
                 <span>+</span>
-                {resolved}
+                <span>{resolved}</span>
               </Badge>
             );
           })}
           {walkthrough.modifiedFiles?.map((f) => {
             const resolved = resolveStackFilePath(f.path, stack);
             return (
-              <Badge key={f.path} variant="amber" className="font-mono text-[10.5px] gap-1">
+              <Badge key={f.path} variant="amber" className="font-mono text-[10.5px] gap-1 break-all">
                 <span>~</span>
-                {resolved}
+                <span>{resolved}</span>
               </Badge>
             );
           })}

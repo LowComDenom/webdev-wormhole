@@ -1,7 +1,12 @@
 import { useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { CheckCircle2, Circle, Search } from "lucide-react";
-import { MODULES } from "@/data/curriculum";
+import { CheckCircle2, Circle, Clock, Search } from "lucide-react";
+import {
+  ALL_LESSONS,
+  MODULES,
+  TOTAL_CURRICULUM_MINUTES,
+  formatDuration,
+} from "@/data/curriculum";
 import { useProgress } from "@/context/ProgressContext";
 import { Input } from "@/components/ui/input";
 
@@ -11,9 +16,23 @@ export function CurriculumSidebar({ onNavigate }: { onNavigate?: () => void }) {
   const [filter, setFilter] = useState("");
 
   const q = filter.trim().toLowerCase();
+  const remainingMinutes = ALL_LESSONS.reduce(
+    (sum, lesson) => sum + (isCompleted(lesson.id) ? 0 : lesson.durationMinutes),
+    0
+  );
 
   return (
     <nav className="space-y-4">
+      <div className="rounded-md border border-border bg-card/80 px-2.5 py-1.5 flex items-center justify-between gap-2 text-[10.5px] font-mono text-muted-foreground">
+        <span className="inline-flex items-center gap-1 font-semibold text-foreground">
+          <Clock className="h-3 w-3 text-primary" />
+          Est. {formatDuration(TOTAL_CURRICULUM_MINUTES)}
+        </span>
+        <span>
+          {remainingMinutes > 0 ? `${formatDuration(remainingMinutes)} left` : "Done!"}
+        </span>
+      </div>
+
       <div className="relative">
         <Search className="absolute left-2.5 top-2.5 h-3.5 w-3.5 text-muted-foreground" />
         <Input

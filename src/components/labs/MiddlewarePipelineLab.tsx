@@ -116,7 +116,7 @@ export function MiddlewarePipelineLab() {
           ))}
         </div>
 
-        <div className="grid gap-2.5 md:grid-cols-5">
+        <div className="grid gap-2.5 sm:grid-cols-2 xl:grid-cols-5">
           {STAGES.map((stage, i) => {
             const isFailed = i === failIndex;
             const isPassed = i < stopIndex || (failIndex === -1 && i <= activeIdx);
@@ -125,7 +125,7 @@ export function MiddlewarePipelineLab() {
             return (
               <div
                 key={stage.name}
-                className={`relative rounded-lg border p-3 transition-all ${
+                className={`relative min-w-0 rounded-lg border p-3 transition-all ${
                   isFailed
                     ? "border-rose-500 bg-rose-500/12"
                     : isPassed
@@ -143,11 +143,11 @@ export function MiddlewarePipelineLab() {
                     <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-emerald-500" />
                   ) : null}
                 </div>
-                <code className="block font-mono text-[10px] text-muted-foreground break-words">
+                <code className="block font-mono text-[10px] text-muted-foreground break-all">
                   {framework === "none" ? stage.noneImpl : stage.expressImpl}
                 </code>
                 {i < STAGES.length - 1 && (
-                  <ArrowRight className="hidden md:block absolute -right-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground/60 z-10" />
+                  <ArrowRight className="hidden xl:block absolute -right-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground/60 z-10" />
                 )}
               </div>
             );

@@ -67,18 +67,6 @@ export function resolveStackFilePath(templatePath: string, stack: StackSelection
       : stack.database === "postgres"
         ? "src/db/queries.pg.sql"
         : "src/db/queries.ts";
-  const dbThreadFile =
-    stack.database === "drizzle"
-      ? "src/db/messages.ts"
-      : stack.database === "postgres"
-        ? "queries/thread-page.pg.sql"
-        : "queries/thread-page.sql";
-  const dbStatsFile =
-    stack.database === "drizzle"
-      ? "src/db/stats.ts"
-      : stack.database === "postgres"
-        ? "queries/user-stats.pg.sql"
-        : "queries/user-stats.sql";
   const dbFtsFile =
     stack.database === "drizzle"
       ? "src/db/search.ts"
@@ -92,8 +80,6 @@ export function resolveStackFilePath(templatePath: string, stack: StackSelection
     .replaceAll("{backendSuffix}", backendSuffix)
     .replaceAll("{dbInitFile}", dbInitFile)
     .replaceAll("{dbQueriesFile}", dbQueriesFile)
-    .replaceAll("{dbThreadFile}", dbThreadFile)
-    .replaceAll("{dbStatsFile}", dbStatsFile)
     .replaceAll("{dbFtsFile}", dbFtsFile);
 
   // Convert PascalCase component filenames to kebab-case for Angular 22 convention

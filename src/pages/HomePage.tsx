@@ -4,6 +4,7 @@ import {
   AudioWaveform,
   BarChart3,
   BookOpen,
+  Clock,
   Cloud,
   Database,
   FlaskConical,
@@ -14,7 +15,14 @@ import {
   UserCircle2,
   Users,
 } from "lucide-react";
-import { ALL_LESSONS, MODULES, RELAY_FEATURES } from "@/data/curriculum";
+import {
+  ALL_LESSONS,
+  MODULES,
+  RELAY_FEATURES,
+  TOTAL_CURRICULUM_MINUTES,
+  formatDuration,
+  getModuleDurationMinutes,
+} from "@/data/curriculum";
 import { useProgress } from "@/context/ProgressContext";
 import {
   BACKEND_LABELS,
@@ -42,6 +50,10 @@ export function HomePage() {
   const { stack } = useStack();
   const { isCompleted, completedLessons, getCompletionPercent } = useProgress();
   const percent = getCompletionPercent(ALL_LESSONS.length);
+  const remainingMinutes = ALL_LESSONS.reduce(
+    (sum, lesson) => sum + (isCompleted(lesson.id) ? 0 : lesson.durationMinutes),
+    0
+  );
 
   return (
     <div className="space-y-16 pb-16">
@@ -56,9 +68,11 @@ export function HomePage() {
 
         <div className="relative mx-auto max-w-6xl px-4 py-14 sm:py-20 space-y-8">
           <div className="max-w-3xl space-y-4">
-            <Badge variant="outline" className="gap-1.5 px-2.5 py-1 border-dashed">
-              <Sparkles className="h-3.5 w-3.5 text-primary" />
-              10 Modules · {ALL_LESSONS.length} Lessons · 9 Live Labs · In-Browser SQLite
+            <Badge variant="outline" className="gap-1.5 px-2.5 py-1 border-dashed whitespace-normal text-left">
+              <Sparkles className="h-3.5 w-3.5 shrink-0 text-primary" />
+              <span>
+                10 Modules · {ALL_LESSONS.length} Lessons · ~{formatDuration(TOTAL_CURRICULUM_MINUTES)} Est. Total · 9 Live Labs
+              </span>
             </Badge>
 
             <h1 className="text-4xl sm:text-5xl lg:text-6xl uppercase tracking-wider leading-[1.06]">
@@ -174,7 +188,12 @@ export function HomePage() {
           <div>
             <h2 className="text-2xl font-bold tracking-tight">10-Module Fullstack Roadmap</h2>
             <p className="text-sm text-muted-foreground">
-              Track your progress locally—completed {completedLessons.length} of {ALL_LESSONS.length} lessons ({percent}%).
+              Estimated total time: <strong>~{formatDuration(TOTAL_CURRICULUM_MINUTES)}</strong>{" "}
+              ({completedLessons.length} of {ALL_LESSONS.length} lessons completed ·{" "}
+              {remainingMinutes > 0
+                ? `${formatDuration(remainingMinutes)} remaining`
+                : "all caught up!"}
+              ).
             </p>
           </div>
           <div className="flex items-center gap-3 min-w-[200px]">
@@ -187,14 +206,21 @@ export function HomePage() {
           {MODULES.map((mod) => {
             const doneCount = mod.lessons.filter((l) => isCompleted(l.id)).length;
             const modPct = Math.round((doneCount / mod.lessons.length) * 100);
+            const modMinutes = getModuleDurationMinutes(mod);
             const firstLesson = mod.lessons[0];
             return (
               <Card key={mod.id} className="flex flex-col justify-between hover:border-primary/50 transition-colors">
                 <CardHeader className="pb-3">
-                  <div className="flex items-center justify-between gap-2 mb-1">
-                    <Badge variant="outline" className="font-mono text-[10.5px]">
-                      Module {mod.number}
-                    </Badge>
+                  <div className="flex flex-wrap items-center justify-between gap-2 mb-1">
+                    <div className="flex items-center gap-1.5">
+                      <Badge variant="outline" className="font-mono text-[10.5px]">
+                        Module {mod.number}
+                      </Badge>
+                      <span className="inline-flex items-center gap-1 text-[11px] font-mono text-muted-foreground">
+                        <Clock className="h-3 w-3" />
+                        ~{formatDuration(modMinutes)}
+                      </span>
+                    </div>
                     <span className="text-xs font-mono text-muted-foreground">
                       {doneCount}/{mod.lessons.length} done
                     </span>

@@ -28,6 +28,27 @@ export const MODULES: CurriculumModule[] = [
 
 export const ALL_LESSONS: Lesson[] = MODULES.flatMap((mod) => mod.lessons);
 
+export const TOTAL_CURRICULUM_MINUTES: number = ALL_LESSONS.reduce(
+  (sum, lesson) => sum + lesson.durationMinutes,
+  0
+);
+
+export function getModuleDurationMinutes(mod: CurriculumModule): number {
+  return mod.lessons.reduce((sum, lesson) => sum + lesson.durationMinutes, 0);
+}
+
+/**
+ * Formats a minute total into a concise human-readable duration such as
+ * "45 min", "2h", or "7h 45m".
+ */
+export function formatDuration(totalMinutes: number): string {
+  const safe = Math.max(0, Math.round(totalMinutes));
+  if (safe < 60) return `${safe} min`;
+  const hours = Math.floor(safe / 60);
+  const mins = safe % 60;
+  return mins === 0 ? `${hours}h` : `${hours}h ${mins}m`;
+}
+
 export function getLessonBySlug(slug: string): Lesson | undefined {
   return ALL_LESSONS.find((l) => l.slug === slug);
 }

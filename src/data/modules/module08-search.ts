@@ -26,11 +26,11 @@ export const module08: CurriculumModule = {
         previousRecap:
           "In Module 7 we styled Relay with Tailwind v4 tokens, container queries, and GPU-accelerated animations.",
         buildGoal:
-          "Create `src/shared/tokenizer.ts` to normalize message text, split punctuation-heavy filenames, filter noise stop words, and extract four weighted search fields from every Relay message.",
+          "Create `backend/src/shared/search.ts` starting with our text tokenizer, stop-word filter, and 4-field attachment extractor (`body`, `filename`, `imageContent`, `audioTranscript`).",
         milestoneAfter:
           "Relay transforms opaque PNGs, WAV voice notes, and chat messages into clean token arrays ready for BM25 ranking in Lesson 8.2.",
         createdFiles: [
-          { path: "src/shared/tokenizer.ts", note: "Text tokenizer, stop-word filter, and 4-field message/attachment extractor." },
+          { path: "backend/src/shared/search.ts", note: "Text tokenizer, stop-word filter, 4-field extractor, and BM25/fuzzy search engine." },
         ],
       },
       sections: [
@@ -46,7 +46,7 @@ export const module08: CurriculumModule = {
         {
           type: "code",
           title: "Step 1: Build Relay's Tokenizer & Attachment Field Extractor",
-          filename: "src/shared/tokenizer.ts",
+          filename: "backend/src/shared/search.ts",
           language: "typescript",
           code: `import type { Attachment } from "./types";
 
@@ -133,26 +133,36 @@ export function extractSearchFields(body: string, attachments: Attachment[]) {
       slug: "bm25-fuzzy-ranking-algorithms",
       moduleId: "mod-08",
       number: "8.2",
-      title: "Search Algorithms: Substring, TF-IDF, BM25 & Fuzzy Matching",
+      title: "Search Algorithms: Tokenization, TF-IDF, BM25 & Fuzzy Matching",
       subtitle:
-        "Implement Okapi BM25 (`k1`, `b`), Damerau-Levenshtein typo tolerance, and exponential recency decay—and tune them live.",
-      durationMinutes: 17,
+        "Learn how tokenization prepares raw text for search, then implement Okapi BM25 (`k1`, `b`), Damerau-Levenshtein typo tolerance, and recency decay.",
+      durationMinutes: 19,
       difficulty: "Advanced",
       relayFeatures: ["group-search"],
       stackDimensions: [],
       embeddedLab: "search-algorithm",
       walkthrough: {
         previousRecap:
-          "In Lesson 8.1 we created `src/shared/tokenizer.ts` to extract clean token lists for message bodies and attachments.",
+          "In Lesson 8.1 we started `backend/src/shared/search.ts` with multi-field extraction for message bodies and attachments.",
         buildGoal:
-          "Create `src/lib/bm25.ts` implementing Okapi BM25 relevance scoring and Damerau-Levenshtein edit distance so Relay ranks exact hits highest while still rescuing typos.",
+          "Extend `backend/src/shared/search.ts` with Okapi BM25 relevance scoring and Damerau-Levenshtein edit distance so Relay ranks exact token hits highest while still rescuing typos.",
         milestoneAfter:
           "Relay ranks group search results accurately across text, images, and audio—even when users misspell words like `hibernaton`.",
-        createdFiles: [
-          { path: "src/lib/bm25.ts", note: "Okapi BM25 term scorer and Damerau-Levenshtein fuzzy edit-distance algorithm." },
+        createdFiles: [],
+        modifiedFiles: [
+          { path: "backend/src/shared/search.ts", note: "Adds Okapi BM25 term scoring and Damerau-Levenshtein fuzzy edit distance." },
         ],
       },
       sections: [
+        {
+          type: "prose",
+          id: "tokenization-intro",
+          heading: "Before Ranking: A Brief Introduction to Tokenization",
+          paragraphs: [
+            "Search algorithms like TF-IDF and BM25 do not compare raw sentences character-by-character—they operate on discrete word units called **tokens**. **Tokenization** is the preprocessing step that slices raw human text (such as `\"Check oauth-pkce-diagram.png!\"`) into a clean, normalized array of comparable tokens (`[\"check\", \"oauth\", \"pkce\", \"diagram\", \"png\"]`).",
+            "A good search tokenizer performs three small transformations in order: (1) **case-folding** lowercases all letters so `PKCE` and `pkce` produce the exact same token; (2) **delimiter splitting** breaks on spaces and punctuation (`-`, `_`, `.`, `/`) so compound filenames and identifiers become individually searchable words; and (3) **stop-word filtering** removes ultra-frequent filler words (`the`, `is`, `to`, `and`) so scoring focuses on meaningful terms. Crucially, you must run the **exact same tokenizer** on both stored documents (at index time) and the user's input (at query time)—a rule called **query-document symmetry**—so `docLen` (total tokens in a field) and `tf` (occurrences of a query token) stay mathematically consistent.",
+          ],
+        },
         {
           type: "prose",
           id: "bm25-math",
@@ -166,7 +176,7 @@ export function extractSearchFields(body: string, attachments: Attachment[]) {
         {
           type: "code",
           title: "Step 1: Implement Okapi BM25 & Damerau-Levenshtein Distance",
-          filename: "src/lib/bm25.ts",
+          filename: "backend/src/shared/search.ts",
           language: "typescript",
           code: `// Compute the Okapi BM25 relevance score for a single query term inside one field
 export function bm25TermScore(
@@ -244,13 +254,13 @@ export function damerauLevenshtein(a: string, b: string): number {
       stackDimensions: [],
       walkthrough: {
         previousRecap:
-          "In Lesson 8.2 we implemented Okapi BM25 and Damerau-Levenshtein fuzzy scoring in `src/lib/bm25.ts`.",
+          "In Lesson 8.2 we implemented Okapi BM25 and Damerau-Levenshtein fuzzy scoring in `backend/src/shared/search.ts`.",
         buildGoal:
-          "Create `src/client/parseSearch.ts` to extract `has:image`, `has:audio`, and `from:@handle` filters from the search box cleanly and debounce keystrokes.",
+          "Create `frontend/src/lib/parseSearch.ts` to extract `has:image`, `has:audio`, and `from:@handle` filters from the search box cleanly and debounce keystrokes.",
         milestoneAfter:
           "All 7 Relay application features are now built! Next, Module 9 deploys Relay natively to Cloudflare Workers, D1 SQLite, and optional Prisma Postgres.",
         createdFiles: [
-          { path: "src/client/parseSearch.ts", note: "Parses has:image, has:audio, and from:@handle search operators plus debounce helper." },
+          { path: "frontend/src/lib/parseSearch.ts", note: "Parses has:image, has:audio, and from:@handle search operators plus debounce helper." },
         ],
       },
       sections: [
@@ -266,7 +276,7 @@ export function damerauLevenshtein(a: string, b: string): number {
         {
           type: "code",
           title: "Step 1: Parse Search Operators & Debounce Queries",
-          filename: "src/client/parseSearch.ts",
+          filename: "frontend/src/lib/parseSearch.ts",
           language: "typescript",
           code: `// Extracts structured filters (has:image, has:audio, from:@user) and returns clean remaining query text
 export function parseSearchQuery(rawQuery: string) {

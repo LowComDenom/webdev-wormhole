@@ -131,7 +131,7 @@ export function TsEventLoopLab() {
               { title: "Timer / Macrotask", items: frame.macrotasks, tone: "border-amber-500/40 bg-amber-500/8" },
               { title: "Console Output", items: frame.output, tone: "border-cyan-500/40 bg-cyan-500/8" },
             ].map((col) => (
-              <div key={col.title} className={`rounded-lg border p-3 min-h-[120px] ${col.tone}`}>
+              <div key={col.title} className={`min-w-0 rounded-lg border p-3 min-h-[120px] ${col.tone}`}>
                 <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground mb-2">
                   {col.title}
                 </p>
@@ -142,7 +142,7 @@ export function TsEventLoopLab() {
                     col.items.map((item) => (
                       <div
                         key={item}
-                        className="rounded border border-border bg-background px-2 py-1 font-mono text-[11px] animate-msg-pop"
+                        className="rounded border border-border bg-background px-2 py-1 font-mono text-[11px] break-all animate-msg-pop"
                       >
                         {item}
                       </div>
@@ -177,7 +177,7 @@ export function TsEventLoopLab() {
             </Button>
           </div>
           <div className="grid gap-3 md:grid-cols-2">
-            <div className="rounded-lg border border-border bg-muted/40 p-3.5">
+            <div className="min-w-0 rounded-lg border border-border bg-muted/40 p-3.5">
               <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground mb-2">
                 Narrowed Branch Inside switch(att.kind)
               </p>
@@ -190,7 +190,7 @@ export function TsEventLoopLab() {
                 {JSON.stringify(payload, null, 2)}
               </pre>
             </div>
-            <div className="rounded-lg border border-border bg-muted/40 p-3.5 space-y-2">
+            <div className="min-w-0 rounded-lg border border-border bg-muted/40 p-3.5 space-y-2">
               <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
                 Compile-Time Guarantees
               </p>

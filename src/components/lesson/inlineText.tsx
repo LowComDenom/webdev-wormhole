@@ -19,7 +19,7 @@ export function renderInlineText(text: string): ReactNode[] {
       return (
         <code
           key={idx}
-          className="rounded border border-border bg-muted/80 px-1.5 py-0.5 font-mono text-[0.86em] text-foreground"
+          className="inline-block max-w-full rounded border border-border bg-muted/80 px-1 py-px font-mono text-[0.84em] leading-snug text-foreground break-words align-baseline"
         >
           {part.slice(1, -1)}
         </code>

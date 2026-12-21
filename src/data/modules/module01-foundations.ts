@@ -32,12 +32,12 @@ export const module01: CurriculumModule = {
       stackDimensions: ["frontend", "backend", "database"],
       walkthrough: {
         buildGoal:
-          "Initialize the `relay/` repository with `package.json` and `tsconfig.json`, and map out the five folders (`migrations/`, `src/shared/`, `src/db/`, `src/server/`, `src/client/`) we will populate step by step.",
+          "Initialize the `relay/backend/` workspace with `backend/package.json` and `backend/tsconfig.json`, and map out the two deployment-ready folders (`backend/` and `frontend/`) we will populate step by step.",
         milestoneAfter:
           "You have a strict TypeScript + ESM project scaffold ready for shared domain types in Lesson 1.2.",
         createdFiles: [
-          { path: "package.json", note: "Declares ESM mode, dev/build/test scripts, and Relay dependencies." },
-          { path: "tsconfig.json", note: "Enables strict TypeScript checking and Node native type-stripping compatibility." },
+          { path: "backend/package.json", note: "Declares ESM mode, Wrangler/Vitest scripts, and Relay backend dependencies." },
+          { path: "backend/tsconfig.json", note: "Enables strict TypeScript checking and Workers/Node ESM compatibility." },
         ],
       },
       sections: [
@@ -51,17 +51,17 @@ export const module01: CurriculumModule = {
             "Architecturally, Relay is designed from day one to be native to **Cloudflare Workers**. That means our backend relies on Web Standard APIs (`Request`, `Response`, `URLPattern`, Web Crypto, `ReadableStream`) rather than Node-only globals—while still running smoothly on local Node.js 24/26 during development or when using the optional Express 5 path.",
           ],
           bullets: [
-            "**`migrations/` & `src/db/`** — SQL schema migrations, queries, and optional Drizzle/Postgres adapters (Module 2).",
-            "**`src/shared/`** — TypeScript types, Zod validators, and search/tokenization logic shared across server and client (Modules 1 & 8).",
-            "**`src/server/`** — HTTP router, REST routes, Durable Object WebSocket rooms, auth, and media streaming (Modules 3, 4, 6 & 9).",
-            "**`src/client/`** — Reactive UI components, audio waveform extraction, Tailwind v4 styling, and search UX (Modules 5, 6, 7 & 8).",
+            "**`backend/migrations/` & `backend/src/db/`** — SQL schema migrations, queries, and optional Drizzle/Postgres adapters (Module 2).",
+            "**`backend/src/shared/`** — TypeScript types, Zod validators, and search/tokenization logic shared across server and tests (Modules 1, 8 & 10).",
+            "**`backend/src/server/`** — HTTP router, REST routes, Durable Object WebSocket rooms, auth, and media streaming (Modules 3, 4, 6 & 9).",
+            "**`frontend/`** — Standalone Vite + TypeScript + Tailwind v4 SPA with reactive UI components, API/WebSocket client, audio waveforms, and search UX (Modules 5, 6, 7 & 8).",
             "Zero lock-in: switch between Raw SQLite, Drizzle ORM, or PostgreSQL—and between React 19, Svelte 5, SolidJS 2, Vue 3.6, or Angular 22—at any point using the global Stack Path bar.",
           ],
         },
         {
           type: "code",
-          title: "Step 1: Initialize package.json & Strict tsconfig.json",
-          filename: "tsconfig.json",
+          title: "Step 1: Initialize backend/package.json & Strict backend/tsconfig.json",
+          filename: "backend/tsconfig.json",
           language: "json",
           code: `{
   // Compiler settings shared across Relay's server, shared, and client code
@@ -130,14 +130,14 @@ export const module01: CurriculumModule = {
       stackDimensions: [],
       walkthrough: {
         previousRecap:
-          "In Lesson 1.1 we initialized `package.json` and strict `tsconfig.json` and mapped out Relay's folder structure.",
+          "In Lesson 1.1 we initialized `backend/package.json` and strict `backend/tsconfig.json` and mapped out Relay's `backend/` and `frontend/` structure.",
         buildGoal:
-          "Write `src/shared/types.ts` (our shared domain models for profiles, attachments, and generic API responses) and `src/shared/validators.ts` (Zod 4 runtime schemas that validate untrusted network payloads).",
+          "Write `backend/src/shared/types.ts` (our shared domain models for profiles, attachments, and generic API responses) and `backend/src/shared/validators.ts` (Zod 4 runtime schemas that validate untrusted network payloads).",
         milestoneAfter:
-          "Both Relay's backend routes and frontend UI can import the exact same TypeScript types and runtime validators—eliminating client/server payload drift.",
+          "Both Relay's backend routes and frontend UI can share exact TypeScript contracts and runtime validators—eliminating client/server payload drift.",
         createdFiles: [
-          { path: "src/shared/types.ts", note: "Interfaces, discriminated unions, generic ApiResult<T>, and utility types shared across Relay." },
-          { path: "src/shared/validators.ts", note: "Zod 4 runtime schemas for validating incoming API payloads." },
+          { path: "backend/src/shared/types.ts", note: "Interfaces, discriminated unions, generic ApiResult<T>, and utility types shared across Relay." },
+          { path: "backend/src/shared/validators.ts", note: "Zod 4 runtime schemas for validating incoming API payloads." },
         ],
       },
       sections: [
@@ -202,7 +202,7 @@ function formatMention(user: User): string {
         {
           type: "code",
           title: "Step 2: Create Relay's Shared Domain Types",
-          filename: "src/shared/types.ts",
+          filename: "backend/src/shared/types.ts",
           language: "typescript",
           code: `// 1) Base interface holding fields common to ALL attachments in Relay
 export interface BaseAttachment {
@@ -289,7 +289,7 @@ export type UpdateProfileInput = Partial<Omit<Profile, "userId">>;`,
         {
           type: "code",
           title: "Step 3: Create Zod 4 Runtime Validators",
-          filename: "src/shared/validators.ts",
+          filename: "backend/src/shared/validators.ts",
           language: "typescript",
           code: `import { z } from "zod";
 
@@ -359,13 +359,13 @@ export const createGroupJsonSchema = z.toJSONSchema(CreateGroupSchema);`,
       embeddedLab: "ts-event-loop",
       walkthrough: {
         previousRecap:
-          "In Lesson 1.2 we created Relay's shared types (`src/shared/types.ts`) and Zod 4 validators (`src/shared/validators.ts`).",
+          "In Lesson 1.2 we created Relay's shared types (`backend/src/shared/types.ts`) and Zod 4 validators (`backend/src/shared/validators.ts`).",
         buildGoal:
-          "Create `src/server/runtime-basics.ts` with SHA-256 token hashing, UTC timestamps, and streaming byte-counting helpers that work identically on Node.js 24/26 and Cloudflare Workers.",
+          "Create `backend/src/server/runtime.ts` with SHA-256 token hashing, UTC timestamps, and streaming byte-counting helpers that work identically on Node.js 24/26 and Cloudflare Workers.",
         milestoneAfter:
           "Relay has portable crypto and binary streaming primitives ready for session hashing (Module 4) and media uploads (Module 6).",
         createdFiles: [
-          { path: "src/server/runtime-basics.ts", note: "Portable Web Crypto SHA-256, Temporal timestamps, and ReadableStream utilities." },
+          { path: "backend/src/server/runtime.ts", note: "Portable Web Crypto SHA-256, Temporal timestamps, and ReadableStream utilities." },
         ],
       },
       sections: [
@@ -398,7 +398,7 @@ export const createGroupJsonSchema = z.toJSONSchema(CreateGroupSchema);`,
         {
           type: "code",
           title: "Step 1: Build Portable Crypto, Time & Stream Utilities",
-          filename: "src/server/runtime-basics.ts",
+          filename: "backend/src/server/runtime.ts",
           language: "typescript",
           code: `// Relay keeps server utilities Web-Standard-first so they run on BOTH Node 24/26 and Cloudflare Workers
 

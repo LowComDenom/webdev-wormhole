@@ -184,8 +184,8 @@ export function MediaWaveformLab() {
         )}
 
         <div className="grid gap-3 md:grid-cols-2 text-xs">
-          <div className="rounded-lg border border-border bg-muted/40 p-3 space-y-1">
-            <div className="flex items-center justify-between">
+          <div className="min-w-0 rounded-lg border border-border bg-muted/40 p-3 space-y-1">
+            <div className="flex flex-wrap items-center justify-between gap-1.5">
               <span className="font-semibold">Magic-Byte File Signature</span>
               <Badge variant={detectedMime ? "emerald" : "rose"}>
                 {detectedMime ?? "Unrecognized / Rejected"}
@@ -196,15 +196,15 @@ export function MediaWaveformLab() {
             </code>
             <p className="text-muted-foreground">Size: {byteSize.toLocaleString()} bytes</p>
           </div>
-          <div className="rounded-lg border border-border bg-muted/40 p-3 space-y-1">
-            <div className="flex items-center justify-between">
+          <div className="min-w-0 rounded-lg border border-border bg-muted/40 p-3 space-y-1">
+            <div className="flex flex-wrap items-center justify-between gap-1.5">
               <span className="font-semibold">Simulated HTTP Range Request</span>
               <Badge variant="indigo">206 Partial Content</Badge>
             </div>
-            <code className="block font-mono text-[11px] text-amber-600 dark:text-amber-300">
+            <code className="block font-mono text-[11px] text-amber-600 dark:text-amber-300 break-all">
               Range: bytes={byteStart}-{byteEnd}
             </code>
-            <code className="block font-mono text-[11px] text-muted-foreground">
+            <code className="block font-mono text-[11px] text-muted-foreground break-all">
               Content-Range: bytes {byteStart}-{byteEnd}/{byteSize}
             </code>
           </div>

@@ -1,7 +1,14 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { ArrowRight, CheckCircle2, Clock } from "lucide-react";
-import { ALL_LESSONS, MODULES, RELAY_FEATURES } from "@/data/curriculum";
+import {
+  ALL_LESSONS,
+  MODULES,
+  RELAY_FEATURES,
+  TOTAL_CURRICULUM_MINUTES,
+  formatDuration,
+  getModuleDurationMinutes,
+} from "@/data/curriculum";
 import type { RelayFeatureId } from "@/data/types";
 import { useProgress } from "@/context/ProgressContext";
 import { Badge } from "@/components/ui/badge";
@@ -15,6 +22,10 @@ export function CurriculumPage() {
   const [difficulty, setDifficulty] = useState<"all" | "Beginner" | "Intermediate" | "Advanced">("all");
 
   const percent = getCompletionPercent(ALL_LESSONS.length);
+  const remainingMinutes = ALL_LESSONS.reduce(
+    (sum, lesson) => sum + (isCompleted(lesson.id) ? 0 : lesson.durationMinutes),
+    0
+  );
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-10 space-y-8">
@@ -23,18 +34,28 @@ export function CurriculumPage() {
           <div className="space-y-1">
             <h1 className="text-3xl font-extrabold tracking-tight">Fullstack Curriculum</h1>
             <p className="text-sm text-muted-foreground">
-              Filter by Relay feature or difficulty level. All {ALL_LESSONS.length} lessons adapt automatically to your chosen stack.
+              {ALL_LESSONS.length} lessons across 10 modules · Estimated total time:{" "}
+              <strong>~{formatDuration(TOTAL_CURRICULUM_MINUTES)}</strong> (filter by Relay feature or difficulty below).
             </p>
           </div>
-          <div className="rounded-xl border border-border bg-card px-4 py-2.5 flex items-center gap-3 min-w-[220px]">
+          <div className="rounded-md border-2 border-border bg-card stencil-shadow-sm px-4 py-2.5 flex items-center gap-4 min-w-[240px]">
             <div className="flex-1 space-y-1">
               <div className="flex justify-between text-[11px] font-medium">
                 <span>Course Progress</span>
                 <span className="font-mono">{percent}%</span>
               </div>
               <Progress value={percent} className="h-1.5" />
+              <div className="flex items-center justify-between text-[10.5px] font-mono text-muted-foreground pt-0.5">
+                <span className="inline-flex items-center gap-1">
+                  <Clock className="h-3 w-3" />
+                  Est. {formatDuration(TOTAL_CURRICULUM_MINUTES)}
+                </span>
+                <span>
+                  {remainingMinutes > 0 ? `${formatDuration(remainingMinutes)} left` : "Complete"}
+                </span>
+              </div>
             </div>
-            <span className="text-xs font-mono text-muted-foreground">
+            <span className="text-xs font-mono font-semibold text-foreground shrink-0">
               {completedLessons.length}/{ALL_LESSONS.length}
             </span>
           </div>
@@ -97,11 +118,17 @@ export function CurriculumPage() {
 
           return (
             <section key={mod.id} className="space-y-3">
-              <div className="border-b border-border pb-2">
-                <h2 className="text-lg font-bold tracking-tight">
-                  Module {mod.number}: {mod.title}
-                </h2>
-                <p className="text-xs text-muted-foreground">{mod.description}</p>
+              <div className="border-b border-border pb-2 flex flex-wrap items-end justify-between gap-2">
+                <div>
+                  <h2 className="text-lg font-bold tracking-tight">
+                    Module {mod.number}: {mod.title}
+                  </h2>
+                  <p className="text-xs text-muted-foreground">{mod.description}</p>
+                </div>
+                <Badge variant="outline" className="gap-1 font-mono text-[10.5px] shrink-0">
+                  <Clock className="h-3 w-3" />
+                  ~{formatDuration(getModuleDurationMinutes(mod))}
+                </Badge>
               </div>
               <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
                 {lessons.map((lesson) => {

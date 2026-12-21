@@ -53,34 +53,36 @@ export function AnimationStudioLab() {
       </div>
 
       <div className="p-4 grid gap-4 lg:grid-cols-2">
-        <div className="space-y-4">
-          {/* Curve preview + Live Controls */}
-          <div className="flex flex-col sm:flex-row gap-4 items-center rounded-xl border border-border bg-background p-4">
-            <svg viewBox="0 0 160 120" className="w-40 h-32 shrink-0 overflow-visible">
-              <rect x="20" y="30" width="120" height="70" fill="none" stroke="currentColor" className="text-border" strokeDasharray="3 3" />
-              <line x1="20" y1="100" x2={px1} y2={py1} stroke="#6366f1" strokeWidth="1.2" opacity="0.7" />
-              <line x1="140" y1="30" x2={px2} y2={py2} stroke="#06b6d4" strokeWidth="1.2" opacity="0.7" />
-              <path d={`M 20 100 C ${px1} ${py1}, ${px2} ${py2}, 140 30`} fill="none" stroke="#818cf8" strokeWidth="3" />
-              <circle cx={px1} cy={py1} r="4.5" fill="#6366f1" />
-              <circle cx={px2} cy={py2} r="4.5" fill="#06b6d4" />
-            </svg>
-            <div className="w-full space-y-2.5 text-xs">
-              <div>
-                <div className="flex justify-between mb-1"><span>P1 X / Y (Overshoot)</span><span className="font-mono">{x1.toFixed(2)}, {y1.toFixed(2)}</span></div>
-                <Slider min={-0.3} max={1.8} step={0.05} value={[y1]} onValueChange={([v]) => setY1(v)} />
-              </div>
-              <div>
-                <div className="flex justify-between mb-1"><span>P2 X / Y (Settle)</span><span className="font-mono">{x2.toFixed(2)}, {y2.toFixed(2)}</span></div>
-                <Slider min={0.1} max={1.3} step={0.05} value={[y2]} onValueChange={([v]) => setY2(v)} />
-              </div>
-              <div>
-                <div className="flex justify-between mb-1"><span>Duration</span><span className="font-mono">{durationMs}ms</span></div>
-                <Slider min={150} max={900} step={30} value={[durationMs]} onValueChange={([v]) => setDurationMs(v)} />
-              </div>
-              <div className="flex gap-1.5 pt-1">
-                <Button size="sm" variant="outline" className="h-6 text-[10px]" onClick={() => { setX1(0.34); setY1(1.56); setX2(0.64); setY2(1); }}>Spring</Button>
-                <Button size="sm" variant="outline" className="h-6 text-[10px]" onClick={() => { setX1(0.22); setY1(1); setX2(0.36); setY2(1); }}>Snappy</Button>
-                <Button size="sm" variant="outline" className="h-6 text-[10px]" onClick={() => { setX1(0.4); setY1(0); setX2(0.2); setY2(1); }}>Smooth</Button>
+        <div className="space-y-4 min-w-0">
+          {/* Curve preview + Live Controls (uses @container so narrow lesson panes stack cleanly!) */}
+          <div className="@container rounded-xl border border-border bg-background p-4">
+            <div className="flex flex-col @md:flex-row gap-4 items-center">
+              <svg viewBox="0 -34 160 168" className="w-40 h-36 shrink-0 overflow-hidden rounded-lg border border-border/50 bg-muted/20">
+                <rect x="20" y="30" width="120" height="70" fill="none" stroke="currentColor" className="text-border" strokeDasharray="3 3" />
+                <line x1="20" y1="100" x2={px1} y2={py1} stroke="#6366f1" strokeWidth="1.2" opacity="0.7" />
+                <line x1="140" y1="30" x2={px2} y2={py2} stroke="#06b6d4" strokeWidth="1.2" opacity="0.7" />
+                <path d={`M 20 100 C ${px1} ${py1}, ${px2} ${py2}, 140 30`} fill="none" stroke="#818cf8" strokeWidth="3" />
+                <circle cx={px1} cy={py1} r="4.5" fill="#6366f1" />
+                <circle cx={px2} cy={py2} r="4.5" fill="#06b6d4" />
+              </svg>
+              <div className="w-full min-w-0 flex-1 space-y-2.5 text-xs">
+                <div>
+                  <div className="flex flex-wrap justify-between gap-1 mb-1"><span>P1 X / Y (Overshoot)</span><span className="font-mono">{x1.toFixed(2)}, {y1.toFixed(2)}</span></div>
+                  <Slider min={-0.3} max={1.8} step={0.05} value={[y1]} onValueChange={([v]) => setY1(v)} />
+                </div>
+                <div>
+                  <div className="flex flex-wrap justify-between gap-1 mb-1"><span>P2 X / Y (Settle)</span><span className="font-mono">{x2.toFixed(2)}, {y2.toFixed(2)}</span></div>
+                  <Slider min={0.1} max={1.3} step={0.05} value={[y2]} onValueChange={([v]) => setY2(v)} />
+                </div>
+                <div>
+                  <div className="flex flex-wrap justify-between gap-1 mb-1"><span>Duration</span><span className="font-mono">{durationMs}ms</span></div>
+                  <Slider min={150} max={900} step={30} value={[durationMs]} onValueChange={([v]) => setDurationMs(v)} />
+                </div>
+                <div className="flex flex-wrap gap-1.5 pt-1">
+                  <Button size="sm" variant="outline" className="h-6 px-2 text-[10px]" onClick={() => { setX1(0.34); setY1(1.56); setX2(0.64); setY2(1); }}>Spring</Button>
+                  <Button size="sm" variant="outline" className="h-6 px-2 text-[10px]" onClick={() => { setX1(0.22); setY1(1); setX2(0.36); setY2(1); }}>Snappy</Button>
+                  <Button size="sm" variant="outline" className="h-6 px-2 text-[10px]" onClick={() => { setX1(0.4); setY1(0); setX2(0.2); setY2(1); }}>Smooth</Button>
+                </div>
               </div>
             </div>
           </div>
@@ -89,7 +91,7 @@ export function AnimationStudioLab() {
         </div>
 
         {/* Live Showcase */}
-        <div className="space-y-3 rounded-xl border border-border bg-muted/30 p-4 flex flex-col justify-between">
+        <div className="space-y-3 min-w-0 rounded-xl border border-border bg-muted/30 p-4 flex flex-col justify-between">
           <div className="space-y-3">
             <div className="flex items-center justify-between">
               <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Live Preview</span>

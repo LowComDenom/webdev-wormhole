@@ -27,11 +27,11 @@ export const module03: CurriculumModule = {
         previousRecap:
           "In Module 2 we built Relay's entire relational schema, write transactions, pagination, analytics, and full-text search layer.",
         buildGoal:
-          "Build the core HTTP router and middleware runner (`src/server/{routerFile}`) that matches URL paths, extracts `:id` parameters, runs auth/CORS/timing layers, and catches unexpected errors.",
+          "Build the core HTTP router and middleware runner (`backend/src/server/{routerFile}`) that matches URL paths, extracts `:id` parameters, runs auth/CORS/timing layers, and catches unexpected errors.",
         milestoneAfter:
           "Relay can accept HTTP requests, match parameterized routes, run shared middleware in order, and return clean JSON errors.",
         createdFiles: [
-          { path: "src/server/{routerFile}", note: "Core HTTP router, middleware pipeline, and centralized error boundary." },
+          { path: "backend/src/server/{routerFile}", note: "Core HTTP router, middleware pipeline, and centralized error boundary." },
         ],
       },
       sections: [
@@ -52,7 +52,7 @@ export const module03: CurriculumModule = {
             none: {
               label: "No Framework (Web Standard)",
               language: "typescript",
-              filename: "src/server/router.ts",
+              filename: "backend/src/server/router.ts",
               code: `// Shared context object passed down through every middleware and into the route handler
 export interface AppContext {
   request: Request;
@@ -118,7 +118,7 @@ export class EdgeRouter {
             express: {
               label: "Express 5",
               language: "typescript",
-              filename: "src/server/app.express.ts",
+              filename: "backend/src/server/app.express.ts",
               code: `import express, { type Request, type Response, type NextFunction } from "express";
 
 export const app = express();
@@ -179,8 +179,8 @@ app.use((err: Error, _req: Request, res: Response, _next: NextFunction) => {
       number: "3.2",
       title: "REST APIs for Accounts, Profiles, DMs & Groups",
       subtitle:
-        "Implement Relay's message endpoint following the 4-step REST guard pattern: authenticate, authorize against IDOR, validate with Zod 4, and persist.",
-      durationMinutes: 15,
+        "Learn the fundamentals of REST APIs, then implement Relay's message endpoint with the 4-step guard pattern: authenticate, authorize against IDOR, validate with Zod 4, and persist.",
+      durationMinutes: 17,
       difficulty: "Intermediate",
       relayFeatures: ["profiles", "direct-messages", "group-chats", "user-stats"],
       stackDimensions: ["backend"],
@@ -188,14 +188,40 @@ app.use((err: Error, _req: Request, res: Response, _next: NextFunction) => {
         previousRecap:
           "In Lesson 3.1 we built Relay's router and middleware pipeline.",
         buildGoal:
-          "Create `src/server/routes/messages{backendSuffix}` implementing `POST /api/conversations/:id/messages` with strict group-membership authorization and Zod 4 validation.",
+          "Create `backend/src/server/routes/api{backendSuffix}` implementing Relay's REST endpoints—including `POST /api/conversations/:id/messages`—with strict group-membership authorization and Zod 4 validation.",
         milestoneAfter:
           "Authenticated Relay users can post messages to any DM or 3+ person group they belong to, while non-members are blocked with HTTP `403`.",
         createdFiles: [
-          { path: "src/server/routes/messages{backendSuffix}", note: "REST endpoint for posting validated messages with membership checks." },
+          { path: "backend/src/server/routes/api{backendSuffix}", note: "REST endpoints for conversations, validated messages, profiles, and stats." },
         ],
       },
       sections: [
+        {
+          type: "prose",
+          id: "what-is-rest",
+          heading: "What Is REST? Resources, HTTP Methods & Status Codes",
+          paragraphs: [
+            "**REST (Representational State Transfer)** is the standard architectural style for designing HTTP APIs. Instead of inventing arbitrary RPC URLs like `/doSendMsg` or `/getUser2`, REST models your application as **resources (nouns)** at predictable URLs—like `/api/profile`, `/api/conversations`, and `/api/conversations/:id/messages`—and uses standard **HTTP methods (verbs)** to express what action to take:",
+            "REST APIs are also **stateless**: every HTTP request carries everything the server needs to verify the caller (such as Relay's `HttpOnly` session cookie), rather than relying on fragile in-memory server state across requests. Finally, REST communicates outcomes using standard **HTTP status codes**—`2xx` for success (`200 OK`, `201 Created`), `4xx` when the client sent an invalid or unauthorized request (`400 Bad Request`, `401 Unauthorized`, `403 Forbidden`, `404 Not Found`), and `5xx` for unexpected server failures.",
+          ],
+          bullets: [
+            "**`GET`** — Read a resource safely without modifying data (e.g., `GET /api/conversations/:id/messages`).",
+            "**`POST`** — Create a new resource (e.g., `POST /api/conversations/:id/messages` returns `201 Created`).",
+            "**`PATCH` / `PUT`** — Update an existing resource (`PATCH` for partial fields like bio/status; `PUT` for full replacement).",
+            "**`DELETE`** — Remove a resource (e.g., `DELETE /api/sessions/current` to sign out).",
+          ],
+        },
+        {
+          type: "comparisonTable",
+          title: "Relay's Core REST Endpoints",
+          headers: ["HTTP Method & URL", "Resource Action", "Success Status", "Common Error Status"],
+          rows: [
+            ["GET /api/conversations", "List caller's DMs & 3+ person groups", "200 OK", "401 Unauthorized"],
+            ["POST /api/conversations/:id/messages", "Create a new message in a thread", "201 Created", "400 / 401 / 403"],
+            ["PATCH /api/profile", "Upsert caller's display name, status & bio", "200 OK", "400 / 401"],
+            ["GET /api/stats", "Fetch user activity & reply-latency analytics", "200 OK", "401 Unauthorized"],
+          ],
+        },
         {
           type: "prose",
           id: "authz-rule",
@@ -213,7 +239,7 @@ app.use((err: Error, _req: Request, res: Response, _next: NextFunction) => {
             none: {
               label: "No Framework (Web Standard)",
               language: "typescript",
-              filename: "src/server/routes/messages.ts",
+              filename: "backend/src/server/routes/api.ts",
               code: `import { z } from "zod";
 import type { AppContext } from "../router";
 
@@ -263,7 +289,7 @@ export async function postMessage(ctx: AppContext): Promise<Response> {
             express: {
               label: "Express 5",
               language: "typescript",
-              filename: "src/server/routes/messages.express.ts",
+              filename: "backend/src/server/routes/api.express.ts",
               code: `import { Router } from "express";
 import { z } from "zod";
 import { requireAuth } from "../app.express";
@@ -336,11 +362,11 @@ messagesRouter.post("/conversations/:id/messages", requireAuth, async (req, res)
         previousRecap:
           "In Lesson 3.2 we built the HTTP REST endpoint that persists new messages to SQLite.",
         buildGoal:
-          "Create `src/server/chat-room.ts`, a Cloudflare Durable Object that upgrades browsers to persistent WebSockets and broadcasts live messages and typing indicators to every group member.",
+          "Create `backend/src/server/chat-room.ts`, a Cloudflare Durable Object that upgrades browsers to persistent WebSockets and broadcasts live messages and typing indicators to every group member.",
         milestoneAfter:
           "Relay supports real-time group fan-out and typing indicators without polling—next, Module 4 secures user accounts with OAuth PKCE and Passkeys.",
         createdFiles: [
-          { path: "src/server/chat-room.ts", note: "Cloudflare Durable Object coordinating live WebSocket connections per conversation." },
+          { path: "backend/src/server/chat-room.ts", note: "Cloudflare Durable Object coordinating live WebSocket connections per conversation." },
         ],
       },
       sections: [
@@ -356,7 +382,7 @@ messagesRouter.post("/conversations/:id/messages", requireAuth, async (req, res)
         {
           type: "code",
           title: "Step 1: Build Relay's Hibernatable ChatRoom Durable Object",
-          filename: "src/server/chat-room.ts",
+          filename: "backend/src/server/chat-room.ts",
           language: "typescript",
           code: `import { DurableObject } from "cloudflare:workers";
 

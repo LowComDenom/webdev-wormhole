@@ -1,3 +1,5 @@
+*Built by Gemini Neon Orchestrator*
+
 # WebDev Wormhole
 
 An interactive fullstack web engineering teaching platform built with **React 19, TypeScript, Vite, Tailwind CSS v4, and shadcn/ui**, deployed to **GitHub Pages via GitHub Actions**.

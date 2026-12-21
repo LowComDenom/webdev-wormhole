@@ -1,7 +1,23 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
-  <rect x="2" y="2" width="60" height="60" rx="6" fill="#D5B68C" stroke="#1E1813" stroke-width="4" />
-  <rect x="8" y="8" width="48" height="48" rx="3" stroke="#1E1813" stroke-width="2" stroke-dasharray="5 3" />
-  <ellipse cx="32" cy="32" rx="19" ry="9.5" transform="rotate(-24 32 32)" stroke="#1E1813" stroke-width="3.5" stroke-dasharray="14 4" />
-  <ellipse cx="32" cy="32" rx="13" ry="6.5" transform="rotate(24 32 32)" stroke="#B83227" stroke-width="3" stroke-dasharray="10 4" />
-  <circle cx="32" cy="32" r="4.5" fill="#B83227" />
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <defs>
+    <linearGradient id="hull" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#2a3a58"/>
+      <stop offset="50%" stop-color="#141e33"/>
+      <stop offset="100%" stop-color="#090e1a"/>
+    </linearGradient>
+    <radialGradient id="portal" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#040812"/>
+      <stop offset="48%" stop-color="#1e1b4b"/>
+      <stop offset="78%" stop-color="#22d3ee"/>
+      <stop offset="100%" stop-color="#6366f1"/>
+    </radialGradient>
+  </defs>
+  <rect x="2" y="2" width="60" height="60" rx="14" fill="url(#hull)" stroke="#4d6894" stroke-width="2.5"/>
+  <circle cx="32" cy="32" r="20" fill="url(#portal)" stroke="#67e8f9" stroke-width="2"/>
+  <ellipse cx="32" cy="32" rx="14" ry="8" fill="none" stroke="#a5f3fc" stroke-width="1.6" opacity="0.85" transform="rotate(-24 32 32)"/>
+  <circle cx="32" cy="32" r="5.5" fill="#030712" stroke="#38bdf8" stroke-width="1.5"/>
+  <circle cx="11" cy="11" r="2.2" fill="#22d3ee"/>
+  <circle cx="53" cy="11" r="2.2" fill="#475569"/>
+  <circle cx="11" cy="53" r="2.2" fill="#475569"/>
+  <circle cx="53" cy="53" r="2.2" fill="#475569"/>
 </svg>

@@ -6,7 +6,7 @@ export const module05: CurriculumModule = {
   title: "Modern Frontend: React, Svelte, Solid, Vue & Angular",
   shortTitle: "Frontend UI",
   description:
-    "Build Relay's interactive UI—optimistic threads, accessible profile forms, stats charts, typed API/WebSocket state management, Vite local dev proxying, and frontend deployment—across React 19, Svelte 5, SolidJS 2, Vue 3.6, and Angular 22.",
+    "Build Relay's interactive UI—optimistic threads, accessible profile forms, stats charts, typed API/WebSocket state management, and Vite local development—across React 19, Svelte 5, SolidJS 2, Vue 3.6, and Angular 22.",
   accent: "indigo",
   icon: "LayoutTemplate",
   lessons: [
@@ -1027,13 +1027,13 @@ export function useConversationMessages(conversationId: string) {
     },
     {
       id: "l-5-5",
-      slug: "frontend-dev-and-deploy",
+      slug: "frontend-local-dev",
       moduleId: "mod-05",
       number: "5.5",
-      title: "Running Locally & Deploying the Frontend",
+      title: "Running the Frontend Locally with Vite",
       subtitle:
-        "Configure Vite's HMR dev server and `/api` proxy, understand build-time `VITE_*` variables, and deploy `frontend/dist/` via Workers Static Assets or Cloudflare Pages.",
-      durationMinutes: 14,
+        "Configure Vite's HMR dev server, proxy `/api` and WebSockets to Wrangler on `:8787`, and handle `VITE_*` client environment variables safely.",
+      durationMinutes: 12,
       difficulty: "Beginner",
       relayFeatures: ["accounts", "profiles", "direct-messages", "group-chats"],
       stackDimensions: [],
@@ -1041,9 +1041,9 @@ export function useConversationMessages(conversationId: string) {
         previousRecap:
           "In Lesson 5.4 we wired Relay's frontend components to the backend API and Durable Object WebSockets.",
         buildGoal:
-          "Configure `frontend/package.json`, `frontend/tsconfig.json`, `frontend/vite.config.ts`, `frontend/index.html`, and `frontend/src/main.tsx` so you can run Relay's frontend locally with zero CORS friction and build an optimized production bundle.",
+          "Configure `frontend/package.json`, `frontend/tsconfig.json`, `frontend/vite.config.ts`, `frontend/index.html`, and `frontend/src/main.tsx` so you can run Relay's frontend locally alongside Wrangler with instant HMR and zero CORS friction.",
         milestoneAfter:
-          "You have a runnable, buildable, deployment-ready `frontend/` app paired with `backend/`—next, Module 6 adds image/audio upload security and interactive waveforms!",
+          "Relay's frontend and backend run smoothly side-by-side locally on `:5173` and `:8787`—next, Module 6 adds image/audio upload security and waveforms (and Module 9 covers production deployment).",
         createdFiles: [
           { path: "frontend/package.json", note: "Frontend Vite, React 19, and Tailwind CSS v4 dependencies and scripts." },
           { path: "frontend/tsconfig.json", note: "Browser + Vite client TypeScript configuration for relay/frontend." },
@@ -1060,7 +1060,7 @@ export function useConversationMessages(conversationId: string) {
           paragraphs: [
             "During local development, your **backend** runs in one terminal via Wrangler on `http://localhost:8787` while your **frontend** runs in a second terminal via **Vite** (`npm run dev`) on `http://localhost:5173` with instant **Hot Module Replacement (HMR)**—updating edited components in milliseconds without wiping your app state.",
             "If the browser on `:5173` calls `http://localhost:8787/api/...` directly, it triggers cross-origin **CORS** preflights and stricter cookie rules. Configuring `server.proxy` in **`frontend/vite.config.ts`** solves this cleanly: the browser calls relative `/api/...` and `/auth/...` paths on `:5173`, and Vite transparently forwards them (including `ws: true` WebSocket upgrades) to `:8787`!",
-            "**Crucial security rule for `VITE_*` environment variables**: Vite statically replaces `import.meta.env.VITE_*` values directly into your public JavaScript bundle at build time. Use `VITE_API_BASE_URL` only for public configuration—**never** put database URLs, OAuth client secrets, or API private keys in `frontend/.env`.",
+            "**Crucial security rule for `VITE_*` environment variables**: Vite exposes `import.meta.env.VITE_*` values directly to client-side JavaScript in the browser. Use `VITE_*` variables strictly for public configuration (such as `VITE_API_BASE_URL` when pointing at a remote API)—**never** put database URLs, OAuth client secrets, or private keys in `frontend/.env`.",
           ],
         },
         {
@@ -1072,7 +1072,7 @@ export function useConversationMessages(conversationId: string) {
 import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
 
-// Vite compiles TypeScript/JSX + Tailwind v4 and proxies backend routes in dev
+// Vite compiles TypeScript/JSX + Tailwind v4 and proxies backend routes in local dev
 export default defineConfig({
   plugins: [react(), tailwindcss()],
   server: {
@@ -1094,20 +1094,8 @@ export default defineConfig({
 });`,
         },
         {
-          type: "prose",
-          id: "frontend-deploy-paths",
-          heading: "Deploying the Frontend: Single-Domain Workers Assets vs. Standalone Static Hosting",
-          paragraphs: [
-            "Running `npm run build` inside `frontend/` tree-shakes unused code, compiles Tailwind v4 CSS, fingerprints filenames with content hashes (for aggressive CDN caching), and emits plain static files into `frontend/dist/`. You have two clean ways to deploy that `dist/` bundle:",
-          ],
-          bullets: [
-            "**Option A — Cloudflare Workers Static Assets (Recommended Single-Domain)**: Point `backend/wrangler.jsonc` at `\"assets\": { \"directory\": \"../frontend/dist\", \"binding\": \"ASSETS\" }`. Running `cd frontend && npm run build` followed by `cd ../backend && npm run deploy` ships both frontend and API on one domain—keeping `SameSite=Lax` cookies effortless with zero CORS config.",
-            "**Option B — Standalone Static Host (Cloudflare Pages, Vercel, Netlify, or GitHub Pages)**: Set `VITE_API_BASE_URL=https://relay-messaging.<account>.workers.dev` at build time, publish `frontend/dist/`, and configure your Worker's `APP_ORIGIN` and CORS headers (`Access-Control-Allow-Origin` + `Access-Control-Allow-Credentials: true`) to trust that frontend domain.",
-          ],
-        },
-        {
           type: "steps",
-          title: "Run Relay Frontend Locally or Build for Production",
+          title: "Run Relay Frontend & Backend Together Locally",
           items: [
             {
               title: "Terminal 1: Start Relay Backend on :8787",
@@ -1120,9 +1108,9 @@ export default defineConfig({
               command: "cd relay/frontend && npm install && npm run dev",
             },
             {
-              title: "Build Production Static Bundle",
-              detail: "Emit minified, content-hashed assets into `relay/frontend/dist/` ready for Workers Static Assets or Cloudflare Pages.",
-              command: "cd relay/frontend && npm run typecheck && npm run build",
+              title: "Verify Type Safety Locally",
+              detail: "Run TypeScript checking across `frontend/src/` while iterating (we will build and deploy the production bundle in Module 9).",
+              command: "cd relay/frontend && npm run typecheck",
             },
           ],
         },

@@ -10,14 +10,14 @@
 }
 
 @theme inline {
-  --font-sans: "Space Grotesk", ui-sans-serif, system-ui, -apple-system, sans-serif;
-  --font-stencil: "Black Ops One", "Impact", ui-sans-serif, sans-serif;
+  --font-sans: "Exo 2", ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-display: "Orbitron", ui-sans-serif, system-ui, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
 
-  --radius-sm: 2px;
-  --radius-md: 4px;
-  --radius-lg: 6px;
-  --radius-xl: 8px;
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --radius-xl: 18px;
 
   --color-background: var(--background);
   --color-foreground: var(--foreground);
@@ -48,76 +48,102 @@
 }
 
 /* ============================================================================
- * CARDBOARD STENCIL THEME — LIGHT MODE ("Unbleached Corrugated Kraft Box")
+ * SKEUOMORPHIC SPACE CONSOLE — LIGHT MODE ("Orbital Flight Deck / Brushed Aluminum")
  * ============================================================================ */
 :root {
-  --radius: 0.3rem;
-  --background: #d8be98;
-  --foreground: #1e1712;
-  --card: #e7d3b1;
-  --card-foreground: #1e1712;
-  --popover: #ebd9bb;
-  --popover-foreground: #1e1712;
-  --primary: #b32d22;
-  --primary-foreground: #fbf4e6;
-  --secondary: #cbb088;
-  --secondary-foreground: #1e1712;
-  --muted: #cfb58e;
-  --muted-foreground: #4f4134;
-  --accent: #c7aa7f;
-  --accent-foreground: #1a140f;
-  --destructive: #a61c1c;
-  --destructive-foreground: #fbf4e6;
-  --border: #2a2119;
-  --input: #3b2f23;
-  --ring: #b32d22;
-  --sidebar: #d1b58d;
-  --sidebar-foreground: #1e1712;
-  --sidebar-border: #2a2119;
-  --stencil-shadow: rgba(30, 23, 18, 0.85);
-  --flute-line: rgba(94, 67, 36, 0.085);
-  --fiber-dot: rgba(66, 46, 25, 0.09);
-  --tape-bg: rgba(212, 174, 114, 0.72);
-  --accent-indigo: #394867;
-  --accent-cyan: #1e5f74;
-  --accent-emerald: #226b47;
+  --radius: 0.65rem;
+  --background: #cfd8e6;
+  --foreground: #0d1729;
+  --card: #e7edf6;
+  --card-foreground: #0d1729;
+  --popover: #eef3fa;
+  --popover-foreground: #0d1729;
+  --primary: #0284c7;
+  --primary-foreground: #f8fcff;
+  --secondary: #d5dfed;
+  --secondary-foreground: #122038;
+  --muted: #d7e0ee;
+  --muted-foreground: #415575;
+  --accent: #ccdaec;
+  --accent-foreground: #0a1324;
+  --destructive: #dc2626;
+  --destructive-foreground: #fff5f5;
+  --border: #99acc6;
+  --input: #8fa4c1;
+  --ring: #0284c7;
+  --sidebar: #d7e0ed;
+  --sidebar-foreground: #0d1729;
+  --sidebar-border: #99acc6;
+
+  --panel-sheen: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.72) 0%,
+    rgba(255, 255, 255, 0.12) 40%,
+    rgba(15, 23, 42, 0.05) 100%
+  );
+  --panel-bevel-top: rgba(255, 255, 255, 0.92);
+  --panel-bevel-bottom: rgba(15, 23, 42, 0.16);
+  --panel-drop: rgba(15, 23, 42, 0.22);
+  --recess-shadow: inset 0 2px 6px rgba(15, 23, 42, 0.2), inset 0 1px 0 rgba(15, 23, 42, 0.12), 0 1px 0 rgba(255, 255, 255, 0.8);
+  --primary-glow: rgba(2, 132, 199, 0.34);
+  --star-dot: rgba(15, 23, 42, 0.08);
+  --star-dot-dim: rgba(2, 132, 199, 0.12);
+  --nebula-a: rgba(56, 189, 248, 0.16);
+  --nebula-b: rgba(99, 102, 241, 0.11);
+
+  --accent-indigo: #4338ca;
+  --accent-cyan: #0369a1;
+  --accent-emerald: #047857;
   --accent-amber: #b45309;
 }
 
 /* ============================================================================
- * CARDBOARD STENCIL THEME — DARK MODE ("Charcoal Shipping Crate / Night Stencil")
+ * SKEUOMORPHIC SPACE CONSOLE — DARK MODE ("Deep-Space Bridge / Anodized Titanium")
  * ============================================================================ */
 .dark {
-  --background: #1e1a16;
-  --foreground: #f2e4cc;
-  --card: #28221c;
-  --card-foreground: #f2e4cc;
-  --popover: #2d261f;
-  --popover-foreground: #f2e4cc;
-  --primary: #de5438;
-  --primary-foreground: #17120e;
-  --secondary: #362e26;
-  --secondary-foreground: #f2e4cc;
-  --muted: #322a22;
-  --muted-foreground: #b8a389;
-  --accent: #3d3329;
-  --accent-foreground: #f7ecd9;
-  --destructive: #e0483e;
-  --destructive-foreground: #17120e;
-  --border: #6e5a44;
-  --input: #7c664d;
-  --ring: #de5438;
-  --sidebar: #221d18;
-  --sidebar-foreground: #f0e2c8;
-  --sidebar-border: #5f4d3a;
-  --stencil-shadow: rgba(8, 6, 4, 0.92);
-  --flute-line: rgba(214, 178, 130, 0.045);
-  --fiber-dot: rgba(242, 228, 204, 0.045);
-  --tape-bg: rgba(168, 132, 82, 0.35);
-  --accent-indigo: #94a3b8;
-  --accent-cyan: #57b3c4;
-  --accent-emerald: #4eab78;
-  --accent-amber: #e2a43b;
+  --background: #080d17;
+  --foreground: #e8f1ff;
+  --card: #121b2d;
+  --card-foreground: #e8f1ff;
+  --popover: #152035;
+  --popover-foreground: #e8f1ff;
+  --primary: #22d3ee;
+  --primary-foreground: #031520;
+  --secondary: #1a2740;
+  --secondary-foreground: #dce8fa;
+  --muted: #0d1524;
+  --muted-foreground: #94adc9;
+  --accent: #1d2c48;
+  --accent-foreground: #f0f7ff;
+  --destructive: #ef4444;
+  --destructive-foreground: #fff5f5;
+  --border: #2a3c5c;
+  --input: #334a70;
+  --ring: #22d3ee;
+  --sidebar: #0d1525;
+  --sidebar-foreground: #e2eeff;
+  --sidebar-border: #253654;
+
+  --panel-sheen: linear-gradient(
+    180deg,
+    rgba(190, 225, 255, 0.085) 0%,
+    rgba(190, 225, 255, 0.015) 38%,
+    rgba(0, 0, 0, 0.24) 100%
+  );
+  --panel-bevel-top: rgba(190, 225, 255, 0.18);
+  --panel-bevel-bottom: rgba(0, 0, 0, 0.62);
+  --panel-drop: rgba(0, 0, 0, 0.68);
+  --recess-shadow: inset 0 2px 7px rgba(0, 0, 0, 0.72), inset 0 1px 0 rgba(0, 0, 0, 0.55), 0 1px 0 rgba(190, 225, 255, 0.12);
+  --primary-glow: rgba(34, 211, 238, 0.36);
+  --star-dot: rgba(224, 242, 254, 0.32);
+  --star-dot-dim: rgba(129, 140, 248, 0.26);
+  --nebula-a: rgba(34, 211, 238, 0.12);
+  --nebula-b: rgba(99, 102, 241, 0.15);
+
+  --accent-indigo: #818cf8;
+  --accent-cyan: #22d3ee;
+  --accent-emerald: #34d399;
+  --accent-amber: #fbbf24;
 }
 
 @layer base {
@@ -129,64 +155,115 @@
   }
   body {
     @apply bg-background text-foreground font-sans;
-    /* Corrugated kraft cardboard flute ribbing + subtle pulp fiber speckle */
+    /* Deep-space starfield & cosmic nebula + subtle brushed aerospace metal grain */
     background-image:
+      radial-gradient(ellipse 80% 42% at 50% -8%, var(--nebula-a), transparent 70%),
+      radial-gradient(ellipse 50% 35% at 88% 12%, var(--nebula-b), transparent 68%),
+      radial-gradient(var(--star-dot) 1px, transparent 0),
+      radial-gradient(var(--star-dot-dim) 1px, transparent 0),
       repeating-linear-gradient(
-        0deg,
-        var(--flute-line) 0px,
-        var(--flute-line) 2px,
-        transparent 2px,
-        transparent 7px
-      ),
-      radial-gradient(var(--fiber-dot) 1px, transparent 0),
-      radial-gradient(var(--fiber-dot) 1px, transparent 0);
-    background-size: 100% 7px, 23px 23px, 37px 37px;
-    background-position: 0 0, 0 0, 11px 17px;
+        180deg,
+        rgba(255, 255, 255, 0.012) 0px,
+        rgba(255, 255, 255, 0.012) 1px,
+        transparent 1px,
+        transparent 4px
+      );
+    background-size: 100% 100%, 100% 100%, 79px 79px, 131px 131px, 100% 4px;
+    background-position: 0 0, 0 0, 0 0, 37px 53px, 0 0;
+    background-attachment: fixed;
   }
   h1, h2 {
-    font-family: var(--font-stencil);
-    letter-spacing: 0.03em;
-    font-weight: 400 !important;
+    font-family: var(--font-display);
+    letter-spacing: 0.02em;
   }
   code, pre, kbd {
     @apply font-mono;
   }
 }
 
-.font-stencil {
-  font-family: var(--font-stencil);
-  letter-spacing: 0.04em;
-  font-weight: 400;
+.font-display {
+  font-family: var(--font-display);
+  letter-spacing: 0.03em;
 }
 
-/* Tactile cardboard card shadow & shipping-crate accents */
-.stencil-card {
-  box-shadow: 4px 4px 0 var(--stencil-shadow);
+/* Tactile anodized metallic spacecraft console panel */
+.console-panel {
+  background-color: var(--card);
+  background-image: var(--panel-sheen);
+  box-shadow:
+    inset 0 1px 0 var(--panel-bevel-top),
+    inset 0 -1px 0 var(--panel-bevel-bottom),
+    0 10px 22px -8px var(--panel-drop),
+    0 2px 5px -1px var(--panel-drop);
 }
 
-.stencil-shadow-sm {
-  box-shadow: 2px 2px 0 var(--stencil-shadow);
+.console-panel-sm {
+  background-color: var(--card);
+  background-image: var(--panel-sheen);
+  box-shadow:
+    inset 0 1px 0 var(--panel-bevel-top),
+    inset 0 -1px 0 var(--panel-bevel-bottom),
+    0 4px 10px -3px var(--panel-drop);
 }
 
-/* Translucent kraft packing tape strip placed along top edges of highlight crates */
-.kraft-tape {
-  position: relative;
-}
-.kraft-tape::before {
-  content: "";
-  position: absolute;
-  top: -9px;
-  left: 50%;
-  transform: translateX(-50%) rotate(-1.2deg);
-  width: 112px;
-  height: 18px;
-  background: var(--tape-bg);
-  border: 1px dashed color-mix(in srgb, var(--border) 55%, transparent);
-  pointer-events: none;
-  z-index: 2;
+/* Recessed instrument display glass / telemetry readout well */
+.bezel-inset {
+  box-shadow: var(--recess-shadow);
 }
 
-/* Custom Animations & Houdini Stencil Hazard Border */
+/* Physical backlit spacecraft push-button bevel */
+.cockpit-btn {
+  background-image: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.24) 0%,
+    rgba(255, 255, 255, 0.04) 48%,
+    rgba(0, 0, 0, 0.16) 100%
+  );
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.36),
+    inset 0 -2px 0 rgba(0, 0, 0, 0.28),
+    0 3px 8px -2px var(--panel-drop);
+}
+.cockpit-btn:active {
+  transform: translateY(1px);
+  box-shadow:
+    inset 0 2px 4px rgba(0, 0, 0, 0.42),
+    0 1px 2px rgba(0, 0, 0, 0.3);
+}
+
+.cockpit-btn-primary {
+  background-image: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.34) 0%,
+    rgba(255, 255, 255, 0.06) 48%,
+    rgba(0, 0, 0, 0.18) 100%
+  );
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.52),
+    inset 0 -2px 0 rgba(0, 0, 0, 0.3),
+    0 0 16px -3px var(--primary-glow),
+    0 4px 10px -2px var(--panel-drop);
+}
+.cockpit-btn-primary:active {
+  transform: translateY(1px);
+  box-shadow:
+    inset 0 2px 5px rgba(0, 0, 0, 0.45),
+    0 0 10px -2px var(--primary-glow);
+}
+
+/* Hardware glowing indicator LED dot */
+.status-led {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 9999px;
+  background: radial-gradient(circle at 32% 30%, #ffffff 0%, #67e8f9 35%, #0891b2 100%);
+  box-shadow:
+    0 0 8px rgba(34, 211, 238, 0.8),
+    inset 0 -1px 1px rgba(0, 0, 0, 0.4);
+}
+
+/* Custom Animations & Houdini Wormhole Portal Border */
 @keyframes wormhole-spin {
   to {
     --wormhole-angle: 360deg;
@@ -239,13 +316,13 @@
 
 @keyframes highlight-pulse {
   0% {
-    box-shadow: 0 0 0 0 rgba(179, 45, 34, 0.65);
+    box-shadow: 0 0 0 0 rgba(34, 211, 238, 0.65);
   }
   50% {
-    box-shadow: 0 0 0 6px rgba(179, 45, 34, 0.2);
+    box-shadow: 0 0 0 6px rgba(34, 211, 238, 0.2);
   }
   100% {
-    box-shadow: 0 0 0 0 rgba(179, 45, 34, 0);
+    box-shadow: 0 0 0 0 rgba(34, 211, 238, 0);
   }
 }
 
@@ -264,14 +341,17 @@
     linear-gradient(var(--card), var(--card)) padding-box,
     conic-gradient(
       from var(--wormhole-angle),
-      #b32d22,
-      #c97b18,
-      #1e5f74,
-      #231c15,
-      #b32d22
+      #22d3ee,
+      #6366f1,
+      #a855f7,
+      #38bdf8,
+      #22d3ee
     ) border-box;
-  border: 2.5px solid transparent;
-  box-shadow: 5px 5px 0 var(--stencil-shadow);
+  border: 2px solid transparent;
+  box-shadow:
+    inset 0 1px 0 var(--panel-bevel-top),
+    0 0 24px -6px var(--primary-glow),
+    0 12px 28px -10px var(--panel-drop);
   animation: wormhole-spin 6s linear infinite;
 }
 
@@ -307,21 +387,28 @@
   animation: orb-float 7s ease-in-out infinite;
 }
 
-/* Blueprint / shipping-crate stencil cutting-mat grid for Hero */
+/* Spacecraft navigation star-chart telemetry grid for Hero */
 .wormhole-grid-bg {
   background-image:
-    linear-gradient(to right, color-mix(in srgb, var(--border) 18%, transparent) 1px, transparent 1px),
-    linear-gradient(to bottom, color-mix(in srgb, var(--border) 18%, transparent) 1px, transparent 1px);
-  background-size: 36px 36px;
+    radial-gradient(circle at 78% 34%, color-mix(in srgb, var(--primary) 16%, transparent) 0%, transparent 44%),
+    radial-gradient(circle at 18% 82%, rgba(99, 102, 241, 0.14) 0%, transparent 45%),
+    linear-gradient(to right, color-mix(in srgb, var(--border) 24%, transparent) 1px, transparent 1px),
+    linear-gradient(to bottom, color-mix(in srgb, var(--border) 24%, transparent) 1px, transparent 1px);
+  background-size: 100% 100%, 100% 100%, 40px 40px, 40px 40px;
 }
 
+/* Anodized cockpit command deck header glass/metal bar */
 .glass-panel {
   background: color-mix(in srgb, var(--card) 92%, transparent);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
+  background-image: var(--panel-sheen);
+  box-shadow:
+    inset 0 1px 0 var(--panel-bevel-top),
+    0 6px 18px -6px var(--panel-drop);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
 }
 
-/* Custom thin scrollbars */
+/* Custom metallic scrollbars */
 ::-webkit-scrollbar {
   width: 8px;
   height: 8px;
@@ -330,11 +417,11 @@
   background: var(--muted);
 }
 ::-webkit-scrollbar-thumb {
-  background: color-mix(in srgb, var(--border) 70%, transparent);
-  border-radius: 2px;
+  background: color-mix(in srgb, var(--border) 85%, transparent);
+  border-radius: 9999px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: var(--border);
+  background: var(--primary);
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -57,27 +57,28 @@ export function HomePage() {
 
   return (
     <div className="space-y-16 pb-16">
-      {/* Hero — Corrugated Kraft Stencil Crate */}
-      <section className="relative overflow-hidden border-b-2 border-border wormhole-grid-bg">
+      {/* Hero — Skeuomorphic Deep-Space Bridge Console */}
+      <section className="relative overflow-hidden border-b border-border wormhole-grid-bg">
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute right-6 top-6 hidden md:flex items-center gap-2 border-2 border-dashed border-border/60 px-3 py-1.5 font-mono text-[10px] font-bold uppercase tracking-widest text-foreground/65 rotate-[-2deg]"
+          className="pointer-events-none absolute right-6 top-6 hidden md:flex items-center gap-2 rounded-full border border-border bg-muted/85 bezel-inset px-3.5 py-1.5 font-mono text-[10px] font-semibold uppercase tracking-widest text-foreground/80"
         >
-          HANDLE WITH CARE // FULLSTACK KIT // LOT #2026
+          <span className="status-led" />
+          ORBITAL DECK // RELAY-09 // MISSION READY
         </div>
 
         <div className="relative mx-auto max-w-6xl px-4 py-14 sm:py-20 space-y-8">
           <div className="max-w-3xl space-y-4">
-            <Badge variant="outline" className="gap-1.5 px-2.5 py-1 border-dashed whitespace-normal text-left">
+            <Badge variant="cyan" className="gap-1.5 px-3 py-1 whitespace-normal text-left">
               <Sparkles className="h-3.5 w-3.5 shrink-0 text-primary" />
               <span>
                 10 Modules · {ALL_LESSONS.length} Lessons · ~{formatDuration(TOTAL_CURRICULUM_MINUTES)} Est. Total · 9 Live Labs
               </span>
             </Badge>
 
-            <h1 className="text-4xl sm:text-5xl lg:text-6xl uppercase tracking-wider leading-[1.06]">
+            <h1 className="text-3xl sm:text-5xl lg:text-6xl font-bold tracking-tight leading-[1.1]">
               Master Fullstack Web Engineering by Building{" "}
-              <span className="inline-block border-b-4 border-dashed border-primary px-1 text-primary">
+              <span className="inline-block bg-gradient-to-r from-cyan-400 via-sky-400 to-indigo-400 bg-clip-text text-transparent">
                 Relay
               </span>
             </h1>
@@ -109,11 +110,14 @@ export function HomePage() {
             </div>
           </div>
 
-          {/* Interactive Stack Customizer — Taped Cardboard Crate */}
-          <div className="rounded-md wormhole-border kraft-tape p-5 space-y-3">
+          {/* Interactive Stack Customizer — Wormhole Portal Console */}
+          <div className="rounded-xl wormhole-border p-5 space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <h2 className="text-sm font-bold">Choose Your Learning Path</h2>
+              <div className="space-y-0.5">
+                <h2 className="text-sm font-bold flex items-center gap-2">
+                  <span className="status-led" />
+                  Choose Your Flight Stack
+                </h2>
                 <p className="text-xs text-muted-foreground">
                   Every code example adapts automatically across{" "}
                   <strong>{FRONTEND_LABELS[stack.frontend]}</strong> ·{" "}
@@ -262,7 +266,7 @@ export function HomePage() {
 
       {/* Bottom CTA strip */}
       <section className="mx-auto max-w-6xl px-4">
-        <div className="rounded-2xl border border-border bg-card p-8 flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
+        <div className="rounded-2xl border border-border console-panel p-8 flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
           <div className="space-y-1.5">
             <h3 className="text-xl font-bold tracking-tight flex items-center gap-2">
               <Database className="h-5 w-5 text-cyan-500" />

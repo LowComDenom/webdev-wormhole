@@ -6,7 +6,7 @@ export const module09: CurriculumModule = {
   title: "Cloudflare Workers, D1 SQLite & Prisma 7 Postgres Deploy",
   shortTitle: "Edge Deploy",
   description:
-    "Wire all of Relay's routes into a Cloudflare Workers-native entrypoint, configure wrangler.jsonc with D1 SQLite and R2 storage, and follow the optional Prisma 7 Postgres deployment path.",
+    "Wire Relay's backend into Cloudflare Workers, configure wrangler.jsonc with D1 SQLite and R2, build and deploy the Vite frontend via Workers Static Assets or Cloudflare Pages, and explore the optional Prisma 7 Postgres path.",
   accent: "amber",
   icon: "Cloud",
   lessons: [
@@ -66,7 +66,7 @@ export interface Env {
   ROOMS: DurableObjectNamespace;   // Coordinator namespace for real-time WebSocket rooms
   GITHUB_CLIENT_ID: string;        // Public OAuth app ID
   GITHUB_CLIENT_SECRET: string;    // Encrypted secret added via \`wrangler secret put\`
-  DATABASE_URL?: string;           // Optional Prisma 7 Postgres URL (Lesson 9.3)
+  DATABASE_URL?: string;           // Optional Prisma 7 Postgres URL (Lesson 9.4)
 }
 
 export default {
@@ -240,9 +240,107 @@ export default {
     },
     {
       id: "l-9-3",
-      slug: "deploy-prisma-postgres-guide",
+      slug: "deploy-frontend-edge",
       moduleId: "mod-09",
       number: "9.3",
+      title: "Deploying the Frontend: Workers Static Assets & Static Hosts",
+      subtitle:
+        "Build Relay's Vite production bundle (`frontend/dist/`) and ship it either on the same domain via Cloudflare Workers Static Assets or independently on Cloudflare Pages / static CDNs.",
+      durationMinutes: 12,
+      difficulty: "Intermediate",
+      relayFeatures: ["accounts", "profiles", "direct-messages", "group-chats"],
+      stackDimensions: [],
+      walkthrough: {
+        previousRecap:
+          "In Lesson 9.2 we configured `backend/wrangler.jsonc` and deployed Relay's Workers API, D1 SQLite database, and R2 media bucket.",
+        buildGoal:
+          "Configure `frontend/.env.example` and link `backend/wrangler.jsonc`'s `assets.directory` to `../frontend/dist` so your built frontend deploys smoothly alongside your edge API (or standalone on Cloudflare Pages).",
+        milestoneAfter:
+          "Both Relay's backend API and production frontend are deployed globally over HTTPS with content-hashed caching and cookie-safe routing.",
+        createdFiles: [
+          { path: "frontend/.env.example", note: "Documents VITE_API_BASE_URL for same-origin vs. standalone frontend hosting." },
+        ],
+        modifiedFiles: [
+          { path: "backend/wrangler.jsonc", note: "Binds ../frontend/dist to Cloudflare Workers Static Assets for single-domain deployment." },
+        ],
+      },
+      sections: [
+        {
+          type: "prose",
+          id: "frontend-deploy-paths",
+          heading: "Production Bundling (`vite build`) & Choosing a Frontend Host",
+          paragraphs: [
+            "Running `npm run build` inside `relay/frontend/` compiles TypeScript, tree-shakes unused code, emits minified Tailwind CSS v4 styles, and fingerprints every asset filename with a content hash (e.g., `index-tGHG9rHm.js`) inside **`frontend/dist/`** so edge CDNs can cache assets indefinitely without serving stale code.",
+            "You have two clean ways to deploy that `frontend/dist/` bundle in production:",
+          ],
+          bullets: [
+            "**Option A — Cloudflare Workers Static Assets (Recommended Single-Domain)**: Point `backend/wrangler.jsonc` at `\"assets\": { \"directory\": \"../frontend/dist\", \"binding\": \"ASSETS\" }`. Running `cd frontend && npm run build` followed by `cd ../backend && npm run deploy` ships both the SPA and API on **one HTTPS origin**—so `SameSite=Lax` session cookies, OAuth redirects, and WebAuthn Passkeys work effortlessly with zero CORS preflights.",
+            "**Option B — Standalone Static Host (Cloudflare Pages, Vercel, Netlify, or GitHub Pages)**: Set `VITE_API_BASE_URL=https://relay-messaging.<account>.workers.dev` in `frontend/.env.production` (or your host's build env vars), publish `frontend/dist/`, and update `APP_ORIGIN` plus CORS headers (`Access-Control-Allow-Origin` and `Access-Control-Allow-Credentials: true`) on your Worker to trust your frontend domain.",
+          ],
+        },
+        {
+          type: "code",
+          title: "Step 1: Wire Static Assets & Optional Standalone API Base URL",
+          filename: "frontend/.env.example",
+          language: "bash",
+          code: `# Leave blank when using Vite's local /api proxy (Lesson 5.5)
+# OR when serving frontend/dist/ via Cloudflare Workers Static Assets (Option A).
+# Set to your deployed Worker URL ONLY when hosting frontend/ separately (Option B):
+# VITE_API_BASE_URL=https://relay-messaging.your-subdomain.workers.dev
+VITE_API_BASE_URL=`,
+        },
+        {
+          type: "steps",
+          title: "Build & Ship Relay's Production Frontend",
+          items: [
+            {
+              title: "Typecheck & Build Production Static Assets",
+              detail: "Verify zero TypeScript errors and emit hashed bundles into `relay/frontend/dist/`.",
+              command: "cd relay/frontend && npm run typecheck && npm run build",
+            },
+            {
+              title: "Option A (Recommended): Deploy Together via Workers Static Assets",
+              detail: "Wrangler uploads `../frontend/dist` alongside your Worker so UI and `/api` share one domain.",
+              command: "cd ../backend && npx wrangler deploy",
+            },
+            {
+              title: "Option B (Alternative): Publish Standalone to Cloudflare Pages",
+              detail: "Set `VITE_API_BASE_URL` first, rebuild `dist/`, and publish directly to Cloudflare Pages.",
+              command: "cd relay/frontend && npx wrangler pages deploy dist --project-name relay-frontend",
+            },
+          ],
+        },
+        {
+          type: "comparisonTable",
+          title: "Workers Static Assets vs. Standalone Static Hosting",
+          headers: ["Concern", "Workers Static Assets (Option A)", "Standalone Static Host (Option B)"],
+          rows: [
+            ["Origin & Cookies", "Single HTTPS origin — SameSite=Lax cookies work out of the box", "Cross-origin — requires CORS + Access-Control-Allow-Credentials"],
+            ["Deploy Command", "One `wrangler deploy` ships frontend + API atomically", "Separate frontend CDN deploy + backend Worker deploy"],
+            ["Best For", "Cohesive fullstack apps like Relay", "Multi-client architectures or independent frontend release pipelines"],
+          ],
+        },
+      ],
+      quiz: [
+        {
+          question: "What is the biggest practical advantage of deploying `frontend/dist/` via Cloudflare Workers Static Assets alongside your Relay API?",
+          options: [
+            "It lets you embed secret API keys in browser JavaScript",
+            "Frontend and `/api` share one HTTPS origin, keeping `SameSite=Lax` cookies and Passkeys simple with zero CORS config",
+            "It removes the need to run `npm run build`",
+            "It replaces SQLite with localStorage",
+          ],
+          correctIndex: 1,
+          explanation:
+            "Serving the SPA and API from the exact same origin eliminates cross-origin CORS headers and cross-site cookie restrictions.",
+        },
+      ],
+    },
+    {
+      id: "l-9-4",
+      slug: "deploy-prisma-postgres-guide",
+      moduleId: "mod-09",
+      number: "9.4",
       title: "Optional Path: Prisma 7 Postgres on Cloudflare Workers",
       subtitle:
         "Configure Prisma 7's Rust-free TypeScript client, `prisma.config.ts`, and edge connection pooling—then compare D1 SQLite vs. Prisma Postgres.",
@@ -252,7 +350,7 @@ export default {
       stackDimensions: [],
       walkthrough: {
         previousRecap:
-          "In Lesson 9.2 we deployed Relay on Cloudflare Workers + D1 SQLite.",
+          "In Lessons 9.2–9.3 we deployed Relay's Workers backend, D1 SQLite database, and production Vite frontend.",
         buildGoal:
           "Add the optional PostgreSQL deployment configs (`backend/prisma.config.ts` and `backend/prisma/schema.prisma`) using Prisma 7's Rust-free edge client.",
         milestoneAfter:

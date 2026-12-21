@@ -4,15 +4,15 @@ import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "@/lib/utils";
 
 const buttonVariants = cva(
-  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-sm text-sm font-semibold uppercase tracking-wide transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 cursor-pointer [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0",
+  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-lg text-sm font-semibold tracking-wide transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 cursor-pointer [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0",
   {
     variants: {
       variant: {
-        default: "border-2 border-border bg-primary text-primary-foreground stencil-shadow-sm hover:translate-x-[-1px] hover:translate-y-[-1px] active:translate-x-[1px] active:translate-y-[1px]",
-        destructive: "border-2 border-border bg-destructive text-destructive-foreground stencil-shadow-sm hover:bg-destructive/90",
-        outline: "border-2 border-border bg-card text-foreground stencil-shadow-sm hover:bg-accent hover:text-accent-foreground",
-        secondary: "border-2 border-border/80 bg-secondary text-secondary-foreground hover:bg-accent",
-        ghost: "hover:bg-accent hover:text-accent-foreground",
+        default: "border border-primary/80 bg-primary text-primary-foreground cockpit-btn-primary hover:brightness-110",
+        destructive: "border border-destructive/80 bg-destructive text-destructive-foreground cockpit-btn hover:brightness-110",
+        outline: "border border-border bg-card text-foreground cockpit-btn hover:bg-accent hover:text-accent-foreground hover:border-primary/50",
+        secondary: "border border-border bg-secondary text-secondary-foreground cockpit-btn hover:bg-accent",
+        ghost: "hover:bg-accent/80 hover:text-accent-foreground",
         link: "text-primary underline-offset-4 hover:underline",
       },
       size: {

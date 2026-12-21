@@ -24,15 +24,16 @@ export function DeployGuidePage() {
       </header>
 
       {/* Deployment-Ready Relay Folder & Standalone Repo Guide (collapsed by default) */}
-      <Card className="border-2 border-dashed border-primary/70 bg-card/95 px-5 py-1">
+      <Card className="border border-primary/50 bg-card/95 px-5 py-1">
         <Accordion type="single" collapsible>
           <AccordionItem value="relay-repo-guide" className="border-none">
             <AccordionTrigger className="hover:no-underline py-4">
               <div className="flex flex-wrap items-center justify-between gap-2 w-full pr-3 text-left">
                 <div className="space-y-1">
                   <div className="flex flex-wrap items-center gap-2">
+                    <span className="status-led shrink-0" />
                     <FolderGit2 className="h-4.5 w-4.5 text-primary shrink-0" />
-                    <span className="font-stencil text-base tracking-wide uppercase">
+                    <span className="font-display text-sm sm:text-base font-bold tracking-wide uppercase">
                       Deployment-Ready Relay Included in /relay (Backend + Frontend)
                     </span>
                     <Badge variant="emerald" className="font-mono text-[10.5px]">

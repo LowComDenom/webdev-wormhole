@@ -3,7 +3,9 @@ import { Link, useLocation } from "react-router-dom";
 import {
   BookOpen,
   Cloud,
+  ExternalLink,
   FlaskConical,
+  Github,
   Menu,
   MessageSquare,
   Moon,
@@ -39,7 +41,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   return (
     <div className="min-h-screen flex flex-col bg-background text-foreground overflow-x-clip">
-      <header className="sticky top-0 z-40 border-b-2 border-border glass-panel">
+      <header className="sticky top-0 z-40 border-b border-border glass-panel">
         <div className="mx-auto flex h-14 max-w-[1440px] items-center justify-between gap-2 px-4">
           <div className="flex items-center gap-2.5 min-w-0">
             <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
@@ -50,7 +52,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               </SheetTrigger>
               <SheetContent side="left" className="space-y-4">
                 <SheetHeader>
-                  <SheetTitle>WebDev Wormhole</SheetTitle>
+                  <SheetTitle className="font-display">WebDev Wormhole</SheetTitle>
                 </SheetHeader>
                 <div className="flex flex-col gap-1">
                   {NAV_ITEMS.map((item) => (
@@ -59,7 +61,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                       to={item.to}
                       onClick={() => setMobileOpen(false)}
                       className={`flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium ${
-                        pathname === item.to ? "bg-primary text-primary-foreground" : "hover:bg-accent"
+                        pathname === item.to ? "bg-primary text-primary-foreground cockpit-btn-primary" : "hover:bg-accent"
                       }`}
                     >
                       <item.icon className="h-4 w-4" />
@@ -78,10 +80,10 @@ export function AppShell({ children }: { children: ReactNode }) {
             </Sheet>
 
             <Link to="/" className="flex items-center gap-2.5 tracking-wider text-sm sm:text-base">
-              <span className="flex h-8 w-8 items-center justify-center rounded-sm border-2 border-border bg-primary text-primary-foreground stencil-shadow-sm">
+              <span className="flex h-8 w-8 items-center justify-center rounded-full border border-primary/70 bg-primary text-primary-foreground cockpit-btn-primary">
                 <Orbit className="h-4 w-4" />
               </span>
-              <span className="whitespace-nowrap font-stencil uppercase text-base sm:text-lg">
+              <span className="whitespace-nowrap font-display font-bold uppercase text-sm sm:text-base tracking-wider">
                 WebDev Wormhole
               </span>
             </Link>
@@ -96,10 +98,10 @@ export function AppShell({ children }: { children: ReactNode }) {
                   <Link
                     key={item.to}
                     to={item.to}
-                    className={`inline-flex items-center gap-1.5 rounded-sm px-2.5 py-1.5 font-mono text-xs font-semibold uppercase tracking-wide transition-colors whitespace-nowrap ${
+                    className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 font-mono text-[11.5px] font-semibold uppercase tracking-wide transition-all whitespace-nowrap ${
                       active
-                        ? "border-2 border-border bg-primary text-primary-foreground stencil-shadow-sm"
-                        : "border-2 border-transparent text-muted-foreground hover:border-border/50 hover:bg-accent hover:text-foreground"
+                        ? "border border-primary/80 bg-primary text-primary-foreground cockpit-btn-primary"
+                        : "border border-transparent text-muted-foreground hover:border-border/70 hover:bg-accent/70 hover:text-foreground"
                     }`}
                   >
                     <item.icon className="h-3.5 w-3.5" />
@@ -111,8 +113,8 @@ export function AppShell({ children }: { children: ReactNode }) {
           </div>
 
           <div className="flex items-center gap-2">
-            {/* Global progress badge */}
-            <div className="hidden sm:flex items-center gap-2 rounded-lg border border-border bg-card/80 px-2.5 py-1 text-[11px]">
+            {/* Global telemetry progress readout */}
+            <div className="hidden sm:flex items-center gap-2 rounded-full border border-border bg-muted/85 bezel-inset px-3 py-1 text-[11px]">
               <Progress value={percent} className="w-16 h-1.5" />
               <span className="font-mono font-medium text-muted-foreground">
                 {completedLessons.length}/{ALL_LESSONS.length}
@@ -153,12 +155,27 @@ export function AppShell({ children }: { children: ReactNode }) {
 
       <main className="flex-1 min-w-0">{children}</main>
 
-      <footer className="border-t-2 border-dashed border-border bg-card/85 py-6 text-xs text-muted-foreground">
+      <footer className="border-t border-border console-panel py-6 text-xs text-muted-foreground">
         <div className="mx-auto flex max-w-[1440px] flex-wrap items-center justify-between gap-3 px-4">
-          <p>
-            <strong>WebDev Wormhole</strong> — Interactive fullstack education building <strong>Relay</strong> with TypeScript, SQLite/Drizzle/Postgres, OAuth, Passkeys & Cloudflare Workers.
+          <p className="leading-relaxed">
+            <strong className="font-display text-foreground">WebDev Wormhole</strong> — Interactive fullstack education building{" "}
+            <strong className="text-foreground">Relay</strong> with TypeScript, SQLite/Drizzle/Postgres, OAuth, Passkeys &amp; Cloudflare Workers.
           </p>
-          <p className="font-mono">Built with React 19 · Tailwind v4 · shadcn/ui · sql.js WASM</p>
+          <div className="flex flex-wrap items-center gap-3">
+            <a
+              href="https://github.com/LowComDenom/webdev-wormhole"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1.5 rounded-full border border-border bg-muted/80 bezel-inset px-3 py-1 font-mono text-[11px] font-semibold text-foreground hover:border-primary/70 hover:text-primary transition-colors"
+            >
+              <Github className="h-3.5 w-3.5" />
+              <span>Source Repo</span>
+              <ExternalLink className="h-3 w-3 opacity-70" />
+            </a>
+            <span className="font-mono text-[11px]">
+              React 19 · Tailwind v4 · shadcn/ui · sql.js WASM
+            </span>
+          </div>
         </div>
       </footer>
     </div>

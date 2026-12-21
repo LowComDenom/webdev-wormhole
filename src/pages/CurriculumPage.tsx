@@ -38,7 +38,7 @@ export function CurriculumPage() {
               <strong>~{formatDuration(TOTAL_CURRICULUM_MINUTES)}</strong> (filter by Relay feature or difficulty below).
             </p>
           </div>
-          <div className="rounded-md border-2 border-border bg-card stencil-shadow-sm px-4 py-2.5 flex items-center gap-4 min-w-[240px]">
+          <div className="rounded-xl border border-border bg-card console-panel-sm px-4 py-2.5 flex items-center gap-4 min-w-[240px]">
             <div className="flex-1 space-y-1">
               <div className="flex justify-between text-[11px] font-medium">
                 <span>Course Progress</span>

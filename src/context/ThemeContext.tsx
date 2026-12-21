@@ -9,15 +9,15 @@ interface ThemeContextValue {
 }
 
 const ThemeContext = createContext<ThemeContextValue | null>(null);
-const STORAGE_KEY = "wormhole-theme-kraft";
+const STORAGE_KEY = "wormhole-theme-space";
 
 export function ThemeProvider({ children }: { children: ReactNode }) {
   const [theme, setThemeState] = useState<Theme>(() => {
     try {
       const saved = localStorage.getItem(STORAGE_KEY);
-      return saved === "dark" ? "dark" : "light";
+      return saved === "light" ? "light" : "dark";
     } catch {
-      return "light";
+      return "dark";
     }
   });
 

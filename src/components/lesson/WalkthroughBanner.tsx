@@ -14,11 +14,12 @@ export function WalkthroughBanner({ lesson }: { lesson: Lesson }) {
   const { walkthrough } = lesson;
 
   return (
-    <div className="mt-2 rounded-md border-2 border-dashed border-border bg-card kraft-tape stencil-card p-4 space-y-3.5">
+    <div className="rounded-xl border border-primary/45 bg-card console-panel p-4 space-y-3.5">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
-          <Hammer className="h-4 w-4 text-primary" />
-          <span className="text-xs font-bold uppercase tracking-wider text-primary">
+          <span className="status-led shrink-0" />
+          <Hammer className="h-4 w-4 text-primary shrink-0" />
+          <span className="text-xs font-display font-bold uppercase tracking-wider text-primary">
             Relay Build Walkthrough · Step {lesson.number}
           </span>
         </div>
@@ -71,7 +72,7 @@ export function WalkthroughBanner({ lesson }: { lesson: Lesson }) {
           })}
         </div>
 
-        <p className="flex items-start gap-1.5 rounded-lg bg-background/70 border border-border/70 px-3 py-2 text-[11.5px] text-muted-foreground">
+        <p className="flex items-start gap-1.5 rounded-lg bg-muted/75 border border-border/80 bezel-inset px-3 py-2 text-[11.5px] text-muted-foreground">
           <CheckCircle2 className="h-3.5 w-3.5 shrink-0 mt-0.5 text-emerald-500" />
           <span>
             <strong className="text-foreground">Milestone unlocked: </strong>

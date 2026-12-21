@@ -46,12 +46,17 @@ export function CodeBlock({
   return (
     <div
       className={cn(
-        "overflow-hidden rounded-md border-2 border-border bg-card stencil-shadow-sm",
+        "overflow-hidden rounded-xl border border-border bg-card console-panel-sm",
         className
       )}
     >
-      <div className="flex items-center justify-between border-b border-border bg-muted/60 px-3.5 py-2 text-xs">
+      <div className="flex items-center justify-between border-b border-border bg-muted/75 px-3.5 py-2 text-xs">
         <div className="flex items-center gap-2 text-muted-foreground min-w-0">
+          <span className="hidden sm:inline-flex items-center gap-1 mr-0.5" aria-hidden="true">
+            <span className="h-2 w-2 rounded-full bg-cyan-400/90 shadow-[0_0_6px_rgba(34,211,238,0.8)]" />
+            <span className="h-2 w-2 rounded-full bg-indigo-400/75" />
+            <span className="h-2 w-2 rounded-full bg-emerald-400/75" />
+          </span>
           <FileCode2 className="h-3.5 w-3.5 shrink-0 text-primary" />
           <span className="truncate font-mono font-medium text-foreground">
             {filename || language}
@@ -89,10 +94,10 @@ export function CodeBlock({
       >
         {({ className: hlClass, style, tokens, getLineProps, getTokenProps }) => (
           <pre
-            className={cn(hlClass, "overflow-x-auto p-4 text-[12.5px] leading-relaxed font-mono")}
+            className={cn(hlClass, "overflow-x-auto p-4 text-[12.5px] leading-relaxed font-mono bezel-inset")}
             style={{
               ...style,
-              backgroundColor: theme === "dark" ? "#16120e" : "#f5ebd8",
+              backgroundColor: theme === "dark" ? "#070c16" : "#f4f8fd",
               margin: 0,
             }}
           >

@@ -1,21 +1,25 @@
 import { useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { CheckCircle2, Circle, Clock, Search } from "lucide-react";
-import { ALL_LESSONS, MODULES, TOTAL_CURRICULUM_MINUTES, formatDuration } from "@/data/curriculum";
+import { MODULES, formatDuration, getCurriculumDurationMinutes, getVisibleLessons, getVisibleModuleLessons } from "@/data/curriculum";
 import { useProgress } from "@/context/ProgressContext";
+import { useStack } from "@/context/StackContext";
 import { Input } from "@/components/ui/input";
 
 export function CurriculumSidebar({ onNavigate }: { onNavigate?: () => void }) {
   const { slug } = useParams();
+  const { stack } = useStack();
   const { isCompleted } = useProgress();
   const [filter, setFilter] = useState("");
   const q = filter.trim().toLowerCase();
-  const left = ALL_LESSONS.reduce((s, l) => s + (isCompleted(l.id) ? 0 : l.durationMinutes), 0);
+  const visibleLessons = getVisibleLessons(stack);
+  const totalMinutes = getCurriculumDurationMinutes(stack);
+  const left = visibleLessons.reduce((s, l) => s + (isCompleted(l.id) ? 0 : l.durationMinutes), 0);
 
   return (
     <nav className="space-y-4">
       <div className="rounded-xl border border-border bg-muted/60 nebula-well px-2.5 py-1.5 flex items-center justify-between gap-2 text-[10.5px] font-mono text-muted-foreground">
-        <span className="inline-flex items-center gap-1 font-semibold text-foreground"><Clock className="h-3 w-3 text-primary" />Est. {formatDuration(TOTAL_CURRICULUM_MINUTES)}</span>
+        <span className="inline-flex items-center gap-1 font-semibold text-foreground"><Clock className="h-3 w-3 text-primary" />Est. {formatDuration(totalMinutes)}</span>
         <span>{left > 0 ? `${formatDuration(left)} left` : "Done!"}</span>
       </div>
       <div className="relative">
@@ -24,7 +28,7 @@ export function CurriculumSidebar({ onNavigate }: { onNavigate?: () => void }) {
       </div>
       <div className="space-y-4">
         {MODULES.map((mod) => {
-          const matching = mod.lessons.filter((l) => !q || l.title.toLowerCase().includes(q) || l.subtitle.toLowerCase().includes(q) || mod.shortTitle.toLowerCase().includes(q));
+          const matching = getVisibleModuleLessons(mod, stack).filter((l) => !q || l.title.toLowerCase().includes(q) || l.subtitle.toLowerCase().includes(q) || mod.shortTitle.toLowerCase().includes(q));
           if (!matching.length) return null;
           return (
             <div key={mod.id} className="space-y-1">

@@ -1,6 +1,6 @@
 import { Link } from "react-router-dom";
 import { ArrowRight, AudioWaveform, BarChart3, BookOpen, Clock, Cloud, FlaskConical, MessageSquare, Search, ShieldCheck, Sparkles, UserCircle2, Users } from "lucide-react";
-import { ALL_LESSONS, MODULES, RELAY_FEATURES, TOTAL_CURRICULUM_MINUTES, formatDuration, getModuleDurationMinutes } from "@/data/curriculum";
+import { MODULES, RELAY_FEATURES, formatDuration, getCurriculumDurationMinutes, getModuleDurationMinutes, getVisibleLessons, getVisibleModuleLessons } from "@/data/curriculum";
 import { useProgress } from "@/context/ProgressContext";
 import { BACKEND_LABELS, DATABASE_LABELS, FRONTEND_LABELS, useStack } from "@/context/StackContext";
 import { StackSelectorBar } from "@/components/layout/StackSelectorBar";
@@ -16,8 +16,11 @@ const FEATURE_ICONS = {
 
 export function HomePage() {
   const { stack } = useStack();
-  const { isCompleted, completedLessons } = useProgress();
-  const remainingMinutes = ALL_LESSONS.reduce((s, l) => s + (isCompleted(l.id) ? 0 : l.durationMinutes), 0);
+  const { isCompleted } = useProgress();
+  const visibleLessons = getVisibleLessons(stack);
+  const totalMinutes = getCurriculumDurationMinutes(stack);
+  const completedCount = visibleLessons.filter((l) => isCompleted(l.id)).length;
+  const remainingMinutes = visibleLessons.reduce((s, l) => s + (isCompleted(l.id) ? 0 : l.durationMinutes), 0);
 
   return (
     <div className="space-y-16 pb-16">
@@ -26,7 +29,7 @@ export function HomePage() {
           <div className="max-w-3xl space-y-4">
             <Badge variant="indigo" className="gap-1.5 px-3 py-1 whitespace-normal text-left">
               <Sparkles className="h-3.5 w-3.5 shrink-0 text-primary" />
-              <span>10 Modules · {ALL_LESSONS.length} Lessons · ~{formatDuration(TOTAL_CURRICULUM_MINUTES)} Est. Total · 9 Live Labs</span>
+              <span>10 Modules · {visibleLessons.length} Lessons · ~{formatDuration(totalMinutes)} Est. Total · 9 Live Labs</span>
             </Badge>
             <h1 className="text-4xl sm:text-5xl lg:text-6xl font-bold tracking-tight leading-[1.08]">
               Master Fullstack Web Engineering by Building{" "}
@@ -89,29 +92,31 @@ export function HomePage() {
         <div>
           <h2 className="text-2xl font-bold tracking-tight">10-Module Fullstack Roadmap</h2>
           <p className="text-sm text-muted-foreground">
-            Estimated total time: <strong>~{formatDuration(TOTAL_CURRICULUM_MINUTES)}</strong> ({completedLessons.length} of {ALL_LESSONS.length} lessons completed · {remainingMinutes > 0 ? `${formatDuration(remainingMinutes)} remaining` : "all caught up!"}).
+            Estimated total time: <strong>~{formatDuration(totalMinutes)}</strong> ({completedCount} of {visibleLessons.length} lessons completed · {remainingMinutes > 0 ? `${formatDuration(remainingMinutes)} remaining` : "all caught up!"}).
           </p>
         </div>
         <div className="grid gap-4 md:grid-cols-2">
           {MODULES.map((mod) => {
-            const doneCount = mod.lessons.filter((l) => isCompleted(l.id)).length;
+            const modLessons = getVisibleModuleLessons(mod, stack);
+            if (!modLessons.length) return null;
+            const doneCount = modLessons.filter((l) => isCompleted(l.id)).length;
             return (
               <Card key={mod.id} className="flex flex-col justify-between hover:border-primary/50 transition-colors">
                 <CardHeader className="pb-3">
                   <div className="flex flex-wrap items-center justify-between gap-2 mb-1">
                     <div className="flex items-center gap-2">
                       <Badge variant="outline" className="font-mono text-[10.5px]">Module {mod.number}</Badge>
-                      <span className="inline-flex items-center gap-1 text-[11px] font-mono text-muted-foreground"><Clock className="h-3 w-3" />~{formatDuration(getModuleDurationMinutes(mod))}</span>
+                      <span className="inline-flex items-center gap-1 text-[11px] font-mono text-muted-foreground"><Clock className="h-3 w-3" />~{formatDuration(getModuleDurationMinutes(mod, stack))}</span>
                     </div>
-                    <span className="text-xs font-mono text-muted-foreground">{doneCount}/{mod.lessons.length}</span>
+                    <span className="text-xs font-mono text-muted-foreground">{doneCount}/{modLessons.length}</span>
                   </div>
-                  <CardTitle className="text-base"><Link to={`/lesson/${mod.lessons[0].slug}`} className="hover:text-primary transition-colors">{mod.title}</Link></CardTitle>
+                  <CardTitle className="text-base"><Link to={`/lesson/${modLessons[0].slug}`} className="hover:text-primary transition-colors">{mod.title}</Link></CardTitle>
                   <CardDescription className="text-xs leading-relaxed">{mod.description}</CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-3">
-                  <Progress value={Math.round((doneCount / mod.lessons.length) * 100)} className="h-1.5" />
+                  <Progress value={Math.round((doneCount / modLessons.length) * 100)} className="h-1.5" />
                   <div className="flex flex-wrap gap-1.5">
-                    {mod.lessons.map((l) => (
+                    {modLessons.map((l) => (
                       <Link key={l.id} to={`/lesson/${l.slug}`} className={`rounded-lg border px-2.5 py-0.5 text-[11px] transition-colors ${isCompleted(l.id) ? "border-emerald-400/45 bg-emerald-500/14 text-emerald-700 dark:text-emerald-200" : "border-border bg-muted/50 text-muted-foreground hover:text-foreground hover:border-primary/45"}`}>
                         {l.number} {l.title.split(":")[0]}
                       </Link>

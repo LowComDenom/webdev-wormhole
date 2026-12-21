@@ -14,14 +14,14 @@ export const module10: CurriculumModule = {
       durationMinutes: 12, difficulty: "Intermediate",
       relayFeatures: ["accounts", "profiles", "direct-messages", "user-stats", "group-chats", "media-upload", "group-search"], stackDimensions: [],
       walkthrough: {
-        previousRecap: "In Module 9 we wired `backend/src/worker.ts` and configured edge deployment for Workers, D1, R2, static frontend assets, and optional Prisma 7 Postgres.",
+        previousRecap: "In Module 9 we wired `backend/src/worker.ts` and configured edge deployment for Relay.",
         buildGoal: "Create `backend/src/shared/search.test.ts` verifying search ranking and security invariants, then run our final launch audit.",
         milestoneAfter: "Congratulations—your complete Relay fullstack messaging app is built, tested, and ready to ship! Open the Live Relay App tab to test every feature with X-Ray Mode.",
         createdFiles: [file("backend/src/shared/search.test.ts", "Automated Vitest suite verifying search ranking, OCR matching, and core Relay logic.")],
       },
       sections: [
         prose("testing-pyramid", "The Testing Pyramid & How Vitest Works", [
-          "Invest most tests in fast **unit tests** (BM25 ranking, fuzzy matching, query parsing), add focused **integration tests** (SQLite cascades, 3+ group transactions, `403` IDOR guards), and finish with key end-to-end browser checks.",
+          "Invest most tests in fast **unit tests** (BM25 ranking, fuzzy matching, query parsing), add focused **integration tests** (database cascades, 3+ group transactions, `403` IDOR guards), and finish with key end-to-end checks.",
           "In **Vitest**, `describe()` groups related cases, `it()` defines one test, and `expect(actual).toBe(expected)` asserts outcomes in CI. Your finalized **Relay Project Tree** now matches the deployment-ready `relay/` directory 1-to-1—head to **Live Relay App** to test all 7 features with **X-Ray Mode**.",
         ]),
         codeBlock("Step 1: Write Relay's Automated Vitest Suite", "backend/src/shared/search.test.ts", "typescript", searchTestRaw.trim()),

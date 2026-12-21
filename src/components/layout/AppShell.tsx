@@ -1,8 +1,9 @@
 import { useState, type ReactNode } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { BookOpen, Cloud, ExternalLink, FlaskConical, Github, Layers, Menu, MessageSquare, Moon, Orbit, SlidersHorizontal, Sun } from "lucide-react";
-import { ALL_LESSONS } from "@/data/curriculum";
+import { getVisibleLessons } from "@/data/curriculum";
 import { useProgress } from "@/context/ProgressContext";
+import { useStack } from "@/context/StackContext";
 import { useTheme } from "@/context/ThemeContext";
 import { StackSelectorBar } from "./StackSelectorBar";
 import { CurriculumSidebar } from "./CurriculumSidebar";
@@ -22,10 +23,13 @@ const NAV_ITEMS = [
 
 export function AppShell({ children }: { children: ReactNode }) {
   const { pathname } = useLocation();
+  const { stack } = useStack();
   const { theme, toggleTheme } = useTheme();
-  const { completedLessons, getCompletionPercent } = useProgress();
+  const { isCompleted } = useProgress();
   const [mobileOpen, setMobileOpen] = useState(false);
-  const percent = getCompletionPercent(ALL_LESSONS.length);
+  const visibleLessons = getVisibleLessons(stack);
+  const completedCount = visibleLessons.filter((l) => isCompleted(l.id)).length;
+  const percent = visibleLessons.length ? Math.round((completedCount / visibleLessons.length) * 100) : 0;
 
   return (
     <div className="min-h-screen flex flex-col bg-background text-foreground overflow-x-clip">
@@ -90,7 +94,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           <div className="flex items-center gap-2">
             <div className="hidden sm:flex items-center gap-2 rounded-full border border-border bg-muted/75 nebula-well px-3 py-1 text-[11px]">
               <Progress value={percent} className="w-16 h-1.5" />
-              <span className="font-mono font-medium text-muted-foreground">{completedLessons.length}/{ALL_LESSONS.length}</span>
+              <span className="font-mono font-medium text-muted-foreground">{completedCount}/{visibleLessons.length}</span>
             </div>
             <Popover>
               <PopoverTrigger asChild>
@@ -101,7 +105,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               <PopoverContent align="end" className="w-80 space-y-2.5">
                 <div>
                   <p className="text-xs font-semibold">Customize Your Learning Stack</p>
-                  <p className="text-[11px] text-muted-foreground">Updates every adaptive code block across all 10 modules automatically.</p>
+                  <p className="text-[11px] text-muted-foreground">Adapts lessons, code examples, walkthrough files, and project tree across all 10 modules.</p>
                 </div>
                 <StackSelectorBar />
               </PopoverContent>

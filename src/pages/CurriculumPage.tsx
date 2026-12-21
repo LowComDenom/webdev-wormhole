@@ -1,17 +1,22 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { CheckCircle2, Clock } from "lucide-react";
-import { ALL_LESSONS, MODULES, RELAY_FEATURES, TOTAL_CURRICULUM_MINUTES, formatDuration, getModuleDurationMinutes } from "@/data/curriculum";
+import { MODULES, RELAY_FEATURES, formatDuration, getCurriculumDurationMinutes, getModuleDurationMinutes, getVisibleLessons, getVisibleModuleLessons } from "@/data/curriculum";
 import type { RelayFeatureId } from "@/data/types";
 import { useProgress } from "@/context/ProgressContext";
+import { useStack } from "@/context/StackContext";
 import { Badge } from "@/components/ui/badge";
 import { renderInlineText } from "@/components/lesson/inlineText";
 
 export function CurriculumPage() {
-  const { isCompleted, completedLessons } = useProgress();
+  const { stack } = useStack();
+  const { isCompleted } = useProgress();
   const [featureFilter, setFeatureFilter] = useState<RelayFeatureId | "all">("all");
   const [difficulty, setDifficulty] = useState<"all" | "Beginner" | "Intermediate" | "Advanced">("all");
-  const remainingMinutes = ALL_LESSONS.reduce((s, l) => s + (isCompleted(l.id) ? 0 : l.durationMinutes), 0);
+  const visibleLessons = getVisibleLessons(stack);
+  const totalMinutes = getCurriculumDurationMinutes(stack);
+  const completedCount = visibleLessons.filter((l) => isCompleted(l.id)).length;
+  const remainingMinutes = visibleLessons.reduce((s, l) => s + (isCompleted(l.id) ? 0 : l.durationMinutes), 0);
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-10 space-y-8">
@@ -19,8 +24,8 @@ export function CurriculumPage() {
         <div className="space-y-1">
           <h1 className="text-3xl font-bold tracking-tight">Fullstack Curriculum</h1>
           <p className="text-sm text-muted-foreground">
-            {ALL_LESSONS.length} lessons across 10 modules · Estimated total time: <strong>~{formatDuration(TOTAL_CURRICULUM_MINUTES)}</strong>
-            {remainingMinutes > 0 && completedLessons.length > 0 ? ` (${formatDuration(remainingMinutes)} remaining)` : ""}.
+            {visibleLessons.length} lessons across 10 modules · Estimated total time: <strong>~{formatDuration(totalMinutes)}</strong>
+            {remainingMinutes > 0 && completedCount > 0 ? ` (${formatDuration(remainingMinutes)} remaining)` : ""}.
           </p>
         </div>
 
@@ -43,7 +48,7 @@ export function CurriculumPage() {
 
       <div className="space-y-8">
         {MODULES.map((mod) => {
-          const lessons = mod.lessons.filter((l) => (featureFilter === "all" || l.relayFeatures.includes(featureFilter)) && (difficulty === "all" || l.difficulty === difficulty));
+          const lessons = getVisibleModuleLessons(mod, stack).filter((l) => (featureFilter === "all" || l.relayFeatures.includes(featureFilter)) && (difficulty === "all" || l.difficulty === difficulty));
           if (!lessons.length) return null;
           return (
             <section key={mod.id} className="space-y-3">
@@ -52,7 +57,7 @@ export function CurriculumPage() {
                   <h2 className="text-lg font-bold tracking-tight">Module {mod.number}: {mod.title}</h2>
                   <p className="text-xs text-muted-foreground">{mod.description}</p>
                 </div>
-                <Badge variant="outline" className="gap-1 font-mono text-[10.5px] shrink-0"><Clock className="h-3 w-3" />~{formatDuration(getModuleDurationMinutes(mod))}</Badge>
+                <Badge variant="outline" className="gap-1 font-mono text-[10.5px] shrink-0"><Clock className="h-3 w-3" />~{formatDuration(getModuleDurationMinutes(mod, stack))}</Badge>
               </div>
               <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
                 {lessons.map((lesson) => (

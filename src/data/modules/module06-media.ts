@@ -1,29 +1,36 @@
 import type { CurriculumModule } from "../types";
 import waveformRaw from "../../../relay/frontend/src/lib/waveform.ts?raw";
-import { codeBlock, file, prose, quiz } from "./dsl";
+import gpuiWaveformRaw from "../../../relay/gpui/src/waveform.rs?raw";
+import { WEB_FRONTENDS, codeBlock, file, prose, quiz } from "./dsl";
 
 export const module06: CurriculumModule = {
   id: "mod-06", number: 6, title: "Image & Audio Uploads, Range Streaming & Waveforms", shortTitle: "Media Pipeline",
-  description: "Validate uploads via magic bytes, store blobs in Cloudflare R2, stream seekable audio via HTTP 206 Range requests, and extract interactive Web Audio waveforms.",
+  description: "Validate uploads via magic bytes, store blobs securely, stream seekable audio via HTTP 206 Range requests, and extract interactive waveforms.",
   accent: "rose", icon: "AudioWaveform",
   lessons: [
     {
       id: "l-6-1", slug: "media-upload-range-streaming", moduleId: "mod-06", number: "6.1",
       title: "Upload Security, Magic Bytes & HTTP 206 Streaming",
-      subtitle: "Protect Relay against spoofed uploads and path traversal while serving seekable voice notes via HTTP 206 Partial Content.",
+      subtitle: "Protect Relay against spoofed uploads while serving seekable voice notes via HTTP 206 Partial Content.",
       durationMinutes: 14, difficulty: "Intermediate",
       relayFeatures: ["media-upload"], stackDimensions: ["backend"],
       walkthrough: {
-        previousRecap: "In Module 5 we built Relay's UI components, API/WebSocket client, and Vite/GPUI runners.",
+        previousRecap: "In Module 5 we built Relay's UI components, API/WebSocket client, and local dev runner.",
         buildGoal: "Create `backend/src/server/routes/media{backendSuffix}` to verify file magic bytes on upload and serve stored media with `ETag` caching and `HTTP 206 Range` byte-slicing.",
-        milestoneAfter: "Relay safely stores images and voice notes and streams seekable audio cleanly across Chrome, Firefox, and Safari.",
+        milestoneAfter: "Relay safely stores images and voice notes and streams seekable audio cleanly across clients.",
         createdFiles: [file("backend/src/server/routes/media{backendSuffix}", "Magic-byte MIME validation and HTTP 206 Range streaming endpoint.")],
       },
       sections: [
-        prose("magic-bytes", "Magic Bytes, Path Traversal & HTTP 206 Partial Content", [
-          "Never trust filename extensions (`.png`) or browser `Content-Type` headers. Inspect the first 12 **magic bytes** before persisting (`89 50 4E 47` for PNG, `FF D8 FF` for JPEG, `RIFF...WAVE`/`WEBP`). On local disk, strip directory segments with `path.basename(key)` to block **path traversal** (`../../etc/passwd`).",
-          "Browsers (especially Safari) send `Range: bytes=0-65535` headers when scrubbing audio. Responding with **`206 Partial Content`**, `Accept-Ranges: bytes`, `ETag`, and `Content-Range: bytes start-end/total` (or **`416 Range Not Satisfiable`** if out of bounds) enables instant timeline seeking.",
+        prose("magic-bytes", "Magic Bytes & HTTP 206 Partial Content", [
+          "Never trust filename extensions (`.png`) or client-supplied `Content-Type` headers. Inspect the first 12 **magic bytes** before persisting (`89 50 4E 47` for PNG, `FF D8 FF` for JPEG, `RIFF...WAVE`/`WEBP`).",
+          "Audio players (especially Safari) send `Range: bytes=0-65535` headers when scrubbing voice notes. Responding with **`206 Partial Content`**, `Accept-Ranges: bytes`, and `Content-Range: bytes start-end/total` (or **`416 Range Not Satisfiable`** if out of bounds) enables instant timeline seeking.",
         ]),
+        prose("media-storage-r2", "Edge Blob Streaming with Cloudflare R2", [
+          "On the **No Framework (Workers + R2)** path, pass `request.headers` straight into `env.MEDIA.get(key, { range: request.headers })`. R2 slices the requested byte range natively at the edge with zero egress fees and supplies `obj.httpEtag` for conditional caching.",
+        ], undefined, { backend: ["none"] }),
+        prose("media-storage-express", "Local Filesystem Security & Byte-Range Streams in Express 5", [
+          "On the **Express 5** local-disk path, always strip directory segments with **`path.basename(req.params.key)`** before joining with `uploads/` to block **path traversal** (`../../etc/passwd`), validate range bounds before returning `416`, and stream only `{ start, end }` via `fs.createReadStream`.",
+        ], undefined, { backend: ["express"] }),
         {
           type: "adaptiveCode", title: "Step 1: Validate Magic Bytes & Stream HTTP 206 Audio Slices", dimension: "backend",
           variants: {
@@ -86,23 +93,27 @@ mediaRouter.get("/media/:key", (req, res) => {
     {
       id: "l-6-2", slug: "waveform-player-voice-notes", moduleId: "mod-06", number: "6.2",
       title: "Client Waveforms, Image Previews & Voice Notes",
-      subtitle: "Decode PCM audio samples with the Web Audio API, extract 48 normalized waveform peaks, and manage optimistic blob previews cleanly.",
+      subtitle: "Decode PCM audio samples into 48 normalized waveform peaks for instant, zero-bandwidth voice-note rendering.",
       durationMinutes: 14, difficulty: "Intermediate",
-      relayFeatures: ["media-upload", "group-search"], stackDimensions: [], embeddedLab: "media-waveform",
+      relayFeatures: ["media-upload", "group-search"], stackDimensions: ["frontend"], embeddedLab: "media-waveform",
       walkthrough: {
         previousRecap: "In Lesson 6.1 we built the backend magic-byte validator and HTTP 206 streaming endpoint.",
-        buildGoal: "Create `frontend/src/lib/waveform.ts` to decode voice memos via Web Audio API and bucket PCM samples into 48 normalized waveform bars.",
-        milestoneAfter: "Relay renders instant image previews and scrubbable audio waveforms—next, Module 7 styles Relay with Tailwind v4 and motion.",
-        createdFiles: [file("frontend/src/lib/waveform.ts", "Web Audio API decoder that extracts 48 normalized waveform amplitude peaks.")],
+        buildGoal: "Create `frontend/src/lib/waveform.ts` to bucket PCM audio samples into 48 normalized waveform bars.",
+        milestoneAfter: "Relay renders instant image previews and scrubbable audio waveforms—next, Module 7 polishes Relay's visual design system.",
+        createdFiles: [file("frontend/src/lib/waveform.ts", "Extracts 48 normalized waveform amplitude peaks from PCM audio samples.")],
       },
       sections: [
-        prose("waveform-extraction", "Object URLs, PCM Audio Samples & Peak Bucketing", [
+        prose("waveform-extraction-web", "Object URLs, Web Audio PCM Samples & Peak Bucketing", [
           "`URL.createObjectURL(file)` gives instant optimistic previews before upload finishes—call `URL.revokeObjectURL(url)` once the server URL replaces it so memory does not leak.",
-          "Decode audio *once* on upload with **`AudioContext.decodeAudioData()`** into a `Float32Array` of PCM samples (`-1.0..+1.0`), split into 48 buckets, and save those 48 floats in SQLite so chat waveforms render instantaneously without downloading audio until clicked.",
-        ]),
-        codeBlock("Step 1: Extract 48 Normalized Waveform Peaks in the Browser", "frontend/src/lib/waveform.ts", "typescript", waveformRaw.trim()),
+          "Decode audio *once* on upload with **`AudioContext.decodeAudioData()`** into a `Float32Array` of PCM samples (`-1.0..+1.0`), split into 48 buckets, and save those 48 floats in the database so chat waveforms render instantaneously without downloading audio until clicked.",
+        ], undefined, { frontend: WEB_FRONTENDS }),
+        prose("waveform-extraction-gpui", "Bucketing PCM Audio Samples into Waveform Peaks in Rust", [
+          "Mirroring Relay's backend schema, `gpui/src/waveform.rs` folds raw `f32` PCM slices (`-1.0..+1.0`) into 48 peak buckets and normalizes every bar against the global maximum (`max(0.14)` floor) so voice-note bubbles render crisp GPUI rectangles before any audio stream begins.",
+        ], undefined, { frontend: ["gpui"] }),
+        codeBlock("Step 1: Extract 48 Normalized Waveform Peaks in the Browser", "frontend/src/lib/waveform.ts", "typescript", waveformRaw.trim(), undefined, { frontend: WEB_FRONTENDS }),
+        codeBlock("Step 1: Compute 48 Normalized Waveform Peaks in Rust", "gpui/src/waveform.rs", "rust", gpuiWaveformRaw.trim(), undefined, { frontend: ["gpui"] }),
       ],
-      quiz: [quiz("Why precompute 48 waveform peak numbers on upload instead of decoding audio on every render?", ["Browsers only allow one AudioContext per website", "Storing ~48 floats lets threads render crisp waveforms instantly without downloading every audio file", "WAV files do not contain amplitude information", "CSS flexbox cannot style `<audio>` tags"], 1, "Precomputed peaks keep chat scrolling fast and bandwidth low—audio bytes load only when the user clicks Play.")],
+      quiz: [quiz("Why precompute 48 waveform peak numbers on upload instead of decoding audio on every render?", ["Audio decoders only allow one clip per session", "Storing ~48 floats lets threads render crisp waveforms instantly without downloading every audio file", "WAV files do not contain amplitude information", "Layouts cannot render more than 48 bars"], 1, "Precomputed peaks keep chat scrolling fast and bandwidth low—audio bytes load only when the user clicks Play.")],
     },
   ],
 };

@@ -1,5 +1,7 @@
 import type { ReactNode } from "react";
 import type { LabId, Lesson } from "@/data/types";
+import { matchesStack } from "@/data/curriculum";
+import { useStack, type StackSelection } from "@/context/StackContext";
 import { CodeBlock } from "./CodeBlock";
 import { AdaptiveCodeBlock } from "./AdaptiveCodeBlock";
 import { BeginnerCallout } from "./BeginnerCallout";
@@ -30,10 +32,15 @@ const LABS: Record<LabId, () => ReactNode> = {
 
 export const renderLab = (labId: LabId) => LABS[labId]();
 
-export function LessonRenderer({ lesson }: { lesson: Lesson }) {
+export function LessonRenderer({ lesson, stackOverride }: { lesson: Lesson; stackOverride?: StackSelection }) {
+  const { stack: currentStack } = useStack();
+  const stack = stackOverride ?? currentStack;
+  const visibleSections = lesson.sections.filter((s) => matchesStack(s.when, stack));
+  const visibleQuiz = lesson.quiz.filter((q) => matchesStack(q.when, stack));
+
   return (
     <div className="space-y-7">
-      {lesson.sections.map((section, idx) => {
+      {visibleSections.map((section, idx) => {
         if (section.type === "prose") {
           return (
             <section key={section.id} id={section.id} className="space-y-3 scroll-mt-24">
@@ -56,7 +63,7 @@ export function LessonRenderer({ lesson }: { lesson: Lesson }) {
             </div>
           );
         }
-        if (section.type === "adaptiveCode") return <AdaptiveCodeBlock key={idx} title={section.title} description={section.description} dimension={section.dimension} variants={section.variants} />;
+        if (section.type === "adaptiveCode") return <AdaptiveCodeBlock key={idx} title={section.title} description={section.description} dimension={section.dimension} variants={section.variants} stackOverride={stackOverride} />;
         if (section.type === "diagram") return <ArchitectureDiagram key={idx} diagramId={section.diagramId} title={section.title} caption={section.caption} />;
         if (section.type === "comparisonTable") {
           return (
@@ -108,7 +115,7 @@ export function LessonRenderer({ lesson }: { lesson: Lesson }) {
         </section>
       )}
 
-      <QuizCard lessonId={lesson.id} questions={lesson.quiz} />
+      <QuizCard key={`${lesson.id}-${stack.frontend}-${stack.backend}-${stack.database}`} lessonId={lesson.id} questions={visibleQuiz} />
     </div>
   );
 }

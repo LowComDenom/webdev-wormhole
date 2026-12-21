@@ -1,5 +1,5 @@
 import type { CurriculumModule } from "../types";
-import { callout, codeBlock, diagram, file, prose, quiz, table } from "./dsl";
+import { WEB_FRONTENDS, callout, codeBlock, diagram, file, prose, quiz, table } from "./dsl";
 
 export const module01: CurriculumModule = {
   id: "mod-01", number: 1, title: "Foundations: Architecture, TypeScript & Node.js", shortTitle: "Foundations",
@@ -14,7 +14,7 @@ export const module01: CurriculumModule = {
       relayFeatures: ["accounts", "profiles", "direct-messages", "group-chats", "media-upload", "group-search", "user-stats"],
       stackDimensions: ["frontend", "backend", "database"],
       walkthrough: {
-        buildGoal: "Initialize `relay/backend/` with `backend/package.json` and `backend/tsconfig.json`, and map out the deployment-ready `backend/`, `frontend/`, and optional `gpui/` folders we will populate step by step.",
+        buildGoal: "Initialize `relay/backend/` with `backend/package.json` and `backend/tsconfig.json`, and map out the deployment-ready project folders we will populate step by step.",
         milestoneAfter: "You have a strict TypeScript + ESM project scaffold ready for shared domain types in Lesson 1.2.",
         createdFiles: [
           file("backend/package.json", "Declares ESM mode, Wrangler/Vitest scripts, and Relay backend dependencies."),
@@ -25,14 +25,24 @@ export const module01: CurriculumModule = {
         prose("what-we-build", "What You Will Build: Relay (Step by Step)", [
           "Every lesson in WebDev Wormhole adds concrete files to one cohesive, production-shaped messaging app called **Relay**. Watch the **Relay Project Tree** grow from two config files here to a complete, tested, edge-deployed app by Lesson 10.1.",
           "Relay supports all seven core messaging features: user accounts (OAuth PKCE & Passkeys), customizable profiles, 1-on-1 direct messages, group chats for three or more people, image and audio uploads with waveform playback, live user statistics, and group-wide search across both message text and attachment content.",
-          "Relay is designed natively for **Cloudflare Workers**: our backend relies on Web Standard APIs (`Request`, `Response`, `URLPattern`, Web Crypto, `ReadableStream`) rather than Node-only globals—while still running smoothly on local Node.js 24/26 or the optional Express 5 path.",
+          "Every code sample, walkthrough file path, and lesson in this course adapts automatically to your active **Stack Path** in the top navigation bar.",
+        ]),
+        prose("workspace-layout-web", "Your Workspace Layout", [
+          "On your selected web stack, Relay splits cleanly into a backend API (`backend/`) and a browser client (`frontend/`):",
         ], [
-          "**`backend/migrations/` & `backend/src/db/`** — SQL schema migrations, queries, and optional Drizzle/Postgres adapters (Module 2).",
+          "**`backend/migrations/` & `backend/src/db/`** — SQL schema migrations, queries, and database adapters (Module 2).",
           "**`backend/src/shared/`** — Shared TypeScript types, Zod 4 validators, and search/tokenization logic (Modules 1, 8 & 10).",
           "**`backend/src/server/`** — HTTP router, REST routes, Durable Object WebSocket rooms, auth, and media streaming (Modules 3, 4, 6 & 9).",
-          "**`frontend/` & optional `gpui/`** — Standalone Vite + TypeScript + Tailwind v4 SPA (or native 120fps GPUI Rust desktop client) wired to `/api` and WebSockets (Modules 5–8).",
-          "Zero lock-in: switch between Raw SQLite, Drizzle ORM, or PostgreSQL—and between React 19, Svelte 5, SolidJS 2, Vue 3.6, Angular 22, or GPUI (Rust)—anytime via the Stack Path bar.",
-        ]),
+          "**`frontend/`** — Standalone Vite + TypeScript + Tailwind CSS v4 SPA wired to `/api` and WebSockets (Modules 5–8).",
+        ], { frontend: WEB_FRONTENDS }),
+        prose("workspace-layout-gpui", "Your Workspace Layout (Backend + Native GPUI Desktop)", [
+          "On the **GPUI (Rust)** track, Relay pairs our TypeScript/Cloudflare Workers backend (`backend/`) with a GPU-accelerated native desktop client (`gpui/`):",
+        ], [
+          "**`backend/migrations/` & `backend/src/db/`** — SQL schema migrations, queries, and database adapters (Module 2).",
+          "**`backend/src/shared/`** — Shared TypeScript types, Zod 4 validators, and search/tokenization logic (Modules 1, 8 & 10).",
+          "**`backend/src/server/`** — HTTP router, REST routes, Durable Object WebSocket rooms, auth, and media streaming (Modules 3, 4, 6 & 9).",
+          "**`gpui/`** — Native 120fps Rust desktop client built with Zed's GPUI crate connecting to your deployed Workers API over HTTPS/WebSockets (Modules 5–9).",
+        ], { frontend: ["gpui"] }),
         codeBlock("Step 1: Initialize Strict backend/tsconfig.json", "backend/tsconfig.json", "json", `{
   // Strict TypeScript settings shared across Relay's backend, shared logic, and tests
   "compilerOptions": {
@@ -54,7 +64,7 @@ export const module01: CurriculumModule = {
           ["Message Groups (3+)", "conversations (group), conversation_members", "Role-checked fan-out + Durable Object", "Group Sidebar & Roster"],
           ["User Statistics", "messages, attachments, conversation_members", "SQL CTEs & window functions", "Activity Charts & Metrics"],
           ["Image & Audio Media", "attachments + R2/local blob store", "Magic-byte sniff + HTTP 206 Range", "Lightbox & Waveform Player"],
-          ["Group-Wide Search", "search_index (FTS5) / tsvector + OCR/transcripts", "BM25 + fuzzy edit distance + weights", "Search Bar, Filters & Jump"],
+          ["Group-Wide Search", "Full-text search index + OCR/transcripts", "BM25 + fuzzy edit distance + weights", "Search Bar, Filters & Jump"],
         ]),
       ],
       quiz: [quiz(
@@ -177,8 +187,12 @@ export const createGroupJsonSchema = z.toJSONSchema(CreateGroupSchema);`),
       sections: [
         prose("what-is-node", "What Is Node.js?", [
           "**Node.js** is an open-source runtime that executes JavaScript and TypeScript outside the web browser—powering API servers, CLI tools, build pipelines, and local development servers. Under the hood, it pairs Chrome's **V8** JavaScript engine with **libuv**, an event-driven C library that handles thousands of concurrent network connections and file operations without spawning one OS thread per request.",
-          "Modern **Node.js 24 LTS & 26 Active LTS** include almost everything a fullstack developer used to install packages for: native TypeScript execution via type stripping (`node src/server.ts`), built-in `fetch` and Web Crypto (`crypto.subtle`), a built-in SQLite driver (`node:sqlite`), `.env` loading (`process.loadEnvFile()`), and the **Temporal** date/time API in Node 26. In Relay, Node powers our local tooling, tests, and optional Express 5 backend while sharing Web Standard code with Cloudflare Workers.",
-        ]),
+          "Modern **Node.js 24 LTS & 26 Active LTS** include almost everything a fullstack developer used to install packages for: native TypeScript execution via type stripping (`node src/server.ts`), built-in `fetch` and Web Crypto (`crypto.subtle`), a built-in SQLite driver (`node:sqlite`), `.env` loading (`process.loadEnvFile()`), and the **Temporal** date/time API in Node 26. In Relay, Node powers our local tooling, tests, and `wrangler dev` while sharing Web Standard code directly with Cloudflare Workers.",
+        ], undefined, { backend: ["none"] }),
+        prose("what-is-node-express", "What Is Node.js?", [
+          "**Node.js** is an open-source runtime that executes JavaScript and TypeScript outside the web browser—powering API servers, CLI tools, build pipelines, and local development servers. Under the hood, it pairs Chrome's **V8** JavaScript engine with **libuv**, an event-driven C library that handles thousands of concurrent network connections and file operations without spawning one OS thread per request.",
+          "Modern **Node.js 24 LTS & 26 Active LTS** include almost everything a fullstack developer used to install packages for: native TypeScript execution via type stripping (`node src/server.ts`), built-in `fetch` and Web Crypto (`crypto.subtle`), a built-in SQLite driver (`node:sqlite`), `.env` loading (`process.loadEnvFile()`), and the **Temporal** date/time API in Node 26. On your selected **Express 5** track, Node runs your local Express API server, tooling, and tests while sharing portable Web Standard helpers with edge deployments.",
+        ], undefined, { backend: ["express"] }),
         callout("beginner-node", "Node.js quick mental model", "Instead of blocking a thread while waiting for SQLite or an HTTP call to finish, Node registers the work with the OS and immediately moves on to the next incoming request—resuming your `async` function as soon as the result arrives.", { collapsible: true }),
         prose("esm-async-streams", "ESM Modules, `async`/`await`, Buffers & Streams", [
           "**ES Modules (ESM)** (`import`/`export`, enabled via `\"type\": \"module\"`) work identically across browsers, Node, and Workers—always prefix Node built-ins with `node:` (e.g., `node:fs`).",

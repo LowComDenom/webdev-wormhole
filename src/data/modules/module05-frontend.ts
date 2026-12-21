@@ -3,21 +3,22 @@ import frontendApiRaw from "../../../relay/frontend/src/lib/api.ts?raw";
 import viteConfigRaw from "../../../relay/frontend/vite.config.ts?raw";
 import gpuiCargoRaw from "../../../relay/gpui/Cargo.toml?raw";
 import gpuiApiRaw from "../../../relay/gpui/src/api.rs?raw";
+import gpuiAppRaw from "../../../relay/gpui/src/app.rs?raw";
 import gpuiMainRaw from "../../../relay/gpui/src/main.rs?raw";
 import gpuiThreadRaw from "../../../relay/gpui/src/components/thread_header.rs?raw";
 import gpuiProfileRaw from "../../../relay/gpui/src/components/profile_editor.rs?raw";
 import gpuiBarsRaw from "../../../relay/gpui/src/components/activity_bars.rs?raw";
-import { callout, codeBlock, file, prose, quiz, steps } from "./dsl";
+import { WEB_FRONTENDS, callout, codeBlock, file, prose, quiz, steps } from "./dsl";
 
 export const module05: CurriculumModule = {
   id: "mod-05", number: 5, title: "Modern UI: React, Svelte, Solid, Vue, Angular & GPUI (Rust)", shortTitle: "UI & Clients",
-  description: "Build Relay's interactive UI—optimistic threads, accessible profile forms, stats charts, typed API/WebSocket state management, Vite local dev, and a native GPUI (Rust) desktop client.",
+  description: "Build Relay's interactive UI—optimistic threads, accessible profile forms, stats charts, typed API/WebSocket state management, and local runner setup.",
   accent: "indigo", icon: "LayoutTemplate",
   lessons: [
     {
       id: "l-5-1", slug: "contemporary-reactivity-patterns", moduleId: "mod-05", number: "5.1",
       title: "Contemporary Component Patterns & Reactivity",
-      subtitle: "Build Relay's optimistic message thread across React 19, Svelte 5, SolidJS 2, Vue 3.6, Angular 22, and GPU-accelerated GPUI (Rust).",
+      subtitle: "Build Relay's optimistic message thread with modern unidirectional data flow and reactive state.",
       durationMinutes: 18, difficulty: "Intermediate",
       relayFeatures: ["direct-messages", "group-chats"], stackDimensions: ["frontend"], embeddedLab: "framework-comparator",
       walkthrough: {
@@ -27,15 +28,38 @@ export const module05: CurriculumModule = {
         createdFiles: [file("frontend/src/components/ThreadHeader.{uiExt}", "Chat message list, syncing indicator, and optimistic message composer.")],
       },
       sections: [
-        prose("reactivity-models", "Unidirectional Data Flow, VDOM vs. Signals, Optimistic UI & GPUI", [
-          "Modern UIs use **unidirectional data flow**: data flows *down* via props and user events flow *up* via callbacks. **React 19** pairs its Virtual DOM (Fiber) with the React Compiler, Actions, `useOptimistic`, and `<ViewTransition>`. **Signal frameworks**—**Svelte 5** (`$state`/`$derived`), **SolidJS 2** (`createSignal`/`createMemo`), **Vue 3.6** (Alien Signals + opt-in **Vapor Mode**), and **Angular 22** (zoneless default `OnPush`, `signal()`, `linkedSignal()`, and stable Signal Forms)—update exact DOM nodes without diffing whole trees.",
-          "**Optimistic UI** shows the sent bubble immediately at 0ms while the `POST` completes, rolling back cleanly on network failure. Always key list items with a stable database `id`. Notice we intentionally stick to **plain semantic HTML and minimal basic CSS** across Module 5 so you can focus purely on state and reactivity—in **Module 7** we will style every Relay component with Tailwind CSS v4, modern selectors, dark/light tokens, and custom animations.",
-          "On our **GPUI (Rust)** desktop track (`https://gpui.rs/`), views are Rust `Entity<T>` structs implementing `Render` that batch GPU quads directly at 120fps, running network work on `cx.background_executor()` and redrawing via `cx.notify()`.",
+        prose("reactivity-overview", "Unidirectional Data Flow & Optimistic UI", [
+          "Modern UIs rely on **unidirectional data flow**: state flows *down* from parent to child, and user interactions flow *up* through callbacks or events so you can always trace which component owns a piece of data.",
+          "**Optimistic UI** renders a sent message bubble immediately at 0ms while the `POST` request runs in the background, swapping in the confirmed database record on success or rolling back cleanly on failure. Always key list items with a stable database `id` rather than array index.",
         ]),
-        callout("info", "New to Rust & GPUI (gpui.rs)? 60-second primer", "**GPUI** is the hybrid GPU UI framework built for Zed. Views live in an **`Entity<T>`** arena and implement **`Render`** using chained `div()` builders (`.flex()`, `.p(px(16.0))`, `.bg(rgb(0x0f1228))`). Async HTTP/WebSocket work runs off the UI thread on **`cx.background_executor()`**, updating state through `this.update(&mut cx, ...)` + **`cx.notify()`**.", { collapsible: true }),
+        prose("reactivity-react", "Reactivity in React 19: Compiler, Transitions & `useOptimistic`", [
+          "**React 19** pairs its Fiber Virtual DOM with the **React Compiler** (automatic memoization without manual `useMemo`/`useCallback` clutter), **`useTransition`** for non-blocking async actions, and **`useOptimistic`** to layer temporary pending messages over confirmed state with automatic rollback.",
+          "Notice we intentionally stick to **plain semantic HTML and minimal inline CSS** across Module 5 so you can focus purely on React state and reactivity—in **Module 7** we will style every Relay component with Tailwind CSS v4, dark/light tokens, and custom animations.",
+        ], undefined, { frontend: ["react"] }),
+        prose("reactivity-svelte", "Reactivity in Svelte 5: Fine-Grained Runes", [
+          "**Svelte 5** compiles components into plain JavaScript powered by **Runes**: **`$props()`** declares inputs, **`$state()`** creates deeply reactive values, and **`$derived()`** computes cached values automatically without diffing a Virtual DOM.",
+          "Notice we intentionally stick to **plain semantic HTML and minimal inline CSS** across Module 5 so you can focus purely on Svelte reactivity—in **Module 7** we will style every Relay component with Tailwind CSS v4, dark/light tokens, and custom animations.",
+        ], undefined, { frontend: ["svelte"] }),
+        prose("reactivity-solid", "Reactivity in SolidJS 2: Signals & Zero-VDOM Updates", [
+          "**SolidJS 2** runs component functions *once* to create real DOM nodes and subscribes individual text/attribute bindings directly to **`createSignal()`** getters and **`createMemo()`** derivations—updating only the exact DOM node that changed with zero Virtual DOM overhead.",
+          "Notice we intentionally stick to **plain semantic HTML and minimal inline CSS** across Module 5 so you can focus purely on Solid signals—in **Module 7** we will style every Relay component with Tailwind CSS v4, dark/light tokens, and custom animations.",
+        ], undefined, { frontend: ["solid"] }),
+        prose("reactivity-vue", "Reactivity in Vue 3.6: Alien Signals & Vapor Mode", [
+          "**Vue 3.6** pairs **`<script setup lang=\"ts\">`**, **`ref()`**, and **`computed()`** with its ultra-fast Alien Signals reactivity core and opt-in **Vapor Mode** (`<script setup vapor lang=\"ts\">`) to compile templates into direct DOM updates.",
+          "Notice we intentionally stick to **plain semantic HTML and minimal inline CSS** across Module 5 so you can focus purely on Vue reactivity—in **Module 7** we will style every Relay component with Tailwind CSS v4, dark/light tokens, and custom animations.",
+        ], undefined, { frontend: ["vue"] }),
+        prose("reactivity-angular", "Reactivity in Angular 22: Zoneless Signals & `linkedSignal`", [
+          "**Angular 22** is standalone and `OnPush` by default, zoneless-ready, and built around signals: **`input()`** declares reactive props, **`linkedSignal()`** derives resettable local state from parent inputs, **`computed()`** caches derivations, and stable **Signal Forms** (`@angular/forms/signals`) bind inputs cleanly.",
+          "Notice we intentionally stick to **plain semantic HTML and minimal inline CSS** across Module 5 so you can focus purely on Angular signals—in **Module 7** we will style every Relay component with Tailwind CSS v4, dark/light tokens, and custom animations.",
+        ], undefined, { frontend: ["angular"] }),
+        prose("reactivity-gpui", "Reactivity in GPUI (Rust): Entities, `Render` & Background Executors", [
+          "On the **GPUI (Rust)** desktop track (`https://gpui.rs/`), views are Rust **`Entity<T>`** structs implementing the **`Render`** trait that emit batched GPU quads directly at 120fps—with zero browser engine or Electron runtime.",
+          "Async HTTP and WebSocket work runs off the UI thread on **`cx.background_executor()`**, updating entity state safely via `this.update(&mut cx, ...)` and triggering a frame redraw with **`cx.notify()`**.",
+        ], undefined, { frontend: ["gpui"] }),
+        callout("info", "New to Rust & GPUI (gpui.rs)? 60-second primer", "**GPUI** is the hybrid GPU UI framework built for Zed. Views live in an **`Entity<T>`** arena and implement **`Render`** using chained `div()` builders (`.flex()`, `.p(px(16.0))`, `.bg(rgb(0x0f1228))`). Async HTTP/WebSocket work runs off the UI thread on **`cx.background_executor()`**, updating state through `this.update(&mut cx, ...)` + **`cx.notify()`**.", { collapsible: true, when: { frontend: ["gpui"] } }),
         {
           type: "adaptiveCode", title: "Step 1: Build Relay's Optimistic Message Thread & Composer",
-          description: "Switch between all 6 UI tracks—web examples use bare semantic HTML & basic CSS (styled fully in Module 7).",
+          description: "Optimistic message thread and composer tailored to your active UI track.",
           dimension: "frontend",
           variants: {
             react: {
@@ -189,7 +213,7 @@ export class ThreadHeaderComponent {
     {
       id: "l-5-2", slug: "profiles-dms-groups-ui", moduleId: "mod-05", number: "5.2",
       title: "Building Profiles, DMs & 3+ Person Group Chats",
-      subtitle: "Build Relay's validated profile editor using controlled forms, two-way bindings, and Angular 22 Signal Forms.",
+      subtitle: "Build Relay's validated profile editor with reactive state, accessible inputs, and backend Zod 4 safety.",
       durationMinutes: 15, difficulty: "Intermediate",
       relayFeatures: ["profiles", "direct-messages", "group-chats"], stackDimensions: ["frontend"],
       walkthrough: {
@@ -199,11 +223,30 @@ export class ThreadHeaderComponent {
         createdFiles: [file("frontend/src/components/ProfileEditor.{uiExt}", "Validated user profile editor form synced to PATCH /api/profile.")],
       },
       sections: [
-        prose("profile-sync", "Controlled Forms, Accessible Inputs & Signal Forms", [
-          "Every profile form hydrates from `/api/me`, keeps fields bound to reactive state (controlled inputs, `bind:value`, `v-model`, or Angular 22 **`[formField]` Signal Forms**), disables submit while invalid/saving, and still relies on backend Zod 4 validation for security.",
-          "For **accessibility**, connect every input to a visible `<label>`, mark invalid fields with `aria-invalid`, and announce saves via `role='status'`. We keep styling strictly to basic form layout here and polish inputs, focus rings, and validation states with Tailwind CSS v4 in Module 7.",
-        ]),
-        callout("tip", "What Changed in Angular 22 (June 2026 Release)", "**Signal Forms** (`@angular/forms/signals`) and **`httpResource()`** are stable, **`OnPush` is default**, components are standalone without declaring `standalone: true`, `HttpClient` defaults to `fetch`, and `@Service()` replaces verbose `@Injectable({ providedIn: 'root' })`.", { collapsible: true }),
+        prose("profile-sync-react", "Controlled Forms & Accessible Validation in React 19", [
+          "Hydrate the form from `/api/me`, keep every field driven by React state (`value` + `onChange`), compute `valid` directly from `form.displayName` instead of duplicating error flags, and still rely on backend Zod 4 validation for security.",
+          "For **accessibility**, connect every input to a visible `<label>`, mark invalid fields with `aria-invalid`, and announce saves via `role='status'`. We keep layout styling minimal here and add Tailwind CSS v4 focus rings and validation states in Module 7.",
+        ], undefined, { frontend: ["react"] }),
+        prose("profile-sync-svelte", "Two-Way Form Bindings & `$derived` Validation in Svelte 5", [
+          "Hydrate a deeply reactive `$state` form object from `/api/me`, bind inputs cleanly with **`bind:value`**, derive `valid` with **`$derived()`**, disable submit while saving/invalid, and still rely on backend Zod 4 validation for security.",
+          "For **accessibility**, pair every input with a `<label>` and `aria-invalid`. We keep layout styling minimal here and upgrade to Tailwind CSS v4 focus rings and error borders in Module 7.",
+        ], undefined, { frontend: ["svelte"] }),
+        prose("profile-sync-solid", "Fine-Grained Store Forms in SolidJS 2", [
+          "Use **`createStore()`** from `solid-js/store` so typing into `displayName` updates only that single property without re-running sibling fields, while still relying on backend Zod 4 validation for security.",
+          "For **accessibility**, pair every input with a visible `<label>` and disable submit while `saving()` is true. We keep layout styling minimal here and polish focus rings with Tailwind CSS v4 in Module 7.",
+        ], undefined, { frontend: ["solid"] }),
+        prose("profile-sync-vue", "Reactive Form State & `v-model` in Vue 3.6", [
+          "Wrap the profile fields in **`reactive()`**, bind inputs with **`v-model`**, compute `valid` via **`computed()`**, and intercept form submission with `@submit.prevent` while still relying on backend Zod 4 validation for security.",
+          "For **accessibility**, wrap each input in a visible `<label>` and disable submit while `saving || !valid`. Module 7 upgrades this bare layout with Tailwind CSS v4 tokens and focus rings.",
+        ], undefined, { frontend: ["vue"] }),
+        prose("profile-sync-angular", "Signal Forms (`@angular/forms/signals`) in Angular 22", [
+          "Angular 22's stable **Signal Forms** replace legacy `FormBuilder` boilerplate: wrap a `linkedSignal()` model with `form(this.model, ...)`, attach declarative validators (`required`, `minLength`), bind inputs with **`[formField]`**, and read field state signals directly (`profileForm.displayName().touched()`, `profileForm().valid()`).",
+          "For **accessibility**, pair every input with a `<label>` and render validation messages inside `role='alert'`. Module 7 adds Tailwind CSS v4 focus rings and invalid borders.",
+        ], undefined, { frontend: ["angular"] }),
+        prose("profile-sync-gpui", "Synchronous Rust Validation & Background Saves in GPUI", [
+          "In GPUI, `ProfileEditor` stores typed `UpdateProfileBody` fields directly in Rust struct state, validates `display_name.trim().len() >= 2` synchronously before saving, and dispatches `PATCH /api/profile` on `cx.background_executor()` while backend Zod 4 enforces server-side integrity.",
+        ], undefined, { frontend: ["gpui"] }),
+        callout("tip", "What Changed in Angular 22 (June 2026 Release)", "**Signal Forms** (`@angular/forms/signals`) and **`httpResource()`** are stable, **`OnPush` is default**, components are standalone without declaring `standalone: true`, `HttpClient` defaults to `fetch`, and `@Service()` replaces verbose `@Injectable({ providedIn: 'root' })`.", { collapsible: true, when: { frontend: ["angular"] } }),
         {
           type: "adaptiveCode", title: "Step 1: Build Relay's Profile Editor Form", dimension: "frontend",
           variants: {
@@ -319,12 +362,12 @@ export class ProfileEditorComponent {
           },
         },
       ],
-      quiz: [quiz("When should you enforce display-name length checks?", ["Only in the browser UI", "Only inside SQL CHECK constraints", "On both the frontend (instant UX) AND the backend/database (security & integrity)", "Never—accept arbitrary strings"], 2, "Client validation gives instant UX feedback while backend/database validation protects integrity against direct API calls.")],
+      quiz: [quiz("When should you enforce display-name length checks?", ["Only in the client UI", "Only inside SQL CHECK constraints", "On both the client UI (instant UX) AND the backend/database (security & integrity)", "Never—accept arbitrary strings"], 2, "Client validation gives instant UX feedback while backend/database validation protects integrity against direct API calls.")],
     },
     {
       id: "l-5-3", slug: "user-stats-dashboard-ui", moduleId: "mod-05", number: "5.3",
       title: "Building the User Statistics & Data Dashboard",
-      subtitle: "Visualize Relay's SQL analytics with derived scaling, accessible bar charts, and declarative fetching (`httpResource()` in Angular 22).",
+      subtitle: "Visualize Relay's SQL analytics with derived scaling and zero-bloat accessible bar charts.",
       durationMinutes: 12, difficulty: "Intermediate",
       relayFeatures: ["user-stats"], stackDimensions: ["frontend"],
       walkthrough: {
@@ -334,10 +377,17 @@ export class ProfileEditorComponent {
         createdFiles: [file("frontend/src/components/ActivityBars.{uiExt}", "Accessible bar chart visualizing Relay's SQL activity analytics.")],
       },
       sections: [
-        prose("stats-ui", "Derived State, Declarative Fetching & Zero-Bloat Charts", [
+        prose("stats-ui-web", "Derived State & Zero-Bloat Accessible Bar Charts", [
           "**Never duplicate derived values in mutable state**: compute `max = Math.max(1, ...days.map(d => d.count))` directly from props/signals so empty datasets never divide by zero (`NaN%`).",
-          "Normalized percentage bar heights with `role='img'` and `aria-label` beat heavy 200 KB charting packages. On Angular 22, stable **`httpResource()`** fetches declaratively with loading/error signals and automatic request cancellation. Here we use only minimal inline flex/height CSS—Module 7 adds responsive cards, transitions, and animated loading skeletons.",
-        ]),
+          "Normalized percentage bar heights with `role='img'` and `aria-label` beat heavy 200 KB charting packages. Here we use only minimal inline flex/height CSS—Module 7 adds responsive cards, transitions, and animated loading skeletons.",
+        ], undefined, { frontend: ["react", "svelte", "solid", "vue"] }),
+        prose("stats-ui-angular", "Derived State, `httpResource()` & Zero-Bloat Charts in Angular 22", [
+          "**Never duplicate derived values in mutable state**: compute `max = computed(() => Math.max(1, ...this.days().map(d => d.count)))` directly from signals so empty datasets never divide by zero (`NaN%`).",
+          "Angular 22's stable **`httpResource()`** fetches `/api/conversations/:id/stats/daily` declaratively with built-in `isLoading()` and `error()` signals and automatic cancellation whenever `conversationId()` changes. Pairing normalized bar heights with `@let` and `role='img'` beats heavy 200 KB charting packages—Module 7 polishes the styling with Tailwind CSS v4.",
+        ], undefined, { frontend: ["angular"] }),
+        prose("stats-ui-gpui", "Derived Scaling & Proportional GPU Bar Rectangles in GPUI", [
+          "Compute `max_count = self.days.iter().map(|d| d.count).max().unwrap_or(1).max(1)` directly inside `Render::render()` so empty datasets never divide by zero, then size each bar rectangle proportionally in pixels (`px(pct * 120.0)`) on the GPU with zero third-party charting dependencies.",
+        ], undefined, { frontend: ["gpui"] }),
         {
           type: "adaptiveCode", title: "Step 1: Build Relay's Daily Activity Bar Chart", dimension: "frontend",
           variants: {
@@ -436,110 +486,310 @@ export class ActivityBarsComponent {
           },
         },
       ],
-      quiz: [quiz("Why guard `Math.max(1, ...values)` when scaling bar chart heights?", ["To prevent division by zero (`NaN%`) when all counts are 0", "Because CSS does not support percentages under 1%", "To make every bar equal height", "To satisfy TypeScript strict null checks on strings"], 0, "If a new user has zero messages across every day, dividing by 0 yields NaN, breaking inline heights.")],
+      quiz: [quiz("Why guard `max(1, ...values)` when scaling bar chart heights?", ["To prevent division by zero (`NaN`) when all counts are 0", "Because layouts reject heights under 1%", "To make every bar equal height", "To satisfy strict null checks on strings"], 0, "If a new user has zero messages across every day, dividing by 0 yields NaN, breaking proportional bar heights.")],
     },
     {
       id: "l-5-4", slug: "frontend-data-routing-a11y", moduleId: "mod-05", number: "5.4",
       title: "Data Fetching, Client Routing, WebSockets & Accessibility",
-      subtitle: "Wire Relay's frontend to the API with `AbortController` race-condition guards, cookie credentials, reconnecting WebSockets, and `aria-live` semantics.",
+      subtitle: "Wire Relay's client to the API and Durable Object WebSockets with stale-request cancellation, session cookies, and reconnection backoff.",
       durationMinutes: 15, difficulty: "Intermediate",
-      relayFeatures: ["direct-messages", "group-chats", "profiles", "user-stats"], stackDimensions: [],
+      relayFeatures: ["direct-messages", "group-chats", "profiles", "user-stats"], stackDimensions: ["frontend"],
       walkthrough: {
         previousRecap: "In Lessons 5.1–5.3 we built `ThreadHeader`, `ProfileEditor`, and `ActivityBars`.",
-        buildGoal: "Create `frontend/src/lib/api.ts` (typed Fetch + reconnecting WebSocket) and `frontend/src/App.tsx` (room switching, cleanup effects, and a11y landmarks).",
-        milestoneAfter: "Relay loads real conversations/stats, cancels stale fetches on rapid room switches, and reconnects dropped WebSockets automatically.",
+        buildGoal: "Create `frontend/src/lib/api.ts` (typed REST & WebSocket client) and `frontend/src/App.tsx` (room switching, subscription cleanup, and top-level shell).",
+        milestoneAfter: "Relay loads real conversations and stats, prevents stale-response races on rapid room switches, and streams live WebSocket updates.",
         createdFiles: [
-          file("frontend/src/lib/api.ts", "Typed API client with credentials: 'include', AbortController support, and reconnecting WebSocket."),
-          file("frontend/src/App.tsx", "Top-level Relay shell combining conversation routing, search, profile, and stats views."),
+          file("frontend/src/lib/api.ts", "Typed API client with session cookies, cancellation support, and WebSocket room connection."),
+          file("frontend/src/App.tsx", "Top-level Relay shell combining conversation switching, chat, profile, and stats views."),
         ],
       },
       sections: [
-        prose("fetching-lifecycle-a11y", "Async State, `AbortController`, WebSocket Backoff & Accessibility", [
+        prose("fetching-lifecycle-web", "Async State, `AbortController`, WebSocket Backoff & Accessibility", [
           "Model four explicit UI states (**loading**, **error**, **empty**, **data**) and pass **`credentials: 'include'`** on `fetch()` so browsers send Relay's `HttpOnly` session cookie. Pass **`AbortController.signal`** and abort inside effect cleanup to eliminate out-of-order race conditions when switching rooms quickly.",
           "Reconnect dropped WebSockets with **exponential backoff** (`500ms → 1s → 2s → ...`, capped at `10s`) rather than tight retry loops. Wrap chat feeds in **`aria-live='polite'`** and use semantic `<header>`, `<aside>`, and `<main>` landmarks.",
-        ]),
-        codeBlock("Step 1: Build Relay's Typed API & Reconnecting WebSocket Client", "frontend/src/lib/api.ts", "typescript", frontendApiRaw.trim()),
-        codeBlock("Step 2: Compose Relay's App Shell & Cleanup Effects", "frontend/src/App.tsx", "tsx", `import { useEffect, useState } from "react";
+        ], undefined, { frontend: WEB_FRONTENDS }),
+        prose("fetching-lifecycle-gpui", "Async REST, Cookie Jar & `cx.spawn` Room Switching in GPUI", [
+          "In GPUI, **`RelayClient`** wraps **`reqwest`** with `.cookie_store(true)` so Relay's `HttpOnly` `relay_session` cookie persists across HTTPS requests, and pairs with **`tokio-tungstenite`** for `wss://` Durable Object rooms.",
+          "Inside `RelayApp`, **`cx.spawn`** hands blocking/async network calls off to **`cx.background_executor()`** so the 120fps render loop never stalls, then reconciles typed DTOs back onto `Entity<ThreadHeader>` and `Entity<ActivityBars>` via **`WeakEntity::update`** + **`cx.notify()`**.",
+        ], undefined, { frontend: ["gpui"] }),
+        codeBlock("Step 1: Build Relay's Typed API & Reconnecting WebSocket Client", "frontend/src/lib/api.ts", "typescript", frontendApiRaw.trim(), undefined, { frontend: WEB_FRONTENDS }),
+        codeBlock("Step 1: Build Relay's HTTPS & WebSocket Client in Rust", "gpui/src/api.rs", "rust", gpuiApiRaw.trim(), undefined, { frontend: ["gpui"] }),
+        {
+          type: "adaptiveCode", title: "Step 2: Wire Room Fetching, WebSockets & Subscription Cleanup",
+          description: "Fetches thread history, subscribes to live Durable Object frames, and cleans up automatically when the active room changes.",
+          dimension: "frontend",
+          variants: {
+            react: {
+              label: "React 19", language: "tsx", filename: "frontend/src/App.tsx",
+              code: `// React 19: AbortController + WebSocket disconnect inside useEffect cleanup
+import { useEffect, useState } from "react";
 import { apiFetch, connectRoomSocket } from "./lib/api";
+interface Message { id: string; body: string }
 
 export function useConversationMessages(conversationId: string) {
-  const [messages, setMessages] = useState<Array<{ id: string; body: string }>>([]);
+  const [messages, setMessages] = useState<Message[]>([]);
   const [loading, setLoading] = useState(false);
+
   useEffect(() => {
     if (!conversationId) return;
     const ctrl = new AbortController(); // Cancels stale fetch if room switches mid-flight
     setLoading(true);
-    apiFetch<{ messages: Array<{ id: string; body: string }> }>(\`/api/conversations/\${encodeURIComponent(conversationId)}/messages\`, { signal: ctrl.signal })
-      .then((d) => setMessages(d.messages)).catch(() => {}).finally(() => { if (!ctrl.signal.aborted) setLoading(false); });
+    apiFetch<{ messages: Message[] }>(\`/api/conversations/\${encodeURIComponent(conversationId)}/messages\`, { signal: ctrl.signal })
+      .then((d) => setMessages(d.messages))
+      .catch(() => {})
+      .finally(() => { if (!ctrl.signal.aborted) setLoading(false); });
     const disconnect = connectRoomSocket(conversationId, (e) => {
-      if (e.type === "message") setMessages((p) => [...p, e.payload as { id: string; body: string }]);
+      if (e.type === "message") setMessages((p) => [...p, e.payload as Message]);
     });
     return () => { ctrl.abort(); disconnect(); };
   }, [conversationId]);
+
   return { messages, loading };
-}`),
+}`,
+            },
+            svelte: {
+              label: "Svelte 5", language: "svelte", filename: "frontend/src/App.svelte",
+              code: `<!-- Svelte 5: $effect automatically tracks conversationId and runs its returned cleanup -->
+<script lang="ts">
+  import { apiFetch, connectRoomSocket } from "./lib/api";
+  interface Message { id: string; body: string }
+  let { conversationId }: { conversationId: string } = $props();
+  let messages = $state<Message[]>([]), loading = $state(false);
+
+  $effect(() => {
+    if (!conversationId) return;
+    const ctrl = new AbortController(); // Aborts stale room fetches automatically
+    loading = true;
+    apiFetch<{ messages: Message[] }>(\`/api/conversations/\${encodeURIComponent(conversationId)}/messages\`, { signal: ctrl.signal })
+      .then((d) => { messages = d.messages; })
+      .catch(() => {})
+      .finally(() => { if (!ctrl.signal.aborted) loading = false; });
+    const disconnect = connectRoomSocket(conversationId, (e) => {
+      if (e.type === "message") messages.push(e.payload as Message);
+    });
+    return () => { ctrl.abort(); disconnect(); };
+  });
+</script>
+<main aria-live="polite">{#if loading}<p>Loading thread...</p>{:else}{#each messages as m (m.id)}<p>{m.body}</p>{/each}{/if}</main>`,
+            },
+            solid: {
+              label: "SolidJS 2", language: "tsx", filename: "frontend/src/App.tsx",
+              code: `// SolidJS 2: createEffect tracks conversationId() and runs onCleanup on every room switch
+import { createEffect, createSignal, onCleanup } from "solid-js";
+import { apiFetch, connectRoomSocket } from "./lib/api";
+interface Message { id: string; body: string }
+
+export function createConversationMessages(conversationId: () => string) {
+  const [messages, setMessages] = createSignal<Message[]>([]);
+  const [loading, setLoading] = createSignal(false);
+
+  createEffect(() => {
+    const id = conversationId();
+    if (!id) return;
+    const ctrl = new AbortController(); // Cancels stale fetch when id() changes
+    setLoading(true);
+    apiFetch<{ messages: Message[] }>(\`/api/conversations/\${encodeURIComponent(id)}/messages\`, { signal: ctrl.signal })
+      .then((d) => setMessages(d.messages))
+      .catch(() => {})
+      .finally(() => { if (!ctrl.signal.aborted) setLoading(false); });
+    const disconnect = connectRoomSocket(id, (e) => {
+      if (e.type === "message") setMessages((p) => [...p, e.payload as Message]);
+    });
+    onCleanup(() => { ctrl.abort(); disconnect(); });
+  });
+
+  return { messages, loading };
+}`,
+            },
+            vue: {
+              label: "Vue 3.6", language: "html", filename: "frontend/src/App.vue",
+              code: `<!-- Vue 3.6: watch() receives onCleanup to abort stale requests & close old sockets -->
+<script setup lang="ts">
+import { ref, watch } from "vue";
+import { apiFetch, connectRoomSocket } from "./lib/api";
+interface Message { id: string; body: string }
+const props = defineProps<{ conversationId: string }>();
+const messages = ref<Message[]>([]), loading = ref(false);
+
+watch(() => props.conversationId, (id, _prev, onCleanup) => {
+  if (!id) return;
+  const ctrl = new AbortController(); // Cancels previous room fetch automatically
+  loading.value = true;
+  apiFetch<{ messages: Message[] }>(\`/api/conversations/\${encodeURIComponent(id)}/messages\`, { signal: ctrl.signal })
+    .then((d) => { messages.value = d.messages; })
+    .catch(() => {})
+    .finally(() => { if (!ctrl.signal.aborted) loading.value = false; });
+  const disconnect = connectRoomSocket(id, (e) => {
+    if (e.type === "message") messages.value.push(e.payload as Message);
+  });
+  onCleanup(() => { ctrl.abort(); disconnect(); });
+}, { immediate: true });
+</script>
+<template><main aria-live="polite"><p v-if="loading">Loading...</p><p v-for="m in messages" :key="m.id">{{ m.body }}</p></main></template>`,
+            },
+            angular: {
+              label: "Angular 22", language: "typescript", filename: "frontend/src/app.component.ts",
+              note: "Uses stable `httpResource()` (auto-cancels stale HTTP calls) plus `effect(onCleanup)` for WebSocket teardown.",
+              code: `// Angular 22: httpResource auto-cancels in-flight fetches; effect(onCleanup) manages WebSocket lifecycle
+import { httpResource } from "@angular/common/http";
+import { Component, effect, input, linkedSignal } from "@angular/core";
+import { connectRoomSocket } from "./lib/api";
+interface Message { id: string; body: string }
+
+@Component({
+  selector: "app-relay-shell",
+  template: \`<main aria-live="polite">
+    @if (history.isLoading()) { <p>Loading thread...</p> }
+    @else { @for (m of messages(); track m.id) { <p>{{ m.body }}</p> } }
+  </main>\`,
+})
+export class RelayShellComponent {
+  conversationId = input.required<string>();
+  history = httpResource<{ messages: Message[] }>(() => \`/api/conversations/\${encodeURIComponent(this.conversationId())}/messages\`);
+  messages = linkedSignal<Message[]>(() => this.history.value()?.messages ?? []);
+
+  constructor() {
+    effect((onCleanup) => {
+      const disconnect = connectRoomSocket(this.conversationId(), (e) => {
+        if (e.type === "message") this.messages.update((p) => [...p, e.payload as Message]);
+      });
+      onCleanup(() => disconnect());
+    });
+  }
+}`,
+            },
+            gpui: { label: "GPUI (Rust)", language: "rust", filename: "gpui/src/app.rs", note: "Root GPUI `Render` shell coordinating rooms, background `reqwest` fetches, and child entities.", code: gpuiAppRaw.trim() },
+          },
+        },
       ],
-      quiz: [quiz("Why pass an `AbortController.signal` into `fetch()` when loading messages for a selected chat room?", ["To encrypt the JSON response body", "To cancel stale requests if the user switches rooms quickly so an older response cannot overwrite the newer room", "Because browsers disallow `fetch()` without a signal", "To disable WebSockets"], 1, "Aborting the previous fetch in cleanup eliminates out-of-order network race conditions and avoids memory leaks.")],
+      quiz: [
+        quiz("Why pass an `AbortController.signal` into `fetch()` when loading messages for a selected chat room?", ["To encrypt the JSON response body", "To cancel stale requests if the user switches rooms quickly so an older response cannot overwrite the newer room", "Because browsers disallow `fetch()` without a signal", "To disable WebSockets"], 1, "Aborting the previous fetch in cleanup eliminates out-of-order network race conditions and avoids memory leaks.", { frontend: WEB_FRONTENDS }),
+        quiz("Why does `RelayApp` pass a `WeakEntity` (`this.update(&mut cx, ...)`) into `cx.spawn` when fetching rooms on a background thread?", ["So the compiler skips type-checking the response", "So if the user closes the window before the HTTP request finishes, updating the entity becomes a safe no-op instead of crashing", "Because `reqwest` cannot parse JSON without weak pointers", "To disable TLS certificate verification"], 1, "`WeakEntity::update` safely checks whether the view entity is still alive on the UI thread before mutating state and calling `cx.notify()`.", { frontend: ["gpui"] }),
+      ],
     },
     {
       id: "l-5-5", slug: "frontend-local-dev", moduleId: "mod-05", number: "5.5",
-      title: "Running the Frontend Locally with Vite",
-      subtitle: "Configure Vite's HMR dev server, proxy `/api` and WebSockets to Wrangler on `:8787`, and handle `VITE_*` env vars safely.",
+      title: "Running the Frontend Locally with Dev Proxy & HMR",
+      subtitle: "Configure your local dev server with HMR, proxy `/api` and WebSockets to Wrangler on `:8787`, and handle public client env vars safely.",
       durationMinutes: 10, difficulty: "Beginner",
-      relayFeatures: ["accounts", "profiles", "direct-messages", "group-chats"], stackDimensions: [],
+      relayFeatures: ["accounts", "profiles", "direct-messages", "group-chats"], stackDimensions: ["frontend"],
+      when: { frontend: WEB_FRONTENDS },
       walkthrough: {
         previousRecap: "In Lesson 5.4 we wired Relay's frontend to the backend API and Durable Object WebSockets.",
         buildGoal: "Configure `frontend/package.json`, `frontend/tsconfig.json`, `frontend/vite.config.ts`, `frontend/index.html`, and `frontend/src/main.tsx` for local HMR development with zero CORS friction.",
-        milestoneAfter: "Relay's frontend and backend run side-by-side locally on `:5173` and `:8787` (production deployment is covered in Module 9).",
+        milestoneAfter: "Relay's frontend and backend run side-by-side locally with instant HMR and same-origin cookies (production deployment is covered in Module 9).",
         createdFiles: [
-          file("frontend/package.json", "Frontend Vite, React 19, and Tailwind CSS v4 dependencies and scripts."),
-          file("frontend/tsconfig.json", "Browser + Vite client TypeScript configuration for relay/frontend."),
-          file("frontend/vite.config.ts", "Vite config proxying /api and /auth (including WebSockets) to localhost:8787."),
+          file("frontend/package.json", "Frontend dependencies, Tailwind CSS v4, and dev/build scripts."),
+          file("frontend/tsconfig.json", "Browser client TypeScript configuration for relay/frontend."),
+          file("frontend/vite.config.ts", "Dev server config proxying /api and /auth (including WebSockets) to localhost:8787."),
           file("frontend/index.html", "SPA HTML shell mounting the frontend bundle into #root."),
-          file("frontend/src/main.tsx", "Frontend JavaScript entrypoint mounting <App /> and importing styles."),
+          file("frontend/src/main.tsx", "Frontend JavaScript entrypoint mounting the root component and importing styles."),
         ],
       },
       sections: [
         prose("vite-dev-proxy", "Running Locally: Vite HMR, Dev Proxying & `VITE_*` Env Vars", [
           "Run Wrangler in Terminal 1 (`:8787`) and **Vite** in Terminal 2 (`:5173`) for instant **HMR**. Configuring `server.proxy` in `frontend/vite.config.ts` forwards `/api` (with `ws: true`) and `/auth` to `:8787` so session cookies stay same-origin locally with zero CORS setup.",
           "**Security rule**: Vite embeds `import.meta.env.VITE_*` directly into public browser JS—use it strictly for public config like `VITE_API_BASE_URL`, **never** secrets.",
-        ]),
-        codeBlock("Step 1: Configure Vite's Dev Proxy in frontend/vite.config.ts", "frontend/vite.config.ts", "typescript", viteConfigRaw.trim()),
+        ], undefined, { frontend: ["react", "svelte", "solid", "vue"] }),
+        prose("angular-dev-proxy", "Running Locally: Angular CLI Dev Server & `proxy.conf.json`", [
+          "Run Wrangler in Terminal 1 (`:8787`) and **`ng serve --proxy-config proxy.conf.json`** in Terminal 2 (`:4200`). Proxying `/api` (with `\"ws\": true`) and `/auth` to `http://localhost:8787` keeps Relay's `HttpOnly` session cookies same-origin locally with zero CORS setup.",
+          "**Security rule**: Anything bundled into Angular environment files ships to every user's browser—keep OAuth client secrets strictly on the backend Worker.",
+        ], undefined, { frontend: ["angular"] }),
+        {
+          type: "adaptiveCode", title: "Step 1: Configure Local Dev Server Proxying to :8787",
+          description: "Forwards `/api`, WebSockets, and `/auth` cleanly to Wrangler on `localhost:8787`.",
+          dimension: "frontend",
+          variants: {
+            react: { label: "React 19", language: "typescript", filename: "frontend/vite.config.ts", code: viteConfigRaw.trim() },
+            svelte: {
+              label: "Svelte 5", language: "typescript", filename: "frontend/vite.config.ts",
+              code: `// Vite + Svelte 5 + Tailwind v4 dev proxy keeping /api and WebSockets same-origin locally
+import { defineConfig } from "vite";
+import { svelte } from "@sveltejs/vite-plugin-svelte";
+import tailwindcss from "@tailwindcss/vite";
+
+export default defineConfig({
+  plugins: [svelte(), tailwindcss()],
+  server: { port: 5173, proxy: { "/api": { target: "http://localhost:8787", changeOrigin: true, ws: true }, "/auth": { target: "http://localhost:8787", changeOrigin: true } } },
+});`,
+            },
+            solid: {
+              label: "SolidJS 2", language: "typescript", filename: "frontend/vite.config.ts",
+              code: `// Vite + SolidJS 2 + Tailwind v4 dev proxy keeping /api and WebSockets same-origin locally
+import { defineConfig } from "vite";
+import solidPlugin from "vite-plugin-solid";
+import tailwindcss from "@tailwindcss/vite";
+
+export default defineConfig({
+  plugins: [solidPlugin(), tailwindcss()],
+  server: { port: 5173, proxy: { "/api": { target: "http://localhost:8787", changeOrigin: true, ws: true }, "/auth": { target: "http://localhost:8787", changeOrigin: true } } },
+});`,
+            },
+            vue: {
+              label: "Vue 3.6", language: "typescript", filename: "frontend/vite.config.ts",
+              code: `// Vite + Vue 3.6 + Tailwind v4 dev proxy keeping /api and WebSockets same-origin locally
+import { defineConfig } from "vite";
+import vue from "@vitejs/plugin-vue";
+import tailwindcss from "@tailwindcss/vite";
+
+export default defineConfig({
+  plugins: [vue(), tailwindcss()],
+  server: { port: 5173, proxy: { "/api": { target: "http://localhost:8787", changeOrigin: true, ws: true }, "/auth": { target: "http://localhost:8787", changeOrigin: true } } },
+});`,
+            },
+            angular: {
+              label: "Angular 22", language: "json", filename: "frontend/proxy.conf.json",
+              note: "Start Angular 22 locally with `ng serve --proxy-config proxy.conf.json`.",
+              code: `{
+  // Forward /api (including Durable Object WebSockets) and /auth to Wrangler on :8787
+  "/api": { "target": "http://localhost:8787", "secure": false, "changeOrigin": true, "ws": true },
+  "/auth": { "target": "http://localhost:8787", "secure": false, "changeOrigin": true }
+}`,
+            },
+            gpui: {
+              label: "GPUI (Rust)", language: "bash", filename: "gpui/.env.example",
+              code: `# Native GPUI connects directly to your local Wrangler server without a browser dev proxy
+RELAY_API_URL=http://localhost:8787`,
+            },
+          },
+        },
         steps("Run Relay Frontend & Backend Together Locally", [
           { title: "Terminal 1: Start Relay Backend on :8787", detail: "Boot Wrangler Miniflare with your local D1 database.", command: "cd relay/backend && npm install && npm run db:migrate:local && npm run dev" },
-          { title: "Terminal 2: Start Vite Frontend Dev Server on :5173", detail: "Launch Vite with instant HMR and `/api` + WebSocket proxying.", command: "cd relay/frontend && npm install && npm run dev" },
+          { title: "Terminal 2: Start Frontend Dev Server", detail: "Launch the local HMR dev server with `/api` + WebSocket proxying.", command: "cd relay/frontend && npm install && npm run dev" },
           { title: "Verify Type Safety Locally", detail: "Typecheck `frontend/src/` while iterating (production bundling & deploy live in Module 9).", command: "cd relay/frontend && npm run typecheck" },
         ]),
       ],
-      quiz: [quiz("Why should you NEVER store `GITHUB_CLIENT_SECRET` inside a `VITE_GITHUB_SECRET` frontend env variable?", ["Vite ignores variables starting with VITE_", "Vite embeds `VITE_*` values verbatim into the public browser JavaScript bundle where anyone can read them", "GitHub rejects uppercase environment variable names", "Cookies stop working when `VITE_` variables exist"], 1, "Anything prefixed with `VITE_` is compiled into client-side JS shipped to every user's browser. Secrets must stay on the backend.")],
+      quiz: [quiz("Why should you NEVER place `GITHUB_CLIENT_SECRET` inside a client-side environment variable?", ["Build tools refuse to compile uppercase names", "Frontend build tools embed public client env values verbatim into browser JavaScript where anyone can read them", "GitHub rejects browser HTTP headers", "Cookies stop working when client env variables exist"], 1, "Any value embedded in the frontend bundle ships to every user's browser. Secrets must remain strictly on the backend.")],
     },
     {
       id: "l-5-6", slug: "gpui-rust-client", moduleId: "mod-05", number: "5.6",
-      title: "Native Desktop Track: GPUI (Rust) Client for Deployed Relay",
-      subtitle: "Build a GPU-accelerated Rust desktop client with GPUI (`gpui.rs`), `reqwest` session cookies, and `wss://` Durable Object WebSockets connected to deployed Relay.",
+      title: "Native Desktop Runner: GPUI (Rust) Crate & Window Setup",
+      subtitle: "Configure `gpui/Cargo.toml`, launch the native GPUI `Application` window, and connect over HTTPS + `wss://` to local or deployed Relay.",
       durationMinutes: 18, difficulty: "Advanced",
       relayFeatures: ["accounts", "profiles", "direct-messages", "group-chats", "user-stats"], stackDimensions: ["frontend"],
+      when: { frontend: ["gpui"] },
       walkthrough: {
-        previousRecap: "In Lessons 5.1–5.5 we built Relay's web UI and Vite local dev server—now we add the optional native Rust desktop track using GPUI.",
-        buildGoal: "Create the standalone `gpui/` Rust crate (`Cargo.toml`, `.env.example`, `src/api.rs`, `src/app.rs`, `src/theme.rs`, `src/main.rs`) connecting over HTTPS + `wss://` to any local or deployed Relay Workers backend.",
-        milestoneAfter: "You have a native 120fps GPUI Rust client that authenticates, loads rooms, sends messages, edits profiles, views stats, and joins Durable Object WebSockets.",
+        previousRecap: "In Lessons 5.1–5.4 we built Relay's GPUI components, HTTPS/WebSocket client (`gpui/src/api.rs`), and root app view (`gpui/src/app.rs`).",
+        buildGoal: "Configure the standalone `gpui/` Rust crate (`Cargo.toml`, `.env.example`, `src/theme.rs`, `src/main.rs`) and launch the native 120fps desktop window against local or deployed Relay.",
+        milestoneAfter: "You have a runnable native 120fps GPUI Rust desktop client that authenticates, loads rooms, sends messages, edits profiles, views stats, and joins Durable Object WebSockets.",
         createdFiles: [
           file("gpui/Cargo.toml", "Rust 2024 crate manifest declaring gpui, reqwest, tokio-tungstenite, serde, and dotenvy."),
           file("gpui/.env.example", "Documents RELAY_API_URL pointing to localhost:8787 or your deployed workers.dev origin."),
-          file("gpui/src/api.rs", "Typed HTTPS REST client (with cookie jar) and wss:// WebSocket connector for Relay."),
-          file("gpui/src/app.rs", "Root GPUI Render view wiring rooms, optimistic chat, profile, and stats views."),
           file("gpui/src/theme.rs", "Celestial nebula & starlight RGB palette constants for GPUI views."),
           file("gpui/src/main.rs", "Desktop entrypoint launching Application::new().run() and opening the Relay window."),
         ],
+        modifiedFiles: [
+          file("gpui/src/api.rs", "Connects reqwest cookie jar & tokio-tungstenite to RELAY_API_URL."),
+          file("gpui/src/app.rs", "Mounts RelayApp inside the root GPUI Window."),
+        ],
       },
       sections: [
-        prose("gpui-architecture", "Connecting a Native GPUI (Rust) Client to Deployed Relay", [
-          "Because Relay exposes clean JSON REST endpoints (`/api/*`) and standard WebSockets (`/api/ws/:roomId`), the exact same Cloudflare Worker serves a **native 120fps Rust desktop client** built with **GPUI (`https://gpui.rs/`)**—with zero browser engine or Electron overhead.",
-          "Three crates power the bridge: **`reqwest`** (`rustls-tls` + `cookie_store`) retains Relay's `HttpOnly` `relay_session` cookie across HTTPS calls; **`tokio-tungstenite`** streams `wss://<worker>.workers.dev/api/ws/:roomId` rooms; and GPUI's **`cx.background_executor()`** keeps all I/O off the UI thread, handing typed `serde` DTOs back via `WeakEntity::update` + `cx.notify()`.",
+        prose("gpui-architecture", "Packaging & Launching the Native GPUI (Rust) Desktop Client", [
+          "Because Relay exposes clean JSON REST endpoints (`/api/*`) and standard WebSockets (`/api/ws/:roomId`), the exact same Cloudflare Worker serves our **native 120fps Rust desktop client** built with **GPUI (`https://gpui.rs/`)**—with zero browser engine or Electron overhead.",
+          "Three crates power the bridge: **`reqwest`** (`rustls-tls` + `cookie_store`) retains Relay's `HttpOnly` `relay_session` cookie across HTTPS calls; **`tokio-tungstenite`** streams `wss://<worker>.workers.dev/api/ws/:roomId` rooms; and **`dotenvy`** reads `RELAY_API_URL` from `gpui/.env` at startup.",
         ]),
         codeBlock("Step 1: Configure the GPUI Crate in gpui/Cargo.toml", "gpui/Cargo.toml", "toml", gpuiCargoRaw.trim()),
-        codeBlock("Step 2: Build the HTTPS & WebSocket Client in gpui/src/api.rs", "gpui/src/api.rs", "rust", gpuiApiRaw.trim()),
-        codeBlock("Step 3: Launch the Native GPUI Window in gpui/src/main.rs", "gpui/src/main.rs", "rust", gpuiMainRaw.trim()),
+        codeBlock("Step 2: Launch the Native GPUI Window in gpui/src/main.rs", "gpui/src/main.rs", "rust", gpuiMainRaw.trim()),
         steps("Run the GPUI Client Against Local or Deployed Relay", [
           { title: "Install Rust Stable Toolchain", detail: "GPUI uses Rust Edition 2024—verify `rustc --version` is up to date.", command: "rustup update stable" },
           { title: "Connect to Local Wrangler (:8787)", detail: "Run the native window against `relay/backend` locally.", command: "cd relay/gpui && RELAY_API_URL=http://localhost:8787 cargo run" },

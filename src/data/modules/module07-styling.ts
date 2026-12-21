@@ -1,36 +1,42 @@
 import type { CurriculumModule } from "../types";
-import { codeBlock, file, prose, quiz, table } from "./dsl";
+import gpuiThemeRaw from "../../../relay/gpui/src/theme.rs?raw";
+import { WEB_FRONTENDS, codeBlock, file, prose, quiz, table } from "./dsl";
 
 export const module07: CurriculumModule = {
   id: "mod-07", number: 7, title: "Tailwind CSS & Complex Motion Systems From Scratch", shortTitle: "Styling & Motion",
-  description: "Transform Relay's bare Module 5 components into a polished dark/light UI using Tailwind CSS v4 semantic tokens, responsive layouts, @container queries, :has()/group/peer selectors, OKLCH glass surfaces, and hand-crafted GPU animations.",
+  description: "Transform Relay's bare Module 5 components into a polished UI using semantic design tokens, responsive layouts, modern CSS selectors, and hand-crafted GPU animations.",
   accent: "indigo", icon: "Sparkles",
   lessons: [
     {
       id: "l-7-1", slug: "tailwind-design-tokens", moduleId: "mod-07", number: "7.1",
-      title: "Tailwind CSS v4 Fundamentals, Tokens & Responsive Styling",
-      subtitle: "Learn what Tailwind CSS is, configure semantic light/dark design tokens via `@theme inline`, and style Relay's bare Module 5 components.",
+      title: "Design Tokens, Utility Styling & Responsive Layouts",
+      subtitle: "Configure semantic design tokens and upgrade Relay's bare Module 5 components with polished spacing, focus states, and responsive layouts.",
       durationMinutes: 14, difficulty: "Beginner",
-      relayFeatures: ["profiles", "direct-messages", "group-chats", "user-stats"], stackDimensions: [],
+      relayFeatures: ["profiles", "direct-messages", "group-chats", "user-stats"], stackDimensions: ["frontend"],
       walkthrough: {
-        previousRecap: "In Modules 5–6 we built Relay's UI components with plain HTML/minimal CSS and wired up media uploads and waveforms—now we bring the interface to life with Tailwind CSS v4.",
-        buildGoal: "Create `frontend/src/index.css` with Tailwind v4 semantic light/dark tokens and upgrade Relay's bare `ProfileEditor`, `ActivityBars`, and `App` shell with responsive layout, accessible focus rings, and loading skeletons.",
-        milestoneAfter: "Relay switches seamlessly between dark and light themes with zero hardcoded colors and responsive multi-pane layouts.",
-        createdFiles: [file("frontend/src/index.css", "Tailwind v4 entry, semantic color tokens, dark variant, and OKLCH glass surface.")],
+        previousRecap: "In Modules 5–6 we built Relay's core UI components and wired up media uploads and waveforms—now we bring the interface to life with a unified design system.",
+        buildGoal: "Define Relay's semantic design tokens (`frontend/src/index.css`) and upgrade `ProfileEditor` and `ActivityBars` with polished spacing, focus states, and theme consistency.",
+        milestoneAfter: "Relay renders a cohesive, theme-token-driven interface with zero scattered hardcoded colors.",
+        createdFiles: [file("frontend/src/index.css", "Tailwind v4 entry, semantic color tokens, dark variant, and OKLCH glass surface.", { frontend: WEB_FRONTENDS })],
         modifiedFiles: [
-          file("frontend/src/components/ProfileEditor.{uiExt}", "Adds Tailwind spacing, focus rings, aria-invalid states, and dark-mode contrast."),
-          file("frontend/src/components/ActivityBars.{uiExt}", "Adds responsive card framing, rounded bars, smooth height transitions, and pulse skeletons."),
+          file("frontend/src/components/ProfileEditor.{uiExt}", "Adds semantic tokens, focus rings, validation states, and contrast.", { frontend: WEB_FRONTENDS }),
+          file("frontend/src/components/ActivityBars.{uiExt}", "Adds responsive card framing, rounded bars, smooth height transitions, and pulse skeletons.", { frontend: WEB_FRONTENDS }),
+          file("gpui/src/theme.rs", "Centralizes nebula and starlight Rgba palette tokens shared across every GPUI view.", { frontend: ["gpui"] }),
         ],
       },
       sections: [
         prose("what-is-tailwind", "What Is Tailwind CSS?", [
           "**Tailwind CSS** is a utility-first CSS framework. Instead of inventing hundreds of custom class names (`.chat-sidebar-header-v2`) across scattered stylesheets, you compose small, single-purpose utility classes directly in your markup (`flex`, `gap-3`, `rounded-xl`, `px-4`, `text-sm`) that map 1-to-1 to a consistent design scale.",
           "Tailwind runs strictly at **build time** (zero runtime JavaScript overhead) and automatically tree-shakes every unused class so production bundles stay tiny (~10 KB gzipped). In **Tailwind CSS v4**, the old `tailwind.config.js` file is gone: everything lives natively in CSS via `@import \"tailwindcss\";` and `@theme inline`.",
-        ]),
+        ], undefined, { frontend: WEB_FRONTENDS }),
         prose("tailwind-v4-tokens", "Semantic Design Tokens, Responsive Grids & Accessible Form States", [
           "Define **semantic CSS variables** (`--background`, `--card`, `--border`, `--primary`, `--muted-foreground`) in `:root` and `.dark`, then register them inside `@theme inline`. Now `bg-card` and `border-border` flip automatically when `.dark` toggles on `<html>`.",
           "With Tailwind v4 active, we replace the bare inline styles from Module 5 across Relay: responsive split panes (`grid gap-4 md:grid-cols-[240px_1fr]`), keyboard focus outlines (`focus-visible:ring-2`), validation states (`aria-[invalid=true]:border-rose-500`), screen-reader-only labels (`sr-only`), and `animate-pulse` loading skeletons.",
-        ]),
+        ], undefined, { frontend: WEB_FRONTENDS }),
+        prose("gpui-design-tokens", "Design Tokens & Tailwind-Inspired Flexbox Styling in GPUI (Rust)", [
+          "GPUI borrows Tailwind's ergonomic utility-builder philosophy directly in Rust—without CSS files or a browser DOM. Every `div()` chains Taffy Flexbox and GPU draw methods like `.flex()`, `.gap(px(12.0))`, `.px(px(14.0))`, `.rounded(px(10.0))`, `.border_1()`, and `.bg(theme::surface_glass())`.",
+          "Instead of scattering raw `rgb(0x...)` hex codes across `ThreadHeader`, `ProfileEditor`, and `ActivityBars`, centralize semantic `Rgba` helper functions inside **`gpui/src/theme.rs`** (`bg_space()`, `surface_glass()`, `border_astral()`, `accent_violet()`) so updating Relay's visual palette changes the entire native desktop app from one module.",
+        ], undefined, { frontend: ["gpui"] }),
         codeBlock("Step 1: Define Relay's Tailwind v4 Tokens in frontend/src/index.css", "frontend/src/index.css", "css", `/* Tailwind CSS v4: single-line import + class-based dark variant (no tailwind.config.js) */
 @import "tailwindcss";
 @import "./styles/motion.css";
@@ -54,8 +60,15 @@ export const module07: CurriculumModule = {
   --background: #0b1120; --foreground: #f8fafc; --card: #111a2e;
   --primary: #6366f1; --primary-foreground: #ffffff;
   --muted: #1e293b; --muted-foreground: #94a3b8; --border: #1e293b;
-}`),
-        codeBlock("Step 2: Upgrade Module 5's Bare ProfileEditor & ActivityBars with Tailwind v4", "frontend/src/components/ProfileEditor.tsx", "tsx", `// Replacing Module 5's bare inline styles with semantic tokens, focus rings & aria-invalid states
+}`, undefined, { frontend: WEB_FRONTENDS }),
+        {
+          type: "adaptiveCode", title: "Step 2: Apply Semantic Design Tokens to Relay's Components",
+          description: "Upgrades Module 5's bare components with semantic tokens, focus rings, and consistent spacing.",
+          dimension: "frontend",
+          variants: {
+            react: {
+              label: "React 19", language: "tsx", filename: "frontend/src/components/ProfileEditor.tsx",
+              code: `// Replacing Module 5's bare inline styles with Tailwind v4 semantic tokens & focus rings
 export function StyledProfileField({ id, label, value, invalid, onChange }: {
   id: string; label: string; value: string; invalid?: boolean; onChange: (v: string) => void;
 }) {
@@ -63,34 +76,114 @@ export function StyledProfileField({ id, label, value, invalid, onChange }: {
     <div className="space-y-1">
       <label htmlFor={id} className="text-xs font-semibold text-foreground">{label}</label>
       <input
-        id={id}
-        value={value}
-        aria-invalid={invalid}
-        onChange={(e) => onChange(e.target.value)}
+        id={id} value={value} aria-invalid={invalid} onChange={(e) => onChange(e.target.value)}
         className="w-full rounded-lg border border-border bg-background px-3 py-1.5 text-sm outline-none focus-visible:ring-2 focus-visible:ring-primary aria-[invalid=true]:border-rose-500"
       />
     </div>
   );
 }
 
-// Upgraded ActivityBars skeleton + responsive bar transitions (replacing plain <p>Loading...</p>)
+// Upgraded ActivityBars loading skeleton replacing plain <p>Loading...</p>
 export function ActivityBarSkeleton() {
   return <div className="h-36 rounded-xl border border-border bg-muted animate-pulse" aria-busy="true" />;
-}`),
+}`,
+            },
+            svelte: {
+              label: "Svelte 5", language: "svelte", filename: "frontend/src/components/ProfileEditor.svelte",
+              code: `<!-- Svelte 5 styled field using Tailwind v4 semantic tokens & aria-[invalid=true] -->
+<script lang="ts">
+  let { id, label, value = $bindable(""), invalid = false }: { id: string; label: string; value: string; invalid?: boolean } = $props();
+</script>
+<div class="space-y-1">
+  <label for={id} class="text-xs font-semibold text-foreground">{label}</label>
+  <input
+    {id} bind:value aria-invalid={invalid}
+    class="w-full rounded-lg border border-border bg-background px-3 py-1.5 text-sm outline-none focus-visible:ring-2 focus-visible:ring-primary aria-[invalid=true]:border-rose-500"
+  />
+</div>`,
+            },
+            solid: {
+              label: "SolidJS 2", language: "tsx", filename: "frontend/src/components/ProfileEditor.tsx",
+              code: `// SolidJS 2 uses standard HTML \`class\` and \`for\` attributes with Tailwind v4 tokens
+export function StyledProfileField(props: {
+  id: string; label: string; value: string; invalid?: boolean; onChange: (v: string) => void;
+}) {
+  return (
+    <div class="space-y-1">
+      <label for={props.id} class="text-xs font-semibold text-foreground">{props.label}</label>
+      <input
+        id={props.id} value={props.value} aria-invalid={props.invalid} onInput={(e) => props.onChange(e.currentTarget.value)}
+        class="w-full rounded-lg border border-border bg-background px-3 py-1.5 text-sm outline-none focus-visible:ring-2 focus-visible:ring-primary aria-[invalid=true]:border-rose-500"
+      />
+    </div>
+  );
+}`,
+            },
+            vue: {
+              label: "Vue 3.6", language: "html", filename: "frontend/src/components/ProfileEditor.vue",
+              code: `<!-- Vue 3.6 styled profile field with Tailwind v4 semantic tokens & v-model -->
+<script setup lang="ts">
+defineProps<{ id: string; label: string; invalid?: boolean }>();
+const model = defineModel<string>({ default: "" });
+</script>
+<template>
+  <div class="space-y-1">
+    <label :for="id" class="text-xs font-semibold text-foreground">{{ label }}</label>
+    <input
+      :id="id" v-model="model" :aria-invalid="invalid"
+      class="w-full rounded-lg border border-border bg-background px-3 py-1.5 text-sm outline-none focus-visible:ring-2 focus-visible:ring-primary aria-[invalid=true]:border-rose-500"
+    />
+  </div>
+</template>`,
+            },
+            angular: {
+              label: "Angular 22", language: "typescript", filename: "frontend/src/components/profile-editor.component.ts",
+              code: `// Angular 22 styled field using signal inputs/outputs + Tailwind v4 semantic tokens
+import { Component, input, output } from "@angular/core";
+
+@Component({
+  selector: "app-styled-profile-field",
+  template: \`<div class="space-y-1">
+    <label [for]="id()" class="text-xs font-semibold text-foreground">{{ label() }}</label>
+    <input
+      [id]="id()" [value]="value()" [attr.aria-invalid]="invalid()"
+      (input)="valueChange.emit($any($event.target).value)"
+      class="w-full rounded-lg border border-border bg-background px-3 py-1.5 text-sm outline-none focus-visible:ring-2 focus-visible:ring-primary aria-[invalid=true]:border-rose-500"
+    />
+  </div>\`,
+})
+export class StyledProfileFieldComponent {
+  id = input.required<string>(); label = input.required<string>();
+  value = input(""); invalid = input(false);
+  valueChange = output<string>();
+}`,
+            },
+            gpui: { label: "GPUI (Rust)", language: "rust", filename: "gpui/src/theme.rs", note: "Semantic Rgba palette tokens imported by every GPUI `Render` view.", code: gpuiThemeRaw.trim() },
+          },
+        },
       ],
-      quiz: [quiz("Why register `--background` and `--card` inside Tailwind v4's `@theme inline` instead of hardcoding `bg-slate-900` on every component?", [
-        "Because Tailwind v4 removed palette colors like slate",
-        "Semantic tokens let one `.dark` class toggle restyle the entire app cleanly with zero component edits",
-        "Hardcoded colors break SQLite queries",
-        "`@theme inline` loads Google Fonts automatically",
-      ], 1, "Semantic design tokens decouple components from fixed palettes so light/dark mode and theme updates happen in one CSS file.")],
+      quiz: [
+        quiz("Why register `--background` and `--card` inside Tailwind v4's `@theme inline` instead of hardcoding `bg-slate-900` on every component?", [
+          "Because Tailwind v4 removed palette colors like slate",
+          "Semantic tokens let one `.dark` class toggle restyle the entire app cleanly with zero component edits",
+          "Hardcoded colors break database queries",
+          "`@theme inline` loads Google Fonts automatically",
+        ], 1, "Semantic design tokens decouple components from fixed palettes so light/dark mode and theme updates happen in one CSS file.", { frontend: WEB_FRONTENDS }),
+        quiz("Why centralize `Rgba` helper functions inside `gpui/src/theme.rs` instead of writing `rgb(0x0f1228)` inside every `Render::render()` method?", [
+          "Rust forbids hex literals in more than one file",
+          "Semantic palette helpers let you adjust Relay's colors across every GPUI view from a single module with zero duplication",
+          "GPUI refuses to compile without a file named `theme.rs`",
+          "It automatically converts Rust structs into CSS stylesheets",
+        ], 1, "Centralized semantic tokens keep native GPUI views visually cohesive and trivial to re-theme.", { frontend: ["gpui"] }),
+      ],
     },
     {
       id: "l-7-2", slug: "advanced-css-selectors-surfaces", moduleId: "mod-07", number: "7.2",
       title: "Advanced Modern CSS: @container, :has(), group/peer & OKLCH",
       subtitle: "Master component-scoped `@container` queries, zero-JS `:has()` and `group`/`peer` selectors, perceptual OKLCH color mixing, glassmorphism, and overflow guards.",
       durationMinutes: 14, difficulty: "Intermediate",
-      relayFeatures: ["direct-messages", "group-chats", "media-upload"], stackDimensions: [],
+      relayFeatures: ["direct-messages", "group-chats", "media-upload"], stackDimensions: ["frontend"],
+      when: { frontend: WEB_FRONTENDS },
       walkthrough: {
         previousRecap: "In Lesson 7.1 we configured Tailwind CSS v4 semantic tokens and styled Relay's forms and stats.",
         buildGoal: "Apply modern CSS layout and state techniques—`@container` queries, `:has()`, `group-hover:`, `peer-focus:`, `color-mix(in oklch, ...)`, and `min-w-0` overflow guards—to Relay's chat rows, attachment cards, and group pickers.",
@@ -104,27 +197,29 @@ export function ActivityBarSkeleton() {
       sections: [
         prose("modern-css-selectors", "Container Queries (`@container`), `:has()`, `group`/`peer` & Overflow Guards", [
           "Viewport breakpoints (`md:flex-row`) measure the entire browser window—breaking whenever an attachment card or audio player sits inside a narrow drawer on a wide desktop monitor. **`@container` queries** (`@container` on the parent, `@md:flex-row` on the child) adapt strictly to the component's *own* parent width.",
-          "Modern CSS selectors also replace boilerplate React/Vue UI state with zero-JS styles: **`group-hover:`** reveals message reply/copy buttons when hovering a row, **`peer-focus:`** highlights a sibling label or icon when its input is focused, and the parent selector **`:has()`** (`has-[:checked]:border-primary has-[:checked]:bg-primary/10`) highlights a member-picker row whenever its nested checkbox is checked.",
+          "Modern CSS selectors also replace boilerplate UI state with zero-JS styles: **`group-hover:`** reveals message reply/copy buttons when hovering a row, **`peer-focus:`** highlights a sibling label or icon when its input is focused, and the parent selector **`:has()`** (`has-[:checked]:border-primary has-[:checked]:bg-primary/10`) highlights a member-picker row whenever its nested checkbox is checked.",
           "Two subtle CSS layout rules prevent elements from ever popping out of bordered cards: always put **`min-w-0`** on flex/grid children containing long filenames or `<pre>` code blocks (flex items default to `min-width: auto`, refusing to shrink below content width!), and use **`overflow-x-clip`** on page wrappers so `position: sticky` headers stay working while blocking stray horizontal scrollbars.",
         ]),
         prose("oklch-glass", "Perceptual `oklch` Color Mixing & Glassmorphism", [
           "Blending colors in legacy RGB produces muddy grays in the middle. Modern CSS **`color-mix(in oklch, var(--card) 78%, transparent)`** mixes in perceptual OKLCH space so translucent surfaces stay vivid in both light and dark modes. Pairing it with **`backdrop-filter: blur(14px)`** creates crisp frosted-glass headers and drawers.",
         ]),
-        codeBlock("Step 1: Add OKLCH Glass Surfaces & Zero-JS Modern CSS Patterns", "frontend/src/components/ThreadHeader.tsx", "tsx", `// Modern CSS patterns: @container responsiveness, group-hover actions, :has() selection & min-w-0 safety
+        {
+          type: "adaptiveCode", title: "Step 1: Add Zero-JS @container, group-hover & :has() Patterns",
+          description: "Component-scoped responsiveness, hover reveals, parent checkbox selection, and `min-w-0` overflow protection.",
+          dimension: "frontend",
+          variants: {
+            react: {
+              label: "React 19", language: "tsx", filename: "frontend/src/components/ThreadHeader.tsx",
+              code: `// Modern CSS patterns: @container responsiveness, group-hover actions, :has() selection & min-w-0 safety
 export function AttachmentCard({ filename, caption }: { filename: string; caption: string }) {
   return (
-    /* @container lets children respond to THIS card's width, not the browser viewport */
     <article className="@container group rounded-xl border border-border bg-card p-3 transition-colors hover:border-primary/60">
       <div className="flex flex-col @md:flex-row @md:items-center justify-between gap-2">
-        {/* min-w-0 allows truncate to ellipsis long filenames inside flex rows without overflowing */}
         <div className="min-w-0 flex-1">
           <p className="truncate font-mono text-xs font-semibold">{filename}</p>
           <p className="truncate text-[11px] text-muted-foreground">{caption}</p>
         </div>
-        {/* group-hover reveals action button with zero React hover state */}
-        <button className="shrink-0 rounded-md border border-border px-2 py-1 text-xs opacity-0 group-hover:opacity-100 focus-visible:opacity-100 transition-opacity">
-          Open
-        </button>
+        <button className="shrink-0 rounded-md border border-border px-2 py-1 text-xs opacity-0 group-hover:opacity-100 focus-visible:opacity-100 transition-opacity">Open</button>
       </div>
     </article>
   );
@@ -138,7 +233,114 @@ export function MemberPickRow({ handle, checked, onToggle }: { handle: string; c
       <span className="text-sm peer-checked:font-semibold">@{handle}</span>
     </label>
   );
-}`),
+}`,
+            },
+            svelte: {
+              label: "Svelte 5", language: "svelte", filename: "frontend/src/components/ThreadHeader.svelte",
+              code: `<!-- Svelte 5: @container responsiveness, group-hover action reveal & zero-JS :has() selection -->
+<script lang="ts">
+  let { filename, caption, handle, checked = $bindable(false) }: { filename: string; caption: string; handle: string; checked: boolean } = $props();
+</script>
+<article class="@container group rounded-xl border border-border bg-card p-3 transition-colors hover:border-primary/60">
+  <div class="flex flex-col @md:flex-row @md:items-center justify-between gap-2">
+    <div class="min-w-0 flex-1">
+      <p class="truncate font-mono text-xs font-semibold">{filename}</p>
+      <p class="truncate text-[11px] text-muted-foreground">{caption}</p>
+    </div>
+    <button class="shrink-0 rounded-md border border-border px-2 py-1 text-xs opacity-0 group-hover:opacity-100 focus-visible:opacity-100 transition-opacity">Open</button>
+  </div>
+</article>
+<label class="flex items-center gap-2.5 rounded-lg border border-border px-3 py-2 cursor-pointer has-[:checked]:border-primary has-[:checked]:bg-primary/10">
+  <input type="checkbox" bind:checked class="peer accent-primary" />
+  <span class="text-sm peer-checked:font-semibold">@{handle}</span>
+</label>`,
+            },
+            solid: {
+              label: "SolidJS 2", language: "tsx", filename: "frontend/src/components/ThreadHeader.tsx",
+              code: `// SolidJS 2: @container card, group-hover reveal, :has() parent highlight & min-w-0 overflow guard
+export function AttachmentCard(props: { filename: string; caption: string }) {
+  return (
+    <article class="@container group rounded-xl border border-border bg-card p-3 transition-colors hover:border-primary/60">
+      <div class="flex flex-col @md:flex-row @md:items-center justify-between gap-2">
+        <div class="min-w-0 flex-1">
+          <p class="truncate font-mono text-xs font-semibold">{props.filename}</p>
+          <p class="truncate text-[11px] text-muted-foreground">{props.caption}</p>
+        </div>
+        <button class="shrink-0 rounded-md border border-border px-2 py-1 text-xs opacity-0 group-hover:opacity-100 focus-visible:opacity-100 transition-opacity">Open</button>
+      </div>
+    </article>
+  );
+}
+export function MemberPickRow(props: { handle: string; checked: boolean; onToggle: () => void }) {
+  return (
+    <label class="flex items-center gap-2.5 rounded-lg border border-border px-3 py-2 cursor-pointer has-[:checked]:border-primary has-[:checked]:bg-primary/10">
+      <input type="checkbox" checked={props.checked} onChange={props.onToggle} class="peer accent-primary" />
+      <span class="text-sm peer-checked:font-semibold">@{props.handle}</span>
+    </label>
+  );
+}`,
+            },
+            vue: {
+              label: "Vue 3.6", language: "html", filename: "frontend/src/components/ThreadHeader.vue",
+              code: `<!-- Vue 3.6: @container card, group-hover actions, :has() checkbox highlight & min-w-0 safety -->
+<script setup lang="ts">
+defineProps<{ filename: string; caption: string; handle: string; checked: boolean }>();
+const emit = defineEmits<{ toggle: [] }>();
+</script>
+<template>
+  <article class="@container group rounded-xl border border-border bg-card p-3 transition-colors hover:border-primary/60">
+    <div class="flex flex-col @md:flex-row @md:items-center justify-between gap-2">
+      <div class="min-w-0 flex-1">
+        <p class="truncate font-mono text-xs font-semibold">{{ filename }}</p>
+        <p class="truncate text-[11px] text-muted-foreground">{{ caption }}</p>
+      </div>
+      <button class="shrink-0 rounded-md border border-border px-2 py-1 text-xs opacity-0 group-hover:opacity-100 focus-visible:opacity-100 transition-opacity">Open</button>
+    </div>
+  </article>
+  <label class="flex items-center gap-2.5 rounded-lg border border-border px-3 py-2 cursor-pointer has-[:checked]:border-primary has-[:checked]:bg-primary/10">
+    <input type="checkbox" :checked="checked" @change="emit('toggle')" class="peer accent-primary" />
+    <span class="text-sm peer-checked:font-semibold">@{{ handle }}</span>
+  </label>
+</template>`,
+            },
+            angular: {
+              label: "Angular 22", language: "typescript", filename: "frontend/src/components/thread-header.component.ts",
+              code: `// Angular 22: @container attachment card, group-hover reveal & zero-JS :has() row styling
+import { Component, input, output } from "@angular/core";
+
+@Component({
+  selector: "app-attachment-card",
+  template: \`<article class="@container group rounded-xl border border-border bg-card p-3 transition-colors hover:border-primary/60">
+      <div class="flex flex-col @md:flex-row @md:items-center justify-between gap-2">
+        <div class="min-w-0 flex-1">
+          <p class="truncate font-mono text-xs font-semibold">{{ filename() }}</p>
+          <p class="truncate text-[11px] text-muted-foreground">{{ caption() }}</p>
+        </div>
+        <button class="shrink-0 rounded-md border border-border px-2 py-1 text-xs opacity-0 group-hover:opacity-100 focus-visible:opacity-100 transition-opacity">Open</button>
+      </div>
+    </article>
+    <label class="mt-2 flex items-center gap-2.5 rounded-lg border border-border px-3 py-2 cursor-pointer has-[:checked]:border-primary has-[:checked]:bg-primary/10">
+      <input type="checkbox" [checked]="checked()" (change)="toggle.emit()" class="peer accent-primary" />
+      <span class="text-sm peer-checked:font-semibold">&#64;{{ handle() }}</span>
+    </label>\`,
+})
+export class AttachmentCardComponent {
+  filename = input.required<string>(); caption = input.required<string>();
+  handle = input.required<string>(); checked = input(false);
+  toggle = output<void>();
+}`,
+            },
+            gpui: {
+              label: "GPUI (Rust)", language: "rust", filename: "gpui/src/components/thread_header.rs",
+              code: `// GPUI uses Taffy Flexbox builders (.flex(), .min_w_0(), .hover()) natively on the GPU
+use gpui::{div, prelude::*, px, IntoElement};
+pub fn attachment_card(filename: &str, caption: &str) -> impl IntoElement {
+    div().flex().items_center().justify_between().gap(px(8.0)).p(px(12.0)).rounded(px(12.0)).border_1()
+        .child(div().min_w_0().flex_1().child(filename.to_string()).child(caption.to_string()))
+}`,
+            },
+          },
+        },
         table("Modern CSS Features That Eliminate JavaScript Boilerplate", ["CSS Feature", "Tailwind v4 Syntax", "Relay Use Case"], [
           ["Container Queries", "`@container` + `@md:flex-row`", "Attachment & Motion Lab cards adapting inside narrow panes"],
           ["Parent `:has()`", "`has-[:checked]:border-primary`", "Highlighting selected members in the 3+ group creator"],
@@ -160,6 +362,7 @@ export function MemberPickRow({ handle, checked, onToggle }: { handle: string; c
       subtitle: "Craft spring cubic-beziers, FLIP transitions, Houdini `@property` conic borders, staggered typing waves, and `prefers-reduced-motion` fallbacks.",
       durationMinutes: 16, difficulty: "Intermediate",
       relayFeatures: ["direct-messages", "group-chats", "media-upload"], stackDimensions: [], embeddedLab: "animation-studio",
+      when: { frontend: WEB_FRONTENDS },
       walkthrough: {
         previousRecap: "In Lesson 7.2 we added `@container` queries, `:has()`, `group`/`peer` states, and OKLCH glass surfaces.",
         buildGoal: "Create `frontend/src/styles/motion.css` hand-crafting Relay's spring `msg-pop-in` bubble animation, GPU `@property` border, staggered typing wave, and reduced-motion safeguards.",

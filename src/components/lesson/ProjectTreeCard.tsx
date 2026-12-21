@@ -1,11 +1,12 @@
 import { useMemo, useState } from "react";
 import { ChevronDown, ChevronRight, FileCode2, Folder, FolderOpen } from "lucide-react";
-import { useStack } from "@/context/StackContext";
+import { useStack, type StackSelection } from "@/context/StackContext";
 import { buildRelayTreeForLesson, type TreeFileNode, type TreeNode } from "@/data/projectTree";
 import { Badge } from "@/components/ui/badge";
 
-export function ProjectTreeCard({ lessonSlug, lessonNumber, compact = false }: { lessonSlug: string; lessonNumber: string; compact?: boolean }) {
-  const { stack } = useStack();
+export function ProjectTreeCard({ lessonSlug, lessonNumber, compact = false, stackOverride }: { lessonSlug: string; lessonNumber: string; compact?: boolean; stackOverride?: StackSelection }) {
+  const { stack: currentStack } = useStack();
+  const stack = stackOverride ?? currentStack;
   const snapshot = useMemo(() => buildRelayTreeForLesson(lessonSlug, stack), [lessonSlug, stack]);
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
   const [selected, setSelected] = useState<TreeFileNode | null>(null);

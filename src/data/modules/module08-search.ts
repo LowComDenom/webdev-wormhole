@@ -1,6 +1,7 @@
 import type { CurriculumModule } from "../types";
 import parseSearchRaw from "../../../relay/frontend/src/lib/parseSearch.ts?raw";
-import { codeBlock, diagram, file, prose, quiz, table } from "./dsl";
+import gpuiSearchRaw from "../../../relay/gpui/src/search.rs?raw";
+import { WEB_FRONTENDS, codeBlock, diagram, file, prose, quiz, table } from "./dsl";
 
 export const module08: CurriculumModule = {
   id: "mod-08", number: 8, title: "Search Algorithms: Message & Attachment Ranking", shortTitle: "Search Engine",
@@ -14,7 +15,7 @@ export const module08: CurriculumModule = {
       durationMinutes: 12, difficulty: "Intermediate",
       relayFeatures: ["group-search", "media-upload"], stackDimensions: [],
       walkthrough: {
-        previousRecap: "In Module 7 we styled Relay with Tailwind v4 tokens, container queries, and GPU-accelerated animations.",
+        previousRecap: "In Module 7 we styled Relay with semantic design tokens and visual polish.",
         buildGoal: "Create `backend/src/shared/search.ts` starting with our tokenizer, stop-word filter, and 4-field attachment extractor (`body`, `filename`, `imageContent`, `audioTranscript`).",
         milestoneAfter: "Relay turns PNGs, WAV voice notes, and messages into clean token arrays ready for BM25 ranking in Lesson 8.2.",
         createdFiles: [file("backend/src/shared/search.ts", "Text tokenizer, stop-word filter, 4-field extractor, and BM25/fuzzy search engine.")],
@@ -53,7 +54,7 @@ export function extractSearchFields(body: string, attachments: Attachment[]) {
           ["Fuzzy Match Bonus", "Damerau-Levenshtein distance ≤ 2", "0.65×", "Rescues typos without outranking exact hits"],
         ]),
       ],
-      quiz: [quiz("Why normalize filenames like `oauth-pkce-diagram.png` by replacing `-`, `_`, and `.` with spaces during tokenization?", ["So users searching `pkce` or `diagram` match the attachment even without typing hyphens", "Because SQLite forbids hyphens in TEXT columns", "To reduce image file size on R2", "To strip EXIF metadata"], 0, "Splitting on punctuation breaks compound filenames into searchable word tokens so natural queries hit exact tokens.")],
+      quiz: [quiz("Why normalize filenames like `oauth-pkce-diagram.png` by replacing `-`, `_`, and `.` with spaces during tokenization?", ["So users searching `pkce` or `diagram` match the attachment even without typing hyphens", "Because databases forbid hyphens in TEXT columns", "To reduce image file size on R2", "To strip EXIF metadata"], 0, "Splitting on punctuation breaks compound filenames into searchable word tokens so natural queries hit exact tokens.")],
     },
     {
       id: "l-8-2", slug: "bm25-fuzzy-ranking-algorithms", moduleId: "mod-08", number: "8.2",
@@ -103,22 +104,26 @@ export function damerauLevenshtein(a: string, b: string): number {
     {
       id: "l-8-3", slug: "group-search-bar-ux", moduleId: "mod-08", number: "8.3",
       title: "Building the Group-Wide Search Bar UX",
-      subtitle: "Add debounced search, `has:image`/`has:audio`/`from:@user` operator parsing, explainability badges, and jump-to-message highlights.",
+      subtitle: "Add `has:image`/`has:audio`/`from:@user` operator parsing, explainability badges, and jump-to-message highlights.",
       durationMinutes: 11, difficulty: "Intermediate",
-      relayFeatures: ["group-search", "group-chats"], stackDimensions: [],
+      relayFeatures: ["group-search", "group-chats"], stackDimensions: ["frontend"],
       walkthrough: {
         previousRecap: "In Lesson 8.2 we implemented Okapi BM25 and Damerau-Levenshtein scoring in `backend/src/shared/search.ts`.",
-        buildGoal: "Create `frontend/src/lib/parseSearch.ts` to extract `has:image`, `has:audio`, and `from:@handle` filters and debounce keystrokes.",
-        milestoneAfter: "All 7 Relay features are complete! Next, Module 9 deploys Relay natively to Cloudflare Workers, D1 SQLite, and optional Prisma Postgres.",
-        createdFiles: [file("frontend/src/lib/parseSearch.ts", "Parses has:image, has:audio, and from:@handle search operators plus debounce helper.")],
+        buildGoal: "Create `frontend/src/lib/parseSearch.ts` to extract `has:image`, `has:audio`, and `from:@handle` filters cleanly before querying Relay's search endpoint.",
+        milestoneAfter: "All 7 Relay features are complete! Next, Module 9 deploys Relay natively to Cloudflare Workers.",
+        createdFiles: [file("frontend/src/lib/parseSearch.ts", "Parses has:image, has:audio, and from:@handle search operators cleanly.")],
       },
       sections: [
-        prose("search-ux", "Debouncing, Operator Parsing & Search Explainability", [
-          "**Debouncing** (`~180ms`) avoids firing wasted queries on every keystroke. Extracting inline operators (`has:image from:@omar pkce`) via regex leaves clean terms for BM25 while passing structured filters to SQL. Always show **match badges** (`Image OCR`, `Audio Transcript`, `Fuzzy`) so users understand *why* each hit ranked.",
-        ]),
-        codeBlock("Step 1: Parse Search Operators & Debounce Queries", "frontend/src/lib/parseSearch.ts", "typescript", parseSearchRaw.trim()),
+        prose("search-ux-web", "Debouncing, Operator Parsing & Search Explainability", [
+          "**Debouncing** (`~180ms`) avoids firing wasted queries on every keystroke. Extracting inline operators (`has:image from:@omar pkce`) leaves clean terms for BM25 while passing structured filters to the backend. Always show **match badges** (`Image OCR`, `Audio Transcript`, `Fuzzy`) so users understand *why* each hit ranked.",
+        ], undefined, { frontend: WEB_FRONTENDS }),
+        prose("search-ux-gpui", "Operator Parsing & Search Explainability in Rust", [
+          "`gpui/src/search.rs` mirrors Relay's query syntax using zero-regex `split_whitespace()` and `strip_prefix(...)`, extracting `has:image`, `has:audio`, and `from:@handle` into a typed `ParsedSearchQuery` struct before dispatching `/api/conversations/:id/search` on `cx.background_executor()`. Show **match badges** (`Image OCR`, `Audio Transcript`, `Fuzzy`) on every GPUI result row so hits are immediately explainable.",
+        ], undefined, { frontend: ["gpui"] }),
+        codeBlock("Step 1: Parse Search Operators & Debounce Queries", "frontend/src/lib/parseSearch.ts", "typescript", parseSearchRaw.trim(), undefined, { frontend: WEB_FRONTENDS }),
+        codeBlock("Step 1: Parse Search Operators in Rust", "gpui/src/search.rs", "rust", gpuiSearchRaw.trim(), undefined, { frontend: ["gpui"] }),
       ],
-      quiz: [quiz("Why show a badge like `Matched: Audio Transcript` on search results?", ["Users understand immediately why a message matched even when the keyword isn't in the visible chat text", "Browsers require badges to render `<mark>` tags", "It disables fuzzy matching", "It speeds up SQLite writes"], 0, "Search explainability builds trust—especially when hits originate inside attachment OCR text or voice-note transcripts.")],
+      quiz: [quiz("Why show a badge like `Matched: Audio Transcript` on search results?", ["Users understand immediately why a message matched even when the keyword isn't in the visible chat text", "Clients require badges to render search snippets", "It disables fuzzy matching", "It speeds up database writes"], 0, "Search explainability builds trust—especially when hits originate inside attachment OCR text or voice-note transcripts.")],
     },
   ],
 };

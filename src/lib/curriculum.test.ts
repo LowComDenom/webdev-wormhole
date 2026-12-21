@@ -1,14 +1,50 @@
 import fs from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { ALL_LESSONS, MODULES, TOTAL_CURRICULUM_MINUTES, formatDuration } from "@/data/curriculum";
+import {
+  ALL_LESSONS,
+  MODULES,
+  TOTAL_CURRICULUM_MINUTES,
+  formatDuration,
+  getLessonBySlug,
+  getNextPrevLesson,
+  getVisibleLessons,
+  getVisibleModuleLessons,
+  matchesStack,
+} from "@/data/curriculum";
 import { buildRelayTreeForLesson, type TreeNode } from "@/data/projectTree";
-import { DEFAULT_STACK } from "@/context/StackContext";
+import {
+  DEFAULT_STACK,
+  type BackendPath,
+  type DatabasePath,
+  type FrontendPath,
+  type StackSelection,
+} from "@/context/StackContext";
 
 const collectPaths = (node: TreeNode, out: string[] = []): string[] => {
   if (node.kind === "file") out.push(node.path);
   else for (const child of node.children) collectPaths(child, out);
   return out;
+};
+
+const renderVisibleLessonText = (slug: string, stack: StackSelection): string => {
+  const lesson = getLessonBySlug(slug);
+  if (!lesson) throw new Error(`Missing lesson ${slug}`);
+  const sections = lesson.sections
+    .filter((s) => matchesStack(s.when, stack))
+    .map((s) => {
+      if (s.type === "adaptiveCode") {
+        const variant = s.dimension === "frontend"
+          ? s.variants[stack.frontend]
+          : s.dimension === "backend"
+            ? s.variants[stack.backend]
+            : s.variants[stack.database];
+        return { title: s.title, description: s.description, variant };
+      }
+      return s;
+    });
+  const quiz = lesson.quiz.filter((q) => matchesStack(q.when, stack));
+  return JSON.stringify({ sections, quiz });
 };
 
 describe("curriculum integrity", () => {
@@ -53,10 +89,10 @@ describe("curriculum integrity", () => {
     for (const required of ["@angular/forms/signals", "profileForm().valid()", "z.flattenError(", "await db.batch([", "prisma.config.ts", 'provider = \\"prisma-client\\"']) {
       expect(serialized).toContain(required);
     }
-    const angularSnippets = ALL_LESSONS.filter((l) => l.moduleId === "mod-05")
+    const angularSnippets = ALL_LESSONS
       .flatMap((l) => l.sections.filter((s) => s.type === "adaptiveCode" && s.dimension === "frontend").map((s) => (s.type === "adaptiveCode" && s.dimension === "frontend" ? s.variants.angular : null)))
       .filter(Boolean);
-    expect(angularSnippets).toHaveLength(3);
+    expect(angularSnippets.length).toBeGreaterThanOrEqual(7);
     for (const s of angularSnippets) {
       expect(s?.label).toBe("Angular 22");
       expect(s?.code).not.toContain("standalone: true");
@@ -65,7 +101,7 @@ describe("curriculum integrity", () => {
 
   it("includes explicit Relay walkthrough progression and 1-to-1 disk alignment", () => {
     let prev = 0;
-    for (const l of ALL_LESSONS) {
+    for (const l of getVisibleLessons(DEFAULT_STACK)) {
       expect(l.walkthrough.buildGoal.length).toBeGreaterThan(20);
       expect(l.walkthrough.milestoneAfter.length).toBeGreaterThan(20);
       expect(l.walkthrough.createdFiles.length + (l.walkthrough.modifiedFiles?.length ?? 0)).toBeGreaterThan(0);
@@ -81,7 +117,13 @@ describe("curriculum integrity", () => {
     const lastSlug = ALL_LESSONS[ALL_LESSONS.length - 1].slug;
     for (const stack of [DEFAULT_STACK, { ...DEFAULT_STACK, frontend: "gpui" as const }]) {
       const files = collectPaths(buildRelayTreeForLesson(lastSlug, stack).root);
-      if (stack.frontend === "gpui") expect(files.some((p) => p.startsWith("gpui/"))).toBe(true);
+      if (stack.frontend === "gpui") {
+        expect(files.some((p) => p.startsWith("gpui/"))).toBe(true);
+        expect(files.some((p) => p.startsWith("frontend/"))).toBe(false);
+      } else {
+        expect(files.some((p) => p.startsWith("frontend/"))).toBe(true);
+        expect(files.some((p) => p.startsWith("gpui/"))).toBe(false);
+      }
       for (const rel of files) expect(fs.existsSync(path.join(relayRoot, rel)), `Expected relay/${rel}`).toBe(true);
     }
   });
@@ -97,5 +139,108 @@ describe("curriculum integrity", () => {
         else if (s.type === "callout" && s.codeExample) expect(s.codeExample.code, `${l.slug} -> callout`).toMatch(commentRegex);
       }
     }
+  });
+
+  it("keeps displayed prose, code, callouts, quizzes, and visible lessons strictly consistent across all 36 stack combinations", () => {
+    const frontends: FrontendPath[] = ["react", "svelte", "solid", "vue", "angular", "gpui"];
+    const backends: BackendPath[] = ["none", "express"];
+    const databases: DatabasePath[] = ["sqlite", "drizzle", "postgres"];
+
+    for (const frontend of frontends) {
+      for (const backend of backends) {
+        for (const database of databases) {
+          const stack: StackSelection = { ...DEFAULT_STACK, frontend, backend, database };
+          const visible = getVisibleLessons(stack);
+          expect(visible.length).toBeGreaterThanOrEqual(27);
+          for (const mod of MODULES) {
+            expect(getVisibleModuleLessons(mod, stack).length, `${mod.id} on ${frontend}/${backend}/${database}`).toBeGreaterThan(0);
+          }
+          for (const l of visible) {
+            const visibleProse = l.sections.filter((s) => s.type === "prose" && matchesStack(s.when, stack));
+            const visibleQuiz = l.quiz.filter((q) => matchesStack(q.when, stack));
+            expect(visibleProse.length, `${l.slug} prose on ${frontend}/${backend}/${database}`).toBeGreaterThan(0);
+            expect(visibleQuiz.length, `${l.slug} quiz on ${frontend}/${backend}/${database}`).toBeGreaterThan(0);
+            const { prev, next } = getNextPrevLesson(l.slug, stack);
+            if (prev) expect(matchesStack(prev.when, stack)).toBe(true);
+            if (next) expect(matchesStack(next.when, stack)).toBe(true);
+          }
+        }
+      }
+    }
+
+    // React + No Framework + SQLite (default)
+    const reactStack: StackSelection = DEFAULT_STACK;
+    const reactVisibleSlugs = getVisibleLessons(reactStack).map((l) => l.slug);
+    expect(reactVisibleSlugs).toContain("frontend-local-dev");
+    expect(reactVisibleSlugs).not.toContain("gpui-rust-client");
+    expect(reactVisibleSlugs).not.toContain("deploy-prisma-postgres-guide");
+
+    const l51React = renderVisibleLessonText("contemporary-reactivity-patterns", reactStack);
+    expect(l51React).toContain("React 19");
+    expect(l51React).not.toContain("New to Rust & GPUI");
+    expect(l51React).not.toContain("Svelte 5");
+
+    const l52React = renderVisibleLessonText("profiles-dms-groups-ui", reactStack);
+    expect(l52React).not.toContain("What Changed in Angular 22");
+
+    const l31None = renderVisibleLessonText("routing-middleware-pipelines", reactStack);
+    expect(l31None).toContain("Why Zero-Framework Web Standards?");
+    expect(l31None).not.toContain("What Is Express?");
+
+    // Svelte + Express + Drizzle
+    const svelteExpressDrizzle: StackSelection = { ...DEFAULT_STACK, frontend: "svelte", backend: "express", database: "drizzle" };
+    const l31Express = renderVisibleLessonText("routing-middleware-pipelines", svelteExpressDrizzle);
+    expect(l31Express).toContain("What Is Express?");
+    expect(l31Express).not.toContain("Why Zero-Framework Web Standards?");
+
+    const l54Svelte = renderVisibleLessonText("frontend-data-routing-a11y", svelteExpressDrizzle);
+    expect(l54Svelte).toContain("$effect(");
+    expect(l54Svelte).not.toContain("useEffect(");
+
+    const l71Svelte = renderVisibleLessonText("tailwind-design-tokens", svelteExpressDrizzle);
+    expect(l71Svelte).toContain("ProfileEditor.svelte");
+    expect(l71Svelte).not.toContain("className=");
+
+    const l72Svelte = renderVisibleLessonText("advanced-css-selectors-surfaces", svelteExpressDrizzle);
+    expect(l72Svelte).toContain("ThreadHeader.svelte");
+    expect(l72Svelte).not.toContain("className=");
+
+    // Angular + No Framework + PostgreSQL
+    const angularPg: StackSelection = { ...DEFAULT_STACK, frontend: "angular", backend: "none", database: "postgres" };
+    expect(getVisibleLessons(angularPg).map((l) => l.slug)).toContain("deploy-prisma-postgres-guide");
+    expect(renderVisibleLessonText("profiles-dms-groups-ui", angularPg)).toContain("What Changed in Angular 22");
+    const l54Angular = renderVisibleLessonText("frontend-data-routing-a11y", angularPg);
+    expect(l54Angular).toContain("httpResource");
+    expect(l54Angular).not.toContain("useEffect(");
+    const l55Angular = renderVisibleLessonText("frontend-local-dev", angularPg);
+    expect(l55Angular).toContain("proxy.conf.json");
+    expect(l55Angular).not.toContain("@vitejs/plugin-react");
+    const l21Pg = renderVisibleLessonText("relational-modeling-ddl", angularPg);
+    expect(l21Pg).toContain("CREATE TYPE");
+    expect(l21Pg).not.toContain("PRAGMA foreign_keys = ON");
+    const l25Pg = renderVisibleLessonText("database-full-text-search", angularPg);
+    expect(l25Pg).toContain("ts_rank_cd");
+    expect(l25Pg).not.toContain("bm25(");
+
+    // GPUI (Rust) + No Framework + SQLite
+    const gpuiStack: StackSelection = { ...DEFAULT_STACK, frontend: "gpui" };
+    const gpuiVisibleSlugs = getVisibleLessons(gpuiStack).map((l) => l.slug);
+    expect(gpuiVisibleSlugs).toContain("gpui-rust-client");
+    expect(gpuiVisibleSlugs).not.toContain("frontend-local-dev");
+    expect(gpuiVisibleSlugs).not.toContain("advanced-css-selectors-surfaces");
+    expect(gpuiVisibleSlugs).not.toContain("complex-animations-from-scratch");
+    expect(renderVisibleLessonText("contemporary-reactivity-patterns", gpuiStack)).toContain("New to Rust & GPUI");
+    const l54Gpui = renderVisibleLessonText("frontend-data-routing-a11y", gpuiStack);
+    expect(l54Gpui).toContain("gpui/src/api.rs");
+    expect(l54Gpui).toContain("gpui/src/app.rs");
+    expect(l54Gpui).not.toContain("useEffect(");
+    expect(renderVisibleLessonText("waveform-player-voice-notes", gpuiStack)).toContain("gpui/src/waveform.rs");
+    const l71Gpui = renderVisibleLessonText("tailwind-design-tokens", gpuiStack);
+    expect(l71Gpui).toContain("gpui/src/theme.rs");
+    expect(l71Gpui).not.toContain("What Is Tailwind CSS?");
+    expect(renderVisibleLessonText("group-search-bar-ux", gpuiStack)).toContain("gpui/src/search.rs");
+    const l93Gpui = renderVisibleLessonText("deploy-frontend-edge", gpuiStack);
+    expect(l93Gpui).toContain("cargo build --release");
+    expect(l93Gpui).not.toContain("vite build");
   });
 });

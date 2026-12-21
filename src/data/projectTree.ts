@@ -1,5 +1,5 @@
 import type { StackSelection } from "@/context/StackContext";
-import { ALL_LESSONS } from "./curriculum";
+import { ALL_LESSONS, getVisibleLessons, matchesStack } from "./curriculum";
 
 export type FileStatus = "created" | "modified" | "existing";
 export interface ResolvedFileEntry { path: string; name: string; note: string; status: FileStatus; introducedIn: string }
@@ -69,21 +69,28 @@ function sortTree(node: TreeFolderNode) {
 }
 
 export function buildRelayTreeForLesson(lessonSlug: string, stack: StackSelection): RelayTreeSnapshot {
-  const idx = ALL_LESSONS.findIndex((l) => l.slug === lessonSlug);
-  const effectiveIdx = idx === -1 ? ALL_LESSONS.length - 1 : idx;
-  const totalSet = new Set(ALL_LESSONS.flatMap((l) => l.walkthrough.createdFiles.map((f) => resolveStackFilePath(f.path, stack))));
+  const visible = getVisibleLessons(stack);
+  const directIdx = visible.findIndex((l) => l.slug === lessonSlug);
+  // If viewing a track-exclusive lesson directly while on another stack, fall back to its global position
+  const effectiveList = directIdx !== -1 ? visible : ALL_LESSONS.filter((l) => matchesStack(l.when, stack) || l.slug === lessonSlug);
+  const effectiveIdx = Math.max(0, effectiveList.findIndex((l) => l.slug === lessonSlug));
+  const totalSet = new Set(
+    effectiveList.flatMap((l) =>
+      l.walkthrough.createdFiles.filter((f) => matchesStack(f.when, stack)).map((f) => resolveStackFilePath(f.path, stack))
+    )
+  );
   const map = new Map<string, ResolvedFileEntry>();
 
   for (let i = 0; i <= effectiveIdx; i++) {
-    const lesson = ALL_LESSONS[i];
+    const lesson = effectiveList[i];
     const isCurrent = i === effectiveIdx;
-    for (const f of lesson.walkthrough.createdFiles) {
+    for (const f of lesson.walkthrough.createdFiles.filter((x) => matchesStack(x.when, stack))) {
       const p = resolveStackFilePath(f.path, stack);
       const prev = map.get(p);
       map.set(p, { path: p, name: p.split("/").pop() ?? p, note: f.note, status: isCurrent ? "created" : "existing", introducedIn: prev?.introducedIn ?? lesson.number });
     }
     if (isCurrent) {
-      for (const f of lesson.walkthrough.modifiedFiles ?? []) {
+      for (const f of (lesson.walkthrough.modifiedFiles ?? []).filter((x) => matchesStack(x.when, stack))) {
         const p = resolveStackFilePath(f.path, stack);
         const prev = map.get(p);
         map.set(p, { path: p, name: p.split("/").pop() ?? p, note: f.note, status: prev ? "modified" : "created", introducedIn: prev?.introducedIn ?? lesson.number });

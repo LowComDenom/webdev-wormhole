@@ -11,7 +11,7 @@ export const module03: CurriculumModule = {
     {
       id: "l-3-1", slug: "routing-middleware-pipelines", moduleId: "mod-03", number: "3.1",
       title: "Routing & Composable Middleware Pipelines",
-      subtitle: "Build Relay's HTTP router with Web Standard URLPattern and the middleware onion model—or compare it against Express 5.",
+      subtitle: "Build Relay's HTTP router and composable middleware onion pipeline.",
       durationMinutes: 15, difficulty: "Intermediate",
       relayFeatures: ["accounts", "profiles", "direct-messages", "group-chats"], stackDimensions: ["backend"], embeddedLab: "middleware-pipeline",
       walkthrough: {
@@ -21,14 +21,22 @@ export const module03: CurriculumModule = {
         createdFiles: [file("backend/src/server/{routerFile}", "Core HTTP router, middleware pipeline, and centralized error boundary.")],
       },
       sections: [
+        prose("what-is-web-standard", "Why Zero-Framework Web Standards?", [
+          "Instead of installing a heavy HTTP framework, Relay's **No Framework** path builds directly on the **Fetch Standard** (`Request`, `Response`, `Headers`, `URL`) and **`URLPattern`**—APIs built natively into Cloudflare Workers, Deno, Bun, and modern Node.js 24/26.",
+          "With roughly 25 lines of TypeScript and zero third-party routing dependencies, you get named path parameters (`/api/conversations/:id/messages`), a tiny bundle with instant cold starts, and full clarity over every byte of the request/response lifecycle.",
+        ], undefined, { backend: ["none"] }),
         prose("what-is-express", "What Is Express?", [
           "**Express** is the most widely used minimalist web framework for Node.js. Rather than imposing a rigid MVC folder hierarchy, Express gives you two clean primitives: an **`app` / `Router`** for mapping HTTP methods and URL paths (`/conversations/:id/messages`) to handler functions, and composable **`(req, res, next)` middleware** functions for parsing JSON, checking auth cookies, logging, and error handling.",
-          "**Express 5** modernizes the classic API with automatic forwarding of rejected `async` route promises straight to your 4-argument error middleware—eliminating repetitive `try/catch` wrappers on every handler. In Relay, you can build the backend either **framework-free** on Web Standard `Request`/`Response` + `URLPattern` (native to Cloudflare Workers) or with **Express 5** on Node.js—both follow the exact same middleware onion model.",
-        ]),
-        prose("middleware-pattern", "URLPattern Routing & The Middleware Onion Model", [
+          "**Express 5** modernizes the classic API with automatic forwarding of rejected `async` route promises straight to your 4-argument error middleware—eliminating repetitive `try/catch` wrappers on every handler.",
+        ], undefined, { backend: ["express"] }),
+        prose("middleware-pattern", "The Middleware Onion Model", [
           "Cross-cutting concerns—CORS, request timing, session auth, and error catching—wrap your route handlers like an **onion**: code *before* `await next()` runs on the way in, and code *after* `await next()` finalizes the outgoing `Response`.",
-          "On the **No Framework** path, Web Standard **`URLPattern`** extracts `:id` params in ~25 lines with zero dependencies. On **Express 5**, `express()` manages the router and automatically forwards rejected `async` handler promises to your error middleware.",
-        ]),
+          "Because `URLPattern` handles `:id` parameter extraction natively, our `Router` composes middleware layers in order and wraps the entire chain in one top-level `try/catch` error boundary.",
+        ], undefined, { backend: ["none"] }),
+        prose("middleware-pattern-express", "The Middleware Onion Model in Express 5", [
+          "Cross-cutting concerns—JSON body limits, request timing, session auth, and error handling—wrap your route handlers like an **onion**: `app.use(...)` layers run top-to-bottom until a middleware either calls `next()` or short-circuits by sending a response.",
+          "In **Express 5**, any rejected promise inside an `async` route handler forwards automatically to your 4-argument `(err, req, res, next)` error middleware.",
+        ], undefined, { backend: ["express"] }),
         {
           type: "adaptiveCode", title: "Step 1: Build Relay's Router & Middleware Runner", dimension: "backend",
           variants: {

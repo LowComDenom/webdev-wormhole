@@ -20,21 +20,27 @@ export type LabId = "ts-event-loop" | "sql-workbench" | "middleware-pipeline" | 
 export type DiagramId = "fullstack-overview" | "er-schema" | "oauth-pkce" | "passkey-flow" | "edge-topology" | "search-pipeline";
 export type StackDimension = "frontend" | "backend" | "database";
 
+export interface StackFilter {
+  frontend?: FrontendPath[];
+  backend?: BackendPath[];
+  database?: DatabasePath[];
+}
+
 export interface CodeVariant { label: string; language: string; filename: string; code: string; note?: string; }
 
 export type LessonSection =
-  | { type: "prose"; id: string; heading: string; paragraphs: string[]; bullets?: string[] }
-  | { type: "callout"; variant: "beginner-ts" | "beginner-node" | "info" | "warning" | "tip"; title: string; body: string; collapsible?: boolean; codeExample?: { language: string; filename?: string; code: string } }
-  | { type: "code"; title: string; filename: string; language: string; code: string; caption?: string }
-  | { type: "adaptiveCode"; title: string; description?: string; dimension: "frontend"; variants: Record<FrontendPath, CodeVariant> }
-  | { type: "adaptiveCode"; title: string; description?: string; dimension: "backend"; variants: Record<BackendPath, CodeVariant> }
-  | { type: "adaptiveCode"; title: string; description?: string; dimension: "database"; variants: Record<DatabasePath, CodeVariant> }
-  | { type: "comparisonTable"; title: string; headers: string[]; rows: string[][] }
-  | { type: "diagram"; diagramId: DiagramId; title: string; caption: string }
-  | { type: "steps"; title: string; items: Array<{ title: string; detail: string; command?: string }> };
+  | { type: "prose"; id: string; heading: string; paragraphs: string[]; bullets?: string[]; when?: StackFilter }
+  | { type: "callout"; variant: "beginner-ts" | "beginner-node" | "info" | "warning" | "tip"; title: string; body: string; collapsible?: boolean; codeExample?: { language: string; filename?: string; code: string }; when?: StackFilter }
+  | { type: "code"; title: string; filename: string; language: string; code: string; caption?: string; when?: StackFilter }
+  | { type: "adaptiveCode"; title: string; description?: string; dimension: "frontend"; variants: Record<FrontendPath, CodeVariant>; when?: StackFilter }
+  | { type: "adaptiveCode"; title: string; description?: string; dimension: "backend"; variants: Record<BackendPath, CodeVariant>; when?: StackFilter }
+  | { type: "adaptiveCode"; title: string; description?: string; dimension: "database"; variants: Record<DatabasePath, CodeVariant>; when?: StackFilter }
+  | { type: "comparisonTable"; title: string; headers: string[]; rows: string[][]; when?: StackFilter }
+  | { type: "diagram"; diagramId: DiagramId; title: string; caption: string; when?: StackFilter }
+  | { type: "steps"; title: string; items: Array<{ title: string; detail: string; command?: string }>; when?: StackFilter };
 
-export interface QuizQuestion { question: string; options: string[]; correctIndex: number; explanation: string; }
-export interface LessonFileTouch { path: string; note: string; }
+export interface QuizQuestion { question: string; options: string[]; correctIndex: number; explanation: string; when?: StackFilter; }
+export interface LessonFileTouch { path: string; note: string; when?: StackFilter; }
 export interface LessonWalkthrough {
   previousRecap?: string; buildGoal: string; milestoneAfter: string;
   createdFiles: LessonFileTouch[]; modifiedFiles?: LessonFileTouch[];
@@ -44,6 +50,7 @@ export interface Lesson {
   id: string; slug: string; moduleId: string; number: string; title: string; subtitle: string;
   durationMinutes: number; difficulty: "Beginner" | "Intermediate" | "Advanced";
   relayFeatures: RelayFeatureId[]; stackDimensions: StackDimension[];
+  when?: StackFilter;
   walkthrough: LessonWalkthrough; sections: LessonSection[]; embeddedLab?: LabId; quiz: QuizQuestion[];
 }
 

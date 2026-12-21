@@ -32,16 +32,21 @@ export const module02: CurriculumModule = {
         prose("schema-design", "DDL, Normalization & Database Constraints", [
           "**DDL (Data Definition Language)** (`CREATE TABLE`, `CREATE INDEX`) defines your database structure and enforces invariants even if a bug slips past your API.",
           "Relay **normalizes** 1-on-1 DMs and 3+ person groups into one `conversations` table plus a many-to-many **junction table** (`conversation_members`), so pagination, authz, and search work identically for 2 people or 200.",
-          "In local SQLite (`node:sqlite` or CLI), foreign keys default to OFF—always run `PRAGMA foreign_keys = ON;` per connection and enable **WAL** (`PRAGMA journal_mode = WAL;`) for concurrent reads. **Cloudflare D1 enforces foreign keys globally by default** and manages journaling automatically.",
         ], [
           "**`PRIMARY KEY`** — uniquely identifies every row (composite `(conversation_id, user_id)` prevents duplicate membership).",
           "**`FOREIGN KEY ... ON DELETE CASCADE`** — links child rows to a parent and removes orphans automatically.",
-          "**`UNIQUE` & `CHECK`** — enforce unique `@handle`s, `byte_size > 0`, and valid enums (`kind IN ('dm', 'group')`).",
+          "**`UNIQUE` & `CHECK`** — enforce unique `@handle`s, `byte_size > 0`, and valid values (`kind IN ('dm', 'group')`).",
         ]),
+        prose("sqlite-pragma-wal", "SQLite Foreign Keys, WAL Mode & Cloudflare D1", [
+          "In local SQLite (`node:sqlite` or CLI), foreign keys default to OFF per connection—always run `PRAGMA foreign_keys = ON;` and enable **WAL** (`PRAGMA journal_mode = WAL;`) for concurrent reads. **Cloudflare D1 enforces foreign keys globally by default** and manages journaling automatically.",
+        ], undefined, { database: ["sqlite", "drizzle"] }),
+        prose("postgres-enums-types", "PostgreSQL ENUMs, TIMESTAMPTZ & Strict Foreign Keys", [
+          "PostgreSQL enforces foreign keys by default and gives you strong schema-level types: named **`CREATE TYPE ... AS ENUM`** locks roles and conversation kinds at the storage layer, while **`TIMESTAMPTZ`** stores timezone-aware UTC timestamps natively.",
+        ], undefined, { database: ["postgres"] }),
         diagram("er-schema", "Relay Entity-Relationship Schema", "Click any table to review its primary keys, foreign keys, and role in the messaging app."),
         {
           type: "adaptiveCode", title: "Step 1: Define Relay's Core Tables",
-          description: "Switch between Raw SQLite DDL (`relay/backend/migrations/0001_init.sql`), Drizzle ORM (`relay/backend/src/db/schema.ts`), and PostgreSQL DDL.",
+          description: "Relay's core relational tables for your active database track.",
           dimension: "database",
           variants: {
             sqlite: { label: "Raw SQLite", language: "sql", filename: "backend/migrations/0001_init.sql", code: initSql.trim() },
@@ -63,7 +68,10 @@ CREATE INDEX idx_messages_conv_time ON messages(conversation_id, created_at DESC
           },
         },
       ],
-      quiz: [quiz("Which PRAGMA must you enable in local SQLite so `ON DELETE CASCADE` is enforced?", ["PRAGMA wal_autocheckpoint = 1;", "PRAGMA foreign_keys = ON;", "PRAGMA cache_size = 2000;", "PRAGMA strict_types = ON;"], 1, "Local SQLite defaults `foreign_keys` to OFF per connection for backwards compatibility (Cloudflare D1 enables it by default).")],
+      quiz: [
+        quiz("Which PRAGMA must you enable in local SQLite so `ON DELETE CASCADE` is enforced?", ["PRAGMA wal_autocheckpoint = 1;", "PRAGMA foreign_keys = ON;", "PRAGMA cache_size = 2000;", "PRAGMA strict_types = ON;"], 1, "Local SQLite defaults `foreign_keys` to OFF per connection for backwards compatibility (Cloudflare D1 enables it by default).", { database: ["sqlite", "drizzle"] }),
+        quiz("Why does Relay define `PRIMARY KEY (conversation_id, user_id)` on `conversation_members`?", ["To encrypt message text automatically", "To guarantee a user cannot be inserted into the same conversation twice and index membership lookups", "To disable foreign key checks on PostgreSQL", "To replace `TIMESTAMPTZ` columns"], 1, "A composite primary key enforces uniqueness per `(conversation_id, user_id)` pair at the database level while indexing membership queries.", { database: ["postgres"] }),
+      ],
     },
     {
       id: "l-2-2", slug: "crud-upserts-transactions", moduleId: "mod-02", number: "2.2",
@@ -81,8 +89,13 @@ CREATE INDEX idx_messages_conv_time ON messages(conversation_id, created_at DESC
         prose("crud-upserts-acid", "CRUD, Upserts, Parameterized Queries & ACID Transactions", [
           "**CRUD** covers Create (`INSERT`), Read (`SELECT`), Update (`UPDATE`), and Delete (`DELETE`). Always pass values through bound placeholders (`?` or `$1`)—never string interpolation—to block **SQL injection**.",
           "An **Upsert** (`INSERT ... ON CONFLICT(user_id) DO UPDATE`) creates or updates atomically (`excluded.<col>` references incoming values), and **`RETURNING *`** hands back the saved row in one round-trip.",
-          "Creating a 3+ person group writes to two tables (`conversations` + `conversation_members`) inside an **ACID transaction**. In Postgres/local SQLite you use `BEGIN ... COMMIT`; on **Cloudflare D1**, manual `BEGIN` is rejected over RPC, so you pass statements to **`db.batch([...])`**, which runs them inside one atomic SQLite transaction.",
         ]),
+        prose("d1-batch-transactions", "Atomic Group Creation with Cloudflare D1 `db.batch()`", [
+          "Creating a 3+ person group writes to two tables (`conversations` + `conversation_members`) inside an **ACID transaction**. Because Cloudflare D1 rejects manual `BEGIN`/`COMMIT` statements over RPC, you pass all statements to **`db.batch([...])`**, which executes them inside one atomic SQLite transaction.",
+        ], undefined, { database: ["sqlite", "drizzle"] }),
+        prose("pg-acid-transactions", "Atomic Group Creation with `BEGIN ... COMMIT` & `unnest()`", [
+          "Creating a 3+ person group writes to two tables (`conversations` + `conversation_members`) inside an explicit **`BEGIN; ... COMMIT;`** ACID transaction. PostgreSQL's `unnest($4::text[])` expands a single parameterized array of member IDs into rows in one `INSERT` without dynamic SQL string building.",
+        ], undefined, { database: ["postgres"] }),
         {
           type: "adaptiveCode", title: "Step 1: Implement Profile Upsert & Atomic Group Creation", dimension: "database",
           variants: {
@@ -167,11 +180,16 @@ COMMIT;`,
         modifiedFiles: [file("backend/{dbQueriesFile}", "Adds keyset-paginated chat history query joining sender profiles and optional attachments.")],
       },
       sections: [
-        prose("joins-and-indexes", "INNER JOIN vs. LEFT JOIN, Keyset Cursors & Composite Indexes", [
+        prose("joins-and-indexes", "INNER JOIN vs. LEFT JOIN & Keyset Cursors", [
           "An **`INNER JOIN`** keeps only rows matching in both tables (ideal for `messages → users → profiles`), whereas **`LEFT JOIN attachments`** keeps text-only messages with `NULL` attachment columns.",
           "`OFFSET 9000` scans and discards 9,000 rows on every scroll and shifts when new messages arrive. **Keyset pagination** filters `WHERE conversation_id = ? AND created_at < ? ORDER BY created_at DESC LIMIT 30`.",
-          "Our composite B-Tree index `idx_messages_conv_time(conversation_id, created_at DESC)` follows the **leftmost-prefix rule** so SQLite seeks directly to the cursor in $O(\\log N)$ time—verified by seeing `SEARCH messages USING INDEX` in `EXPLAIN QUERY PLAN`.",
         ]),
+        prose("sqlite-index-plan", "Composite B-Tree Indexes & `EXPLAIN QUERY PLAN`", [
+          "Our composite B-Tree index `idx_messages_conv_time(conversation_id, created_at DESC)` follows the **leftmost-prefix rule** so SQLite seeks directly to the cursor in $O(\\log N)$ time—verified by seeing `SEARCH messages USING INDEX` in `EXPLAIN QUERY PLAN`.",
+        ], undefined, { database: ["sqlite", "drizzle"] }),
+        prose("postgres-index-plan", "Composite B-Tree Indexes, `json_agg()` & `EXPLAIN ANALYZE`", [
+          "Our composite B-Tree index `idx_messages_conv_time(conversation_id, created_at DESC)` lets PostgreSQL perform an **Index Scan** directly to the cursor in $O(\\log N)$ time (verified with `EXPLAIN ANALYZE`), while `COALESCE(json_agg(...) FILTER (WHERE a.id IS NOT NULL), '[]'::json)` folds multiple attachments per message into one nested JSON array.",
+        ], undefined, { database: ["postgres"] }),
         {
           type: "adaptiveCode", title: "Step 1: Query a Paginated Chat Thread", dimension: "database",
           variants: {
@@ -313,10 +331,15 @@ GROUP BY t.id, t.handle, t.message_count, t.attachment_count ORDER BY activity_r
         createdFiles: [file("backend/{dbFtsFile}", "Full-text search virtual table / tsvector index covering message text and attachment metadata.")],
       },
       sections: [
-        prose("db-fts", "Inverted Indexes, Sync Triggers & Weighted Relevance", [
+        prose("db-fts", "Inverted Indexes & Weighted Relevance", [
           "`LIKE '%hibernation%'` scans every row and cannot rank relevance or match stems (`hibernating` vs `hibernation`). Full-text search uses an **inverted index** mapping each stemmed token straight to matching message IDs.",
-          "SQLite **`FTS5`** scores hits with **Okapi BM25**, extracts previews with `snippet()`, and stays in sync via `AFTER INSERT`/`AFTER DELETE` triggers. PostgreSQL **`tsvector`** + `setweight(..., 'A'|'B'|'C')` + a **GIN index** delivers the same multi-field weighting.",
         ]),
+        prose("sqlite-fts5", "SQLite FTS5 Virtual Tables, Sync Triggers & BM25", [
+          "SQLite **`FTS5`** scores hits with **Okapi BM25** (where more-negative scores mean stronger relevance, so you sort `ORDER BY rank ASC`), extracts highlighted previews with `snippet()`, and stays in sync automatically via `AFTER INSERT`/`AFTER DELETE` triggers.",
+        ], undefined, { database: ["sqlite", "drizzle"] }),
+        prose("postgres-tsvector", "PostgreSQL `tsvector`, GIN Indexes & `ts_rank_cd()`", [
+          "PostgreSQL **`tsvector`** combines `setweight(..., 'A'|'B'|'C')` across OCR/transcripts (`A`), filenames (`B`), and message bodies (`C`), accelerates queries with a **`GIN` index**, and ranks matches with `ts_rank_cd(...)` (`ORDER BY rank DESC`).",
+        ], undefined, { database: ["postgres"] }),
         {
           type: "adaptiveCode", title: "Step 1: Index Message Bodies & Attachment Metadata", dimension: "database",
           variants: {
@@ -353,7 +376,10 @@ WHERE conversation_id = $1 AND search_vec @@ websearch_to_tsquery('english', $2)
           },
         },
       ],
-      quiz: [quiz("In SQLite FTS5, how are `bm25()` scores ordered to show the best match FIRST?", ["ORDER BY bm25() DESC (highest first)", "ORDER BY bm25() ASC (more negative scores indicate stronger relevance)", "ORDER BY bm25() RANDOM()", "FTS5 always returns alphabetical order"], 1, "SQLite's FTS5 `bm25()` returns negative numbers so default ascending sort puts the strongest matches first.")],
+      quiz: [
+        quiz("In SQLite FTS5, how are `bm25()` scores ordered to show the best match FIRST?", ["ORDER BY bm25() DESC (highest first)", "ORDER BY bm25() ASC (more negative scores indicate stronger relevance)", "ORDER BY bm25() RANDOM()", "FTS5 always returns alphabetical order"], 1, "SQLite's FTS5 `bm25()` returns negative numbers so default ascending sort puts the strongest matches first.", { database: ["sqlite", "drizzle"] }),
+        quiz("Which PostgreSQL index type accelerates `search_vec @@ websearch_to_tsquery(...)` lookups on a `tsvector` column?", ["HASH index", "GIN (Generalized Inverted Index)", "BRIN index", "Unique partial index"], 1, "A GIN index maps every lexeme inside a `tsvector` directly to matching message rows, avoiding sequential table scans.", { database: ["postgres"] }),
+      ],
     },
   ],
 };

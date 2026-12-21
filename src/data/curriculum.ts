@@ -1,4 +1,5 @@
-import type { CurriculumModule, Lesson } from "./types";
+import { DEFAULT_STACK, type StackSelection } from "@/context/StackContext";
+import type { CurriculumModule, Lesson, StackFilter } from "./types";
 import { RELAY_FEATURES } from "./types";
 import { module01 } from "./modules/module01-foundations";
 import { module02 } from "./modules/module02-database";
@@ -14,33 +15,38 @@ import { module10 } from "./modules/module10-capstone";
 export { RELAY_FEATURES };
 
 export const MODULES: CurriculumModule[] = [
-  module01,
-  module02,
-  module03,
-  module04,
-  module05,
-  module06,
-  module07,
-  module08,
-  module09,
-  module10,
+  module01, module02, module03, module04, module05,
+  module06, module07, module08, module09, module10,
 ];
 
 export const ALL_LESSONS: Lesson[] = MODULES.flatMap((mod) => mod.lessons);
 
-export const TOTAL_CURRICULUM_MINUTES: number = ALL_LESSONS.reduce(
-  (sum, lesson) => sum + lesson.durationMinutes,
-  0
-);
-
-export function getModuleDurationMinutes(mod: CurriculumModule): number {
-  return mod.lessons.reduce((sum, lesson) => sum + lesson.durationMinutes, 0);
+export function matchesStack(when: StackFilter | undefined, stack: StackSelection): boolean {
+  if (!when) return true;
+  if (when.frontend && !when.frontend.includes(stack.frontend)) return false;
+  if (when.backend && !when.backend.includes(stack.backend)) return false;
+  if (when.database && !when.database.includes(stack.database)) return false;
+  return true;
 }
 
-/**
- * Formats a minute total into a concise human-readable duration such as
- * "45 min", "2h", or "7h 45m".
- */
+export function getVisibleLessons(stack: StackSelection = DEFAULT_STACK): Lesson[] {
+  return ALL_LESSONS.filter((l) => matchesStack(l.when, stack));
+}
+
+export function getVisibleModuleLessons(mod: CurriculumModule, stack: StackSelection = DEFAULT_STACK): Lesson[] {
+  return mod.lessons.filter((l) => matchesStack(l.when, stack));
+}
+
+export function getCurriculumDurationMinutes(stack: StackSelection = DEFAULT_STACK): number {
+  return getVisibleLessons(stack).reduce((sum, l) => sum + l.durationMinutes, 0);
+}
+
+export const TOTAL_CURRICULUM_MINUTES: number = getCurriculumDurationMinutes(DEFAULT_STACK);
+
+export function getModuleDurationMinutes(mod: CurriculumModule, stack: StackSelection = DEFAULT_STACK): number {
+  return getVisibleModuleLessons(mod, stack).reduce((sum, l) => sum + l.durationMinutes, 0);
+}
+
 export function formatDuration(totalMinutes: number): string {
   const safe = Math.max(0, Math.round(totalMinutes));
   if (safe < 60) return `${safe} min`;
@@ -57,11 +63,9 @@ export function getModuleById(moduleId: string): CurriculumModule | undefined {
   return MODULES.find((m) => m.id === moduleId);
 }
 
-export function getNextPrevLesson(slug: string): { prev: Lesson | null; next: Lesson | null } {
-  const idx = ALL_LESSONS.findIndex((l) => l.slug === slug);
+export function getNextPrevLesson(slug: string, stack: StackSelection = DEFAULT_STACK): { prev: Lesson | null; next: Lesson | null } {
+  const list = getVisibleLessons(stack);
+  const idx = list.findIndex((l) => l.slug === slug);
   if (idx === -1) return { prev: null, next: null };
-  return {
-    prev: idx > 0 ? ALL_LESSONS[idx - 1] : null,
-    next: idx < ALL_LESSONS.length - 1 ? ALL_LESSONS[idx + 1] : null,
-  };
+  return { prev: idx > 0 ? list[idx - 1] : null, next: idx < list.length - 1 ? list[idx + 1] : null };
 }

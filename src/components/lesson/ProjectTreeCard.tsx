@@ -103,7 +103,7 @@ export function ProjectTreeCard({
   };
 
   return (
-    <div className="rounded-xl border border-border bg-card overflow-hidden">
+    <div className="rounded-md border-2 border-border bg-card stencil-card overflow-hidden">
       <div className="flex items-center justify-between gap-2 border-b border-border bg-muted/50 px-3 py-2">
         <div className="min-w-0">
           <p className="text-[11px] font-bold uppercase tracking-wider text-foreground truncate">

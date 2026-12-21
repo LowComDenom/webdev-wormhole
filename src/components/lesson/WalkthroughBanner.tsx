@@ -14,7 +14,7 @@ export function WalkthroughBanner({ lesson }: { lesson: Lesson }) {
   const { walkthrough } = lesson;
 
   return (
-    <div className="rounded-xl border border-indigo-500/30 bg-indigo-500/[0.06] p-4 space-y-3.5">
+    <div className="rounded-md border-2 border-dashed border-border bg-card kraft-tape stencil-card p-4 space-y-3.5">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           <Hammer className="h-4 w-4 text-primary" />

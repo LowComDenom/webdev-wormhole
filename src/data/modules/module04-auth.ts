@@ -230,8 +230,9 @@ export async function handleGithubCallback(request: Request, env: Env): Promise<
 export const oauthRouter = Router();
 
 // Handles GET /auth/github/callback after GitHub redirects the browser back to Relay
+// Prerequisite in app.express.ts: mount \`app.use(cookieParser())\` from the \`cookie-parser\` package
 oauthRouter.get("/auth/github/callback", async (req, res) => {
-  // 1) Read query parameters and the HttpOnly cookies set before redirecting to GitHub
+  // 1) Read query parameters and HttpOnly cookies populated by cookie-parser
   const { code, state } = req.query as { code?: string; state?: string };
   const expectedState = req.cookies?.oauth_state as string | undefined;
   const codeVerifier = req.cookies?.oauth_verifier as string | undefined;

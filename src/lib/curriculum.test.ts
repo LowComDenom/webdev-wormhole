@@ -65,6 +65,11 @@ describe("curriculum integrity", () => {
       expect(snippet?.code).not.toContain("standalone: true");
     }
     expect(serialized).toContain("@angular/forms/signals");
+    expect(serialized).toContain("profileForm().valid()");
+    expect(serialized).toContain("z.flattenError(");
+    expect(serialized).not.toContain("parsed.error.flatten()");
+    expect(serialized).not.toContain("await db.transaction(");
+    expect(serialized).toContain("await db.batch([");
     expect(serialized).toContain("prisma.config.ts");
     expect(serialized).toContain('provider = \\"prisma-client\\"');
   });

@@ -3,19 +3,19 @@ import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "@/lib/utils";
 
 const badgeVariants = cva(
-  "inline-flex items-center rounded-md border px-2 py-0.5 text-xs font-medium transition-colors focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 whitespace-nowrap",
+  "inline-flex items-center rounded-sm border-2 px-2 py-0.5 font-mono text-[11px] font-bold uppercase tracking-wider transition-colors focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 whitespace-nowrap",
   {
     variants: {
       variant: {
-        default: "border-transparent bg-primary text-primary-foreground shadow-xs",
-        secondary: "border-transparent bg-secondary text-secondary-foreground",
-        destructive: "border-transparent bg-destructive text-destructive-foreground shadow-xs",
-        outline: "text-foreground border-border",
-        indigo: "border-indigo-500/30 bg-indigo-500/12 text-indigo-700 dark:text-indigo-300",
-        cyan: "border-cyan-500/30 bg-cyan-500/12 text-cyan-700 dark:text-cyan-300",
-        emerald: "border-emerald-500/30 bg-emerald-500/12 text-emerald-700 dark:text-emerald-300",
-        amber: "border-amber-500/30 bg-amber-500/12 text-amber-700 dark:text-amber-300",
-        rose: "border-rose-500/30 bg-rose-500/12 text-rose-700 dark:text-rose-300",
+        default: "border-border bg-primary text-primary-foreground",
+        secondary: "border-border/70 bg-secondary text-secondary-foreground",
+        destructive: "border-destructive bg-destructive text-destructive-foreground",
+        outline: "text-foreground border-border bg-card/60",
+        indigo: "border-slate-700/70 bg-slate-800/12 text-slate-900 dark:border-slate-400/50 dark:bg-slate-400/15 dark:text-slate-100",
+        cyan: "border-cyan-800/70 bg-cyan-800/12 text-cyan-950 dark:border-cyan-400/50 dark:bg-cyan-400/15 dark:text-cyan-200",
+        emerald: "border-emerald-800/70 bg-emerald-800/12 text-emerald-950 dark:border-emerald-400/50 dark:bg-emerald-400/15 dark:text-emerald-200",
+        amber: "border-amber-800/70 bg-amber-800/15 text-amber-950 dark:border-amber-400/50 dark:bg-amber-400/15 dark:text-amber-200",
+        rose: "border-red-800/70 bg-red-800/12 text-red-950 dark:border-red-400/50 dark:bg-red-400/15 dark:text-red-200",
       },
     },
     defaultVariants: {

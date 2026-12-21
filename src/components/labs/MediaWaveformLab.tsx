@@ -12,6 +12,8 @@ export function MediaWaveformLab() {
   const [duration, setDuration] = useState(4.2);
   const [byteSize, setByteSize] = useState(0);
   const [magicHex, setMagicHex] = useState("52 49 46 46 ... 57 41 56 45 (RIFF/WAVE)");
+  const [detectedMime, setDetectedMime] = useState<string | null>("audio/wav");
+  const [previewImageUrl, setPreviewImageUrl] = useState<string | null>(null);
   const [playing, setPlaying] = useState(false);
   const [currentTime, setCurrentTime] = useState(0);
   const [rangePercent, setRangePercent] = useState(35);
@@ -19,11 +21,13 @@ export function MediaWaveformLab() {
   const loadSynth = (seed: number, name: string) => {
     const synth = createAudioBlobUrl(seed, 4.2);
     setUrl(synth.url);
+    setPreviewImageUrl(null);
     setFilename(name);
     setPeaks(synth.peaks);
     setDuration(synth.durationSec);
     setByteSize(synth.byteSize);
     setMagicHex("52 49 46 46 ... 57 41 56 45 (RIFF/WAVE)");
+    setDetectedMime("audio/wav");
     setPlaying(false);
     setCurrentTime(0);
   };
@@ -32,19 +36,38 @@ export function MediaWaveformLab() {
     loadSynth(3, "hibernation-notes.wav");
   }, []);
 
+  const sniffMagic = (head: Uint8Array): string | null => {
+    if (head[0] === 0x89 && head[1] === 0x50 && head[2] === 0x4e && head[3] === 0x47) return "image/png";
+    if (head[0] === 0xff && head[1] === 0xd8 && head[2] === 0xff) return "image/jpeg";
+    const riff = String.fromCharCode(...head.slice(0, 4));
+    const kind = String.fromCharCode(...head.slice(8, 12));
+    if (riff === "RIFF" && kind === "WAVE") return "audio/wav";
+    if (riff === "RIFF" && kind === "WEBP") return "image/webp";
+    if (String.fromCharCode(...head.slice(0, 3)) === "ID3" || (head[0] === 0xff && (head[1] & 0xe0) === 0xe0)) return "audio/mpeg";
+    if (String.fromCharCode(...head.slice(0, 4)) === "OggS") return "audio/ogg";
+    return null;
+  };
+
   const handleFileUpload = async (file: File) => {
     const head = new Uint8Array(await file.slice(0, 12).arrayBuffer());
     const hex = Array.from(head)
       .map((b) => b.toString(16).padStart(2, "0").toUpperCase())
       .join(" ");
+    const sniffed = sniffMagic(head);
     setMagicHex(hex);
+    setDetectedMime(sniffed);
     setFilename(file.name);
     setByteSize(file.size);
     const objUrl = URL.createObjectURL(file);
-    setUrl(objUrl);
     setPlaying(false);
     setCurrentTime(0);
-    if (file.type.startsWith("audio/")) {
+    if (file.type.startsWith("image/") || sniffed?.startsWith("image/")) {
+      setPreviewImageUrl(objUrl);
+      return;
+    }
+    setPreviewImageUrl(null);
+    setUrl(objUrl);
+    if (file.type.startsWith("audio/") || sniffed?.startsWith("audio/")) {
       try {
         const extracted = await extractWaveformFromBlob(file, 48);
         setPeaks(extracted.peaks);
@@ -150,11 +173,23 @@ export function MediaWaveformLab() {
           </div>
         </div>
 
+        {previewImageUrl && (
+          <div className="rounded-xl border border-border bg-background p-3 flex items-center gap-3">
+            <img src={previewImageUrl} alt={filename} className="h-20 w-20 rounded-lg object-cover border border-border" />
+            <div className="text-xs space-y-1">
+              <p className="font-mono font-semibold">{filename}</p>
+              <p className="text-muted-foreground">Image preview rendered via optimistic Object URL.</p>
+            </div>
+          </div>
+        )}
+
         <div className="grid gap-3 md:grid-cols-2 text-xs">
           <div className="rounded-lg border border-border bg-muted/40 p-3 space-y-1">
             <div className="flex items-center justify-between">
               <span className="font-semibold">Magic-Byte File Signature</span>
-              <Badge variant="emerald">Verified</Badge>
+              <Badge variant={detectedMime ? "emerald" : "rose"}>
+                {detectedMime ?? "Unrecognized / Rejected"}
+              </Badge>
             </div>
             <code className="block font-mono text-[11px] text-cyan-600 dark:text-cyan-300 break-all">
               {magicHex}

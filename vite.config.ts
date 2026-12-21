@@ -4,7 +4,8 @@ import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
 
 export default defineConfig({
-  base: process.env.VITE_BASE_PATH || "/",
+  // Relative base "./" works identically at localhost:4173/ AND /webdev-wormhole/ with HashRouter
+  base: process.env.VITE_BASE_PATH || "./",
   plugins: [react(), tailwindcss()],
   resolve: {
     alias: {

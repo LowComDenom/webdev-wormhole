@@ -42,7 +42,7 @@ export const module02: CurriculumModule = {
           paragraphs: [
             "**DDL (Data Definition Language)** is the subset of SQL (`CREATE TABLE`, `ALTER TABLE`, `CREATE INDEX`) that defines the structure of your database rather than reading or writing rows. Good schema constraints let the database itself reject corrupt data—even if a bug slips past your API.",
             "Relay **normalizes** both 1-on-1 direct messages and 3+ person group chats into the exact same `conversations` table plus a many-to-many **junction table** (`conversation_members`). That single decision eliminates duplicated messaging logic: pagination, search, authorization, and attachment queries work identically whether a thread has 2 people or 200.",
-            "In SQLite, foreign key enforcement is OFF by default for historical compatibility—always run `PRAGMA foreign_keys = ON;` on every connection so `ON DELETE CASCADE` cleans up profiles, memberships, and attachments automatically when a parent row is deleted. Turning on **WAL (`Write-Ahead Logging`)** mode lets multiple readers query SQLite concurrently while a write is in progress. On **Node.js 24/26**, you can run SQLite locally with zero native packages using `node:sqlite` (`DatabaseSync`) before deploying to Cloudflare D1.",
+            "In standard local SQLite (`node:sqlite` or the SQLite CLI), foreign key enforcement is OFF by default for historical compatibility—always run `PRAGMA foreign_keys = ON;` on every local connection so `ON DELETE CASCADE` cleans up profiles, memberships, and attachments automatically, and enable **WAL (`Write-Ahead Logging`)** mode (`PRAGMA journal_mode = WAL;`) for concurrent reads. By contrast, **Cloudflare D1 enforces `PRAGMA foreign_keys = ON` globally by default** (and manages journaling automatically); if a D1 migration ever needs to reorder rows, use `PRAGMA defer_foreign_keys = ON;` inside a batch rather than turning foreign keys off.",
           ],
           bullets: [
             "**`PRIMARY KEY`** — uniquely identifies every row (can be a composite key like `(conversation_id, user_id)` so a user cannot join the same group twice).",
@@ -311,7 +311,7 @@ CREATE INDEX idx_messages_conv_time ON messages(conversation_id, created_at DESC
           paragraphs: [
             "**CRUD** stands for the four fundamental data operations: **C**reate (`INSERT`), **R**ead (`SELECT`), **U**pdate (`UPDATE`), and **D**elete (`DELETE`). Never interpolate user input directly into SQL strings (`VALUES ('${bio}')`)—an attacker typing `'); DROP TABLE users; --` would execute arbitrary SQL (**SQL injection**). Instead, pass placeholders (`?` in SQLite or `$1` in Postgres) and bind user values separately.",
             "An **Upsert** (*Update or Insert*, written `INSERT ... ON CONFLICT(user_id) DO UPDATE`) atomically creates a row if it does not exist or updates it if it already does—with `excluded.<col>` referring to the incoming values you tried to insert. Appending **`RETURNING *`** hands back the saved row immediately so you avoid a second `SELECT` round-trip.",
-            "Creating a 3+ person group touches two tables (`conversations` and `conversation_members`). Wrapping those writes in an **ACID transaction** (**A**tomicity, **C**onsistency, **I**solation, **D**urability via `BEGIN ... COMMIT` / `ROLLBACK`) guarantees either *every* statement succeeds or *none* of them take effect. On Cloudflare D1, `db.batch([...])` executes all statements inside a single implicit atomic transaction.",
+            "Creating a 3+ person group touches two tables (`conversations` and `conversation_members`). Wrapping those writes in an **ACID transaction** (**A**tomicity, **C**onsistency, **I**solation, **D**urability) guarantees either *every* statement succeeds or *none* of them take effect. In local SQLite or PostgreSQL you write explicit `BEGIN ... COMMIT` / `ROLLBACK` blocks—however, **Cloudflare D1 rejects interactive `BEGIN` statements** over its serverless RPC boundary and instead provides **`db.batch([...])`**, which runs every queued statement inside a single atomic SQLite transaction (and rolls back the entire batch if any statement fails).",
           ],
         },
         {
@@ -398,23 +398,26 @@ export async function upsertProfile(db: DrizzleD1, input: {
   return row;
 }
 
-// 2) Atomic multi-table insert wrapped inside db.transaction()
+// 2) Atomic multi-table insert on Cloudflare D1 using Drizzle's db.batch()
+// Note: D1 rejects manual BEGIN/COMMIT (so Drizzle's db.transaction() throws on D1);
+// db.batch([...]) runs every statement inside ONE atomic SQLite transaction automatically!
 export async function createGroup(db: DrizzleD1, title: string, ownerId: string, otherIds: string[]) {
   const uniqueMembers = Array.from(new Set([ownerId, ...otherIds]));
   if (uniqueMembers.length < 3) throw new Error("Groups require at least 3 members.");
+  // Pre-generate IDs before batching so both inserts reference the exact same convId
   const convId = crypto.randomUUID();
 
-  // If any query inside \`tx\` throws, Drizzle automatically issues ROLLBACK
-  await db.transaction(async (tx) => {
-    await tx.insert(conversations).values({ id: convId, kind: "group", title, createdBy: ownerId });
-    await tx.insert(conversationMembers).values(
+  // If ANY insert in the batch fails (e.g., invalid FK), D1 rolls back the whole batch
+  await db.batch([
+    db.insert(conversations).values({ id: convId, kind: "group", title, createdBy: ownerId }),
+    db.insert(conversationMembers).values(
       uniqueMembers.map((userId) => ({
         conversationId: convId,
         userId,
         memberRole: userId === ownerId ? "owner" : "member",
       }))
-    );
-  });
+    ),
+  ]);
   return { id: convId, memberCount: uniqueMembers.length };
 }`,
             },

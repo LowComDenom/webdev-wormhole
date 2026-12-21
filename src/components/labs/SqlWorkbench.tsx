@@ -116,7 +116,33 @@ export function SqlWorkbench() {
   };
 
   useEffect(() => {
-    void init();
+    let cancelled = false;
+    let instance: Database | null = null;
+    const boot = async () => {
+      setLoading(true);
+      setLoadError(null);
+      try {
+        instance = await createRelayDatabase();
+        if (cancelled) {
+          instance.close();
+          return;
+        }
+        setDb(instance);
+        setSchema(getSchemaMetadata(instance));
+        setResult(executeSql(instance, PRESETS[0].sql));
+      } catch (err) {
+        if (!cancelled) {
+          setLoadError(err instanceof Error ? err.message : "Failed to initialize SQLite WASM");
+        }
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    };
+    void boot();
+    return () => {
+      cancelled = true;
+      instance?.close();
+    };
   }, []);
 
   const runQuery = (overrideSql?: string) => {
@@ -157,9 +183,13 @@ export function SqlWorkbench() {
       </div>
 
       {loadError ? (
-        <div className="p-6 text-sm text-destructive space-y-2">
+        <div className="p-6 text-sm text-destructive space-y-3">
           <p className="font-semibold">Could not load SQLite WASM runtime:</p>
-          <p className="font-mono text-xs">{loadError}</p>
+          <p className="font-mono text-xs break-all">{loadError}</p>
+          <Button size="sm" variant="outline" onClick={handleReset}>
+            <RotateCcw className="h-3.5 w-3.5" />
+            Retry Initialization
+          </Button>
         </div>
       ) : (
         <div className="grid lg:grid-cols-[220px_1fr] divide-y lg:divide-y-0 lg:divide-x divide-border">
@@ -224,6 +254,12 @@ export function SqlWorkbench() {
               <Textarea
                 value={sql}
                 onChange={(e) => setSql(e.target.value)}
+                onKeyDown={(e) => {
+                  if ((e.ctrlKey || e.metaKey) && e.key === "Enter") {
+                    e.preventDefault();
+                    runQuery();
+                  }
+                }}
                 rows={6}
                 className="font-mono text-xs leading-relaxed bg-background"
                 spellCheck={false}

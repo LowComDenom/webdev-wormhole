@@ -584,7 +584,7 @@ async function submit() {
               filename: "src/client/components/profile-editor.component.ts",
               note: "Uses Angular 22's stable Signal Forms (`@angular/forms/signals`) — zero `FormBuilder` boilerplate or manual RxJS subscriptions.",
               code: `import { Component, input, linkedSignal, signal } from "@angular/core";
-// Stable Angular 22 Signal Forms: schema validators attach straight to a plain signal model
+// Stable Angular 22 Signal Forms: schema rules attach straight to a plain signal model
 import { form, FormField, minLength, required } from "@angular/forms/signals";
 
 export interface ProfileModel {
@@ -598,19 +598,21 @@ export interface ProfileModel {
   imports: [FormField],
   template: \`
     <form (submit)="$event.preventDefault(); submit()" class="space-y-3">
-      <!-- [formField] syncs the input value, touched state, and validation errors automatically -->
+      <!-- [formField] binds the native input to a FieldTree node automatically -->
       <input [formField]="profileForm.displayName" placeholder="Display name" />
 
-      <!-- Field state (.touched(), .errors()) is exposed directly as signals -->
-      @if (profileForm.displayName.touched() && profileForm.displayName.errors().length > 0) {
-        <p class="text-xs text-rose-500">Display name must be at least 2 characters.</p>
+      <!-- Field state uses double invocation: field() returns FieldState, then .touched()/.errors() -->
+      @if (profileForm.displayName().touched() && profileForm.displayName().invalid()) {
+        @for (err of profileForm.displayName().errors(); track err.kind) {
+          <p class="text-xs text-rose-500">{{ err.message }}</p>
+        }
       }
 
       <input [formField]="profileForm.statusText" placeholder="Status" />
       <textarea [formField]="profileForm.bio" placeholder="Short bio"></textarea>
 
-      <!-- Form-wide validity is also a reactive signal: profileForm.valid() -->
-      <button type="submit" [disabled]="saving() || !profileForm.valid()">
+      <!-- Call profileForm().valid() to check overall validity across every field -->
+      <button type="submit" [disabled]="saving() || !profileForm().valid()">
         {{ saving() ? "Saving..." : "Save Profile" }}
       </button>
     </form>
@@ -624,15 +626,14 @@ export class ProfileEditorComponent {
   // linkedSignal resets cleanly whenever a different user profile is loaded
   model = linkedSignal<ProfileModel>(() => ({ ...this.initial() }));
 
-  // Declare schema validation rules directly over the signal model
-  profileForm = form(this.model, (schema) => ({
-    displayName: [schema.displayName, [required(), minLength(2)]],
-    statusText: [schema.statusText, []],
-    bio: [schema.bio, []],
-  }));
+  // Angular 22 schema callback invokes rule functions directly on schemaPath properties
+  profileForm = form(this.model, (schemaPath) => {
+    required(schemaPath.displayName, { message: "Display name is required." });
+    minLength(schemaPath.displayName, 2, { message: "Display name must be at least 2 characters." });
+  });
 
   async submit() {
-    if (!this.profileForm.valid()) return;
+    if (!this.profileForm().valid()) return;
     this.saving.set(true);
     try {
       await this.onSave()(this.model());

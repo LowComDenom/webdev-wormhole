@@ -45,28 +45,25 @@ export function HomePage() {
 
   return (
     <div className="space-y-16 pb-16">
-      {/* Hero */}
-      <section className="relative overflow-hidden border-b border-border wormhole-grid-bg">
+      {/* Hero — Corrugated Kraft Stencil Crate */}
+      <section className="relative overflow-hidden border-b-2 border-border wormhole-grid-bg">
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute -top-24 left-1/4 h-72 w-72 rounded-full bg-indigo-500/20 blur-3xl animate-orb-float"
-        />
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute -bottom-24 right-1/4 h-72 w-72 rounded-full bg-cyan-500/18 blur-3xl animate-orb-float"
-          style={{ animationDelay: "2s" }}
-        />
+          className="pointer-events-none absolute right-6 top-6 hidden md:flex items-center gap-2 border-2 border-dashed border-border/60 px-3 py-1.5 font-mono text-[10px] font-bold uppercase tracking-widest text-foreground/65 rotate-[-2deg]"
+        >
+          HANDLE WITH CARE // FULLSTACK KIT // LOT #2026
+        </div>
 
         <div className="relative mx-auto max-w-6xl px-4 py-14 sm:py-20 space-y-8">
           <div className="max-w-3xl space-y-4">
-            <Badge variant="indigo" className="gap-1.5 px-2.5 py-1">
-              <Sparkles className="h-3.5 w-3.5" />
+            <Badge variant="outline" className="gap-1.5 px-2.5 py-1 border-dashed">
+              <Sparkles className="h-3.5 w-3.5 text-primary" />
               10 Modules · {ALL_LESSONS.length} Lessons · 9 Live Labs · In-Browser SQLite
             </Badge>
 
-            <h1 className="text-4xl sm:text-5xl lg:text-6xl font-extrabold tracking-tight leading-[1.08]">
+            <h1 className="text-4xl sm:text-5xl lg:text-6xl uppercase tracking-wider leading-[1.06]">
               Master Fullstack Web Engineering by Building{" "}
-              <span className="bg-gradient-to-r from-indigo-400 via-cyan-400 to-emerald-400 bg-clip-text text-transparent">
+              <span className="inline-block border-b-4 border-dashed border-primary px-1 text-primary">
                 Relay
               </span>
             </h1>
@@ -98,8 +95,8 @@ export function HomePage() {
             </div>
           </div>
 
-          {/* Interactive Stack Customizer */}
-          <div className="rounded-2xl wormhole-border p-5 space-y-3 shadow-xl">
+          {/* Interactive Stack Customizer — Taped Cardboard Crate */}
+          <div className="rounded-md wormhole-border kraft-tape p-5 space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <h2 className="text-sm font-bold">Choose Your Learning Path</h2>

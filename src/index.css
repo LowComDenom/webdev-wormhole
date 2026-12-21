@@ -10,13 +10,14 @@
 }
 
 @theme inline {
-  --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-sans: "Space Grotesk", ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-stencil: "Black Ops One", "Impact", ui-sans-serif, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
 
-  --radius-sm: calc(var(--radius) - 4px);
-  --radius-md: calc(var(--radius) - 2px);
-  --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) + 4px);
+  --radius-sm: 2px;
+  --radius-md: 4px;
+  --radius-lg: 6px;
+  --radius-xl: 8px;
 
   --color-background: var(--background);
   --color-foreground: var(--foreground);
@@ -46,63 +47,77 @@
   --color-accent-amber: var(--accent-amber);
 }
 
+/* ============================================================================
+ * CARDBOARD STENCIL THEME — LIGHT MODE ("Unbleached Corrugated Kraft Box")
+ * ============================================================================ */
 :root {
-  --radius: 0.625rem;
-  --background: oklch(0.985 0.004 260);
-  --foreground: oklch(0.145 0.025 264);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.145 0.025 264);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.145 0.025 264);
-  --primary: oklch(0.49 0.22 268);
-  --primary-foreground: oklch(0.99 0 0);
-  --secondary: oklch(0.955 0.01 260);
-  --secondary-foreground: oklch(0.2 0.025 264);
-  --muted: oklch(0.955 0.01 260);
-  --muted-foreground: oklch(0.47 0.025 264);
-  --accent: oklch(0.945 0.018 262);
-  --accent-foreground: oklch(0.18 0.025 264);
-  --destructive: oklch(0.577 0.245 27.325);
-  --destructive-foreground: oklch(0.99 0 0);
-  --border: oklch(0.90 0.012 260);
-  --input: oklch(0.90 0.012 260);
-  --ring: oklch(0.52 0.22 268);
-  --sidebar: oklch(0.975 0.006 260);
-  --sidebar-foreground: oklch(0.2 0.025 264);
-  --sidebar-border: oklch(0.90 0.012 260);
-  --accent-indigo: #4f46e5;
-  --accent-cyan: #0891b2;
-  --accent-emerald: #059669;
-  --accent-amber: #d97706;
+  --radius: 0.3rem;
+  --background: #d8be98;
+  --foreground: #1e1712;
+  --card: #e7d3b1;
+  --card-foreground: #1e1712;
+  --popover: #ebd9bb;
+  --popover-foreground: #1e1712;
+  --primary: #b32d22;
+  --primary-foreground: #fbf4e6;
+  --secondary: #cbb088;
+  --secondary-foreground: #1e1712;
+  --muted: #cfb58e;
+  --muted-foreground: #4f4134;
+  --accent: #c7aa7f;
+  --accent-foreground: #1a140f;
+  --destructive: #a61c1c;
+  --destructive-foreground: #fbf4e6;
+  --border: #2a2119;
+  --input: #3b2f23;
+  --ring: #b32d22;
+  --sidebar: #d1b58d;
+  --sidebar-foreground: #1e1712;
+  --sidebar-border: #2a2119;
+  --stencil-shadow: rgba(30, 23, 18, 0.85);
+  --flute-line: rgba(94, 67, 36, 0.085);
+  --fiber-dot: rgba(66, 46, 25, 0.09);
+  --tape-bg: rgba(212, 174, 114, 0.72);
+  --accent-indigo: #394867;
+  --accent-cyan: #1e5f74;
+  --accent-emerald: #226b47;
+  --accent-amber: #b45309;
 }
 
+/* ============================================================================
+ * CARDBOARD STENCIL THEME — DARK MODE ("Charcoal Shipping Crate / Night Stencil")
+ * ============================================================================ */
 .dark {
-  --background: oklch(0.13 0.022 264);
-  --foreground: oklch(0.96 0.008 260);
-  --card: oklch(0.17 0.024 264);
-  --card-foreground: oklch(0.96 0.008 260);
-  --popover: oklch(0.17 0.024 264);
-  --popover-foreground: oklch(0.96 0.008 260);
-  --primary: oklch(0.63 0.22 268);
-  --primary-foreground: oklch(0.99 0 0);
-  --secondary: oklch(0.225 0.026 264);
-  --secondary-foreground: oklch(0.95 0.01 260);
-  --muted: oklch(0.215 0.024 264);
-  --muted-foreground: oklch(0.68 0.02 262);
-  --accent: oklch(0.24 0.032 266);
-  --accent-foreground: oklch(0.97 0.008 260);
-  --destructive: oklch(0.63 0.22 25);
-  --destructive-foreground: oklch(0.99 0 0);
-  --border: oklch(0.275 0.028 264);
-  --input: oklch(0.275 0.028 264);
-  --ring: oklch(0.63 0.22 268);
-  --sidebar: oklch(0.145 0.023 264);
-  --sidebar-foreground: oklch(0.94 0.01 260);
-  --sidebar-border: oklch(0.255 0.026 264);
-  --accent-indigo: #818cf8;
-  --accent-cyan: #22d3ee;
-  --accent-emerald: #34d399;
-  --accent-amber: #fbbf24;
+  --background: #1e1a16;
+  --foreground: #f2e4cc;
+  --card: #28221c;
+  --card-foreground: #f2e4cc;
+  --popover: #2d261f;
+  --popover-foreground: #f2e4cc;
+  --primary: #de5438;
+  --primary-foreground: #17120e;
+  --secondary: #362e26;
+  --secondary-foreground: #f2e4cc;
+  --muted: #322a22;
+  --muted-foreground: #b8a389;
+  --accent: #3d3329;
+  --accent-foreground: #f7ecd9;
+  --destructive: #e0483e;
+  --destructive-foreground: #17120e;
+  --border: #6e5a44;
+  --input: #7c664d;
+  --ring: #de5438;
+  --sidebar: #221d18;
+  --sidebar-foreground: #f0e2c8;
+  --sidebar-border: #5f4d3a;
+  --stencil-shadow: rgba(8, 6, 4, 0.92);
+  --flute-line: rgba(214, 178, 130, 0.045);
+  --fiber-dot: rgba(242, 228, 204, 0.045);
+  --tape-bg: rgba(168, 132, 82, 0.35);
+  --accent-indigo: #94a3b8;
+  --accent-cyan: #57b3c4;
+  --accent-emerald: #4eab78;
+  --accent-amber: #e2a43b;
 }
 
 @layer base {
@@ -114,14 +129,64 @@
   }
   body {
     @apply bg-background text-foreground font-sans;
-    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+    /* Corrugated kraft cardboard flute ribbing + subtle pulp fiber speckle */
+    background-image:
+      repeating-linear-gradient(
+        0deg,
+        var(--flute-line) 0px,
+        var(--flute-line) 2px,
+        transparent 2px,
+        transparent 7px
+      ),
+      radial-gradient(var(--fiber-dot) 1px, transparent 0),
+      radial-gradient(var(--fiber-dot) 1px, transparent 0);
+    background-size: 100% 7px, 23px 23px, 37px 37px;
+    background-position: 0 0, 0 0, 11px 17px;
+  }
+  h1, h2 {
+    font-family: var(--font-stencil);
+    letter-spacing: 0.03em;
+    font-weight: 400 !important;
   }
   code, pre, kbd {
     @apply font-mono;
   }
 }
 
-/* Custom Animations & Houdini Effects */
+.font-stencil {
+  font-family: var(--font-stencil);
+  letter-spacing: 0.04em;
+  font-weight: 400;
+}
+
+/* Tactile cardboard card shadow & shipping-crate accents */
+.stencil-card {
+  box-shadow: 4px 4px 0 var(--stencil-shadow);
+}
+
+.stencil-shadow-sm {
+  box-shadow: 2px 2px 0 var(--stencil-shadow);
+}
+
+/* Translucent kraft packing tape strip placed along top edges of highlight crates */
+.kraft-tape {
+  position: relative;
+}
+.kraft-tape::before {
+  content: "";
+  position: absolute;
+  top: -9px;
+  left: 50%;
+  transform: translateX(-50%) rotate(-1.2deg);
+  width: 112px;
+  height: 18px;
+  background: var(--tape-bg);
+  border: 1px dashed color-mix(in srgb, var(--border) 55%, transparent);
+  pointer-events: none;
+  z-index: 2;
+}
+
+/* Custom Animations & Houdini Stencil Hazard Border */
 @keyframes wormhole-spin {
   to {
     --wormhole-angle: 360deg;
@@ -174,13 +239,13 @@
 
 @keyframes highlight-pulse {
   0% {
-    box-shadow: 0 0 0 0 rgba(99, 102, 241, 0.7);
+    box-shadow: 0 0 0 0 rgba(179, 45, 34, 0.65);
   }
   50% {
-    box-shadow: 0 0 0 6px rgba(99, 102, 241, 0.2);
+    box-shadow: 0 0 0 6px rgba(179, 45, 34, 0.2);
   }
   100% {
-    box-shadow: 0 0 0 0 rgba(99, 102, 241, 0);
+    box-shadow: 0 0 0 0 rgba(179, 45, 34, 0);
   }
 }
 
@@ -189,7 +254,7 @@
     transform: translate3d(0, 0, 0);
   }
   50% {
-    transform: translate3d(0, -14px, 0);
+    transform: translate3d(0, -10px, 0);
   }
 }
 
@@ -199,14 +264,15 @@
     linear-gradient(var(--card), var(--card)) padding-box,
     conic-gradient(
       from var(--wormhole-angle),
-      #6366f1,
-      #06b6d4,
-      #10b981,
-      #f59e0b,
-      #6366f1
+      #b32d22,
+      #c97b18,
+      #1e5f74,
+      #231c15,
+      #b32d22
     ) border-box;
-  border: 1.5px solid transparent;
-  animation: wormhole-spin 5s linear infinite;
+  border: 2.5px solid transparent;
+  box-shadow: 5px 5px 0 var(--stencil-shadow);
+  animation: wormhole-spin 6s linear infinite;
 }
 
 .animate-msg-pop {
@@ -226,7 +292,7 @@
   background: linear-gradient(
     90deg,
     var(--muted) 25%,
-    color-mix(in oklch, var(--accent) 80%, transparent) 50%,
+    color-mix(in srgb, var(--accent) 85%, transparent) 50%,
     var(--muted) 75%
   );
   background-size: 200% 100%;
@@ -241,17 +307,18 @@
   animation: orb-float 7s ease-in-out infinite;
 }
 
+/* Blueprint / shipping-crate stencil cutting-mat grid for Hero */
 .wormhole-grid-bg {
   background-image:
-    linear-gradient(to right, color-mix(in oklch, var(--border) 45%, transparent) 1px, transparent 1px),
-    linear-gradient(to bottom, color-mix(in oklch, var(--border) 45%, transparent) 1px, transparent 1px);
-  background-size: 40px 40px;
+    linear-gradient(to right, color-mix(in srgb, var(--border) 18%, transparent) 1px, transparent 1px),
+    linear-gradient(to bottom, color-mix(in srgb, var(--border) 18%, transparent) 1px, transparent 1px);
+  background-size: 36px 36px;
 }
 
 .glass-panel {
-  background: color-mix(in oklch, var(--card) 72%, transparent);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
+  background: color-mix(in srgb, var(--card) 92%, transparent);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
 }
 
 /* Custom thin scrollbars */
@@ -260,14 +327,14 @@
   height: 8px;
 }
 ::-webkit-scrollbar-track {
-  background: transparent;
+  background: var(--muted);
 }
 ::-webkit-scrollbar-thumb {
-  background: color-mix(in oklch, var(--muted-foreground) 30%, transparent);
-  border-radius: 999px;
+  background: color-mix(in srgb, var(--border) 70%, transparent);
+  border-radius: 2px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: color-mix(in oklch, var(--muted-foreground) 50%, transparent);
+  background: var(--border);
 }
 
 @media (prefers-reduced-motion: reduce) {

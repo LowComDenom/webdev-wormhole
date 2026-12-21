@@ -39,6 +39,10 @@ Switch stacks live anywhere in the site using the global **Stack Path** bar:
 
 Plus the full **Live Relay Messaging App Sandbox** with **X-Ray Mode**!
 
+## Deployment-Ready Relay App (`/relay`)
+
+A complete, standalone, deployment-ready version of **Relay** lives in [`relay/`](./relay) at the root of this repository. See [`relay/README.md`](./relay/README.md) or the in-app **Deploy Guide** to spin up your own repository and deploy directly to Cloudflare Workers + D1 + R2 (or Prisma 7 Postgres).
+
 ## Development
 
 ```bash

@@ -137,6 +137,12 @@ export default {
       },
       sections: [
         {
+          type: "callout",
+          variant: "tip",
+          title: "Want the finished deployment-ready code?",
+          body: "The complete, deployment-ready Relay repository lives in the `relay/` folder at the root of this repository (including `wrangler.jsonc`, `migrations/`, `src/worker.ts`, and optional Drizzle & Prisma 7 configs). Open the **Deploy Guide** tab in the top navigation bar for a copy-paste guide on creating your own standalone Git repo from `relay/`.",
+        },
+        {
           type: "prose",
           id: "d1-prod-concepts",
           heading: "Miniflare Local Simulation, D1 Read Replication & Worker Secrets",

@@ -39,7 +39,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   return (
     <div className="min-h-screen flex flex-col bg-background text-foreground">
-      <header className="sticky top-0 z-40 border-b border-border glass-panel">
+      <header className="sticky top-0 z-40 border-b-2 border-border glass-panel">
         <div className="mx-auto flex h-14 max-w-[1440px] items-center justify-between gap-3 px-4">
           <div className="flex items-center gap-3">
             <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
@@ -77,11 +77,13 @@ export function AppShell({ children }: { children: ReactNode }) {
               </SheetContent>
             </Sheet>
 
-            <Link to="/" className="flex items-center gap-2 font-extrabold tracking-tight text-sm sm:text-base">
-              <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-gradient-to-br from-indigo-500 via-cyan-500 to-emerald-500 text-white shadow-xs">
+            <Link to="/" className="flex items-center gap-2.5 tracking-wider text-sm sm:text-base">
+              <span className="flex h-8 w-8 items-center justify-center rounded-sm border-2 border-border bg-primary text-primary-foreground stencil-shadow-sm">
                 <Orbit className="h-4 w-4" />
               </span>
-              <span className="whitespace-nowrap">WebDev Wormhole</span>
+              <span className="whitespace-nowrap font-stencil uppercase text-base sm:text-lg">
+                WebDev Wormhole
+              </span>
             </Link>
 
             <nav className="hidden lg:flex items-center gap-1 ml-2">
@@ -94,10 +96,10 @@ export function AppShell({ children }: { children: ReactNode }) {
                   <Link
                     key={item.to}
                     to={item.to}
-                    className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium transition-colors whitespace-nowrap ${
+                    className={`inline-flex items-center gap-1.5 rounded-sm px-2.5 py-1.5 font-mono text-xs font-semibold uppercase tracking-wide transition-colors whitespace-nowrap ${
                       active
-                        ? "bg-primary/14 text-primary font-semibold"
-                        : "text-muted-foreground hover:bg-accent hover:text-foreground"
+                        ? "border-2 border-border bg-primary text-primary-foreground stencil-shadow-sm"
+                        : "border-2 border-transparent text-muted-foreground hover:border-border/50 hover:bg-accent hover:text-foreground"
                     }`}
                   >
                     <item.icon className="h-3.5 w-3.5" />
@@ -151,7 +153,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
       <main className="flex-1">{children}</main>
 
-      <footer className="border-t border-border bg-card/50 py-6 text-xs text-muted-foreground">
+      <footer className="border-t-2 border-dashed border-border bg-card/85 py-6 text-xs text-muted-foreground">
         <div className="mx-auto flex max-w-[1440px] flex-wrap items-center justify-between gap-3 px-4">
           <p>
             <strong>WebDev Wormhole</strong> — Interactive fullstack education building <strong>Relay</strong> with TypeScript, SQLite/Drizzle/Postgres, OAuth, Passkeys & Cloudflare Workers.

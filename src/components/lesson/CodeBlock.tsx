@@ -46,7 +46,7 @@ export function CodeBlock({
   return (
     <div
       className={cn(
-        "overflow-hidden rounded-xl border border-border bg-card shadow-xs",
+        "overflow-hidden rounded-md border-2 border-border bg-card stencil-shadow-sm",
         className
       )}
     >
@@ -92,7 +92,7 @@ export function CodeBlock({
             className={cn(hlClass, "overflow-x-auto p-4 text-[12.5px] leading-relaxed font-mono")}
             style={{
               ...style,
-              backgroundColor: theme === "dark" ? "#0d1322" : "#f8fafc",
+              backgroundColor: theme === "dark" ? "#16120e" : "#f5ebd8",
               margin: 0,
             }}
           >

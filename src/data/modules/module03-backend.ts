@@ -238,10 +238,11 @@ export async function postMessage(ctx: AppContext): Promise<Response> {
     return Response.json({ error: "Forbidden" }, { status: 403 });
   }
 
-  // Step 3 — Validation: safeParse returns { success: false } instead of throwing
+  // Step 3 — Validation: safeParse returns { success: false } instead of throwing;
+  // Zod 4 replaces instance .flatten() with top-level z.flattenError()
   const parsed = SendMessageSchema.safeParse(await ctx.request.json());
   if (!parsed.success) {
-    return Response.json({ error: parsed.error.flatten() }, { status: 400 });
+    return Response.json({ error: z.flattenError(parsed.error) }, { status: 400 });
   }
 
   // Step 4 — Persistence: insert parameterized row and return 201 Created
@@ -289,10 +290,10 @@ messagesRouter.post("/conversations/:id/messages", requireAuth, async (req, res)
     return;
   }
 
-  // Validate request body parsed by express.json()
+  // Validate request body parsed by express.json() using Zod 4's z.flattenError()
   const parsed = SendMessageSchema.safeParse(req.body);
   if (!parsed.success) {
-    res.status(400).json({ error: parsed.error.flatten() });
+    res.status(400).json({ error: z.flattenError(parsed.error) });
     return;
   }
 

@@ -25,20 +25,31 @@ export function AuthCeremonyLab() {
   const [signature, setSignature] = useState<string>("");
   const [verified, setVerified] = useState<boolean | null>(null);
   const [counter, setCounter] = useState(0);
+  const [cryptoError, setCryptoError] = useState<string | null>(null);
 
   const handleGeneratePkce = async () => {
-    const bundle = await generatePkceBundle();
-    setPkce(bundle);
-    setPkceVerified(false);
+    try {
+      setCryptoError(null);
+      const bundle = await generatePkceBundle();
+      setPkce(bundle);
+      setPkceVerified(false);
+    } catch (err) {
+      setCryptoError(err instanceof Error ? err.message : "Web Crypto API requires HTTPS or localhost.");
+    }
   };
 
   const handleRegisterPasskey = async () => {
-    const res = await generateSimulatedPasskey();
-    setPasskey(res);
-    setChallenge("");
-    setSignature("");
-    setVerified(null);
-    setCounter(1);
+    try {
+      setCryptoError(null);
+      const res = await generateSimulatedPasskey();
+      setPasskey(res);
+      setChallenge("");
+      setSignature("");
+      setVerified(null);
+      setCounter(1);
+    } catch (err) {
+      setCryptoError(err instanceof Error ? err.message : "Web Crypto API requires HTTPS or localhost.");
+    }
   };
 
   const handleSignChallenge = async () => {
@@ -68,6 +79,11 @@ export function AuthCeremonyLab() {
       </div>
 
       <Tabs defaultValue="oauth" className="p-4">
+        {cryptoError && (
+          <div className="mb-3 rounded-lg border border-destructive/40 bg-destructive/10 px-3 py-2 text-xs text-destructive">
+            {cryptoError}
+          </div>
+        )}
         <TabsList>
           <TabsTrigger value="oauth">OAuth 2.0 + PKCE</TabsTrigger>
           <TabsTrigger value="passkey">Passkey (ECDSA P-256)</TabsTrigger>

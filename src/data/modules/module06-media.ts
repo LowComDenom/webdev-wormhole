@@ -123,10 +123,16 @@ mediaRouter.get("/media/:key", (req, res) => {
     return;
   }
 
-  // Parse "bytes=start-end" and stream only the requested byte window with 206 Partial Content
+  // Parse "bytes=start-end" and validate bounds per HTTP RFC 9110
   const [startStr, endStr] = range.replace(/bytes=/, "").split("-");
   const start = parseInt(startStr, 10);
   const end = endStr ? parseInt(endStr, 10) : stat.size - 1;
+  if (Number.isNaN(start) || Number.isNaN(end) || start < 0 || start > end || end >= stat.size) {
+    // 416 Range Not Satisfiable tells the player the file's real total byte size
+    res.status(416).set("Content-Range", \`bytes */\${stat.size}\`).end();
+    return;
+  }
+
   res.status(206).set({
     "Content-Range": \`bytes \${start}-\${end}/\${stat.size}\`,
     "Content-Length": String(end - start + 1),

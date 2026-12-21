@@ -1,7 +1,14 @@
-import { Cloud, Database, Github } from "lucide-react";
+import { Cloud, Database, FolderGit2, Github } from "lucide-react";
 import { DeployConfigLab } from "@/components/labs/DeployConfigLab";
 import { ArchitectureDiagram } from "@/components/lesson/ArchitectureDiagram";
 import { CodeBlock } from "@/components/lesson/CodeBlock";
+import {
+  Accordion,
+  AccordionContent,
+  AccordionItem,
+  AccordionTrigger,
+} from "@/components/ui/accordion";
+import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 
 export function DeployGuidePage() {
@@ -9,12 +16,79 @@ export function DeployGuidePage() {
     <div className="mx-auto max-w-6xl px-4 py-10 space-y-10">
       <header className="space-y-2 max-w-3xl">
         <h1 className="text-3xl font-extrabold tracking-tight">
-          Deployment Guide: Cloudflare Workers, D1 & Prisma Postgres
+          Deployment Guide: Cloudflare Workers, D1 & Prisma 7 Postgres
         </h1>
         <p className="text-sm text-muted-foreground leading-relaxed">
-          Relay is written natively for Cloudflare Workers. Follow the interactive generator and step-by-step checklists below to ship with either <strong>Cloudflare D1 SQLite + R2</strong> or the optional <strong>Prisma Postgres</strong> edge path.
+          Relay is written natively for Cloudflare Workers. Follow the starter repository guide, interactive generator, and step-by-step checklists below to ship with either <strong>Cloudflare D1 SQLite + R2</strong> or the optional <strong>Prisma 7 Postgres</strong> edge path.
         </p>
       </header>
+
+      {/* Deployment-Ready Relay Folder & Standalone Repo Guide (collapsed by default) */}
+      <Card className="border-2 border-dashed border-primary/70 bg-card/95 px-5 py-1">
+        <Accordion type="single" collapsible>
+          <AccordionItem value="relay-repo-guide" className="border-none">
+            <AccordionTrigger className="hover:no-underline py-4">
+              <div className="flex flex-wrap items-center justify-between gap-2 w-full pr-3 text-left">
+                <div className="space-y-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <FolderGit2 className="h-4.5 w-4.5 text-primary shrink-0" />
+                    <span className="font-stencil text-base tracking-wide uppercase">
+                      Deployment-Ready Relay App Included in /relay
+                    </span>
+                    <Badge variant="emerald" className="font-mono text-[10.5px]">
+                      /relay
+                    </Badge>
+                  </div>
+                  <p className="text-xs font-normal text-muted-foreground">
+                    Click to expand the step-by-step guide for creating your own standalone Git repository from the root <code>relay/</code> folder.
+                  </p>
+                </div>
+              </div>
+            </AccordionTrigger>
+            <AccordionContent className="space-y-4 pt-1 pb-4">
+              <p className="text-xs text-muted-foreground leading-relaxed">
+                A complete, deployment-ready copy of <strong>Relay</strong> (Cloudflare Workers entrypoint, D1 SQLite + FTS5 migrations, R2 HTTP 206 media streaming, Durable Objects WebSocket rooms, OAuth PKCE &amp; Passkeys, Zod 4 validators, BM25/fuzzy search, plus optional Drizzle &amp; Prisma 7 configs) lives in the <code>relay/</code> directory at the root of the <code>webdev-wormhole</code> repository.
+              </p>
+              <div className="space-y-1.5 text-xs text-muted-foreground leading-relaxed">
+                <p className="font-semibold text-foreground text-sm">
+                  Create Your Own Standalone Repository From <code>relay/</code>
+                </p>
+                <p>
+                  Extract just the <code>relay/</code> folder into a brand-new Git repository (with clean commit history) so you can customize, version, and deploy your own Relay instance independently:
+                </p>
+              </div>
+              <CodeBlock
+                language="bash"
+                filename="create-your-relay-repo.sh"
+                showLineNumbers={false}
+                code={`# 1) Copy ONLY the relay/ folder into a new project directory (no course website files)
+npx degit LowComDenom/webdev-wormhole/relay my-relay-app
+cd my-relay-app
+
+# Alternative if you already cloned webdev-wormhole locally:
+#   cp -r webdev-wormhole/relay my-relay-app && cd my-relay-app
+
+# 2) Initialize a fresh Git repository and create your first commit
+git init -b main
+git add -A
+git commit -m "Initial Relay messaging app"
+
+# 3) Create a new GitHub repo (using GitHub CLI) and push—or create one on github.com and add origin
+gh repo create my-relay-app --public --source=. --remote=origin --push
+# Manual alternative:
+#   git remote add origin https://github.com/<your-username>/my-relay-app.git
+#   git push -u origin main
+
+# 4) Install dependencies, run local D1 migrations, and boot Wrangler dev
+npm install
+cp .env.example .dev.vars
+npm run db:migrate:local
+npm run dev`}
+              />
+            </AccordionContent>
+          </AccordionItem>
+        </Accordion>
+      </Card>
 
       <ArchitectureDiagram
         diagramId="edge-topology"

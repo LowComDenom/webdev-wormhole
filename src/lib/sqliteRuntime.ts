@@ -1,13 +1,63 @@
 import initSqlJs, { type Database, type SqlJsStatic } from "sql.js";
+// Let Vite bundle & fingerprint sql-wasm.wasm so the URL resolves cleanly on dev, preview, and GitHub Pages
+import bundledWasmUrl from "sql.js/dist/sql-wasm.wasm?url";
 
 let sqlJsPromise: Promise<SqlJsStatic> | null = null;
 
+function isValidWasmBinary(buf: ArrayBuffer): boolean {
+  if (buf.byteLength < 8) return false;
+  const head = new Uint8Array(buf, 0, 4);
+  // Every WebAssembly binary starts with magic bytes: \0asm (00 61 73 6D)
+  return head[0] === 0x00 && head[1] === 0x61 && head[2] === 0x73 && head[3] === 0x6d;
+}
+
+async function fetchWasmBinary(): Promise<ArrayBuffer> {
+  const base = import.meta.env.BASE_URL || "./";
+  const normalizedBase = base.endsWith("/") ? base : `${base}/`;
+  const candidates = Array.from(
+    new Set([
+      bundledWasmUrl,
+      `${normalizedBase}sql-wasm.wasm`,
+      "./sql-wasm.wasm",
+      "/sql-wasm.wasm",
+    ])
+  );
+
+  const errors: string[] = [];
+  for (const url of candidates) {
+    try {
+      const res = await fetch(url);
+      if (!res.ok) {
+        errors.push(`${url} -> HTTP ${res.status}`);
+        continue;
+      }
+      const buf = await res.arrayBuffer();
+      if (isValidWasmBinary(buf)) {
+        return buf;
+      }
+      errors.push(`${url} -> not a valid WASM binary (${buf.byteLength} bytes)`);
+    } catch (err) {
+      errors.push(`${url} -> ${err instanceof Error ? err.message : String(err)}`);
+    }
+  }
+  throw new Error(`Unable to fetch sql-wasm.wasm (${errors.join("; ")})`);
+}
+
 export async function loadSqlJs(): Promise<SqlJsStatic> {
   if (!sqlJsPromise) {
-    const base = import.meta.env.BASE_URL || "/";
-    const wasmPath = `${base.endsWith("/") ? base : `${base}/`}sql-wasm.wasm`;
-    sqlJsPromise = initSqlJs({
-      locateFile: () => wasmPath,
+    sqlJsPromise = (async () => {
+      // Passing wasmBinary directly avoids WebAssembly.instantiateStreaming MIME-type rejections in webviews
+      const wasmBinary = await fetchWasmBinary();
+      // Handle both ESM default export and CJS interop shapes cleanly
+      const initFn =
+        typeof initSqlJs === "function"
+          ? initSqlJs
+          : (initSqlJs as unknown as { default: typeof initSqlJs }).default;
+      return initFn({ wasmBinary: new Uint8Array(wasmBinary) });
+    })().catch((err) => {
+      // Never cache a rejected promise so Retry / Reset DB can recover cleanly
+      sqlJsPromise = null;
+      throw err;
     });
   }
   return sqlJsPromise;

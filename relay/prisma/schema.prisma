@@ -1,0 +1,115 @@
+// Optional Prisma 7 PostgreSQL schema (Rust-free TypeScript client for Cloudflare Workers)
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+  runtime  = "cloudflare"
+}
+
+datasource db {
+  provider = "postgresql"
+  // Connection URL is configured in prisma.config.ts in Prisma 7
+}
+
+model User {
+  id          String               @id @default(cuid())
+  email       String               @unique
+  handle      String               @unique
+  role        String               @default("member")
+  createdAt   DateTime             @default(now())
+  profile     Profile?
+  oauth       OAuthAccount[]
+  passkeys    Passkey[]
+  sessions    Session[]
+  memberships ConversationMember[]
+  messages    Message[]
+}
+
+model Profile {
+  userId      String   @id
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  displayName String
+  bio         String   @default("")
+  statusText  String   @default("Online")
+  accentColor String   @default("#6366f1")
+  updatedAt   DateTime @updatedAt
+}
+
+model OAuthAccount {
+  id                String @id @default(cuid())
+  userId            String
+  user              User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  provider          String
+  providerAccountId String
+
+  @@unique([provider, providerAccountId])
+}
+
+model Passkey {
+  credentialId  String   @id
+  userId        String
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  deviceLabel   String
+  publicKeyCose String
+  signCounter   Int      @default(0)
+  createdAt     DateTime @default(now())
+}
+
+model Session {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tokenHash String   @unique
+  expiresAt DateTime
+}
+
+model Conversation {
+  id        String               @id @default(cuid())
+  kind      String
+  title     String?
+  createdBy String
+  createdAt DateTime             @default(now())
+  members   ConversationMember[]
+  messages  Message[]
+}
+
+model ConversationMember {
+  conversationId String
+  userId         String
+  memberRole     String       @default("member")
+  conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  user           User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([conversationId, userId])
+  @@index([userId])
+}
+
+model Message {
+  id             String       @id @default(cuid())
+  conversationId String
+  senderId       String
+  conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  sender         User         @relation(fields: [senderId], references: [id])
+  body           String
+  createdAt      BigInt
+  attachments    Attachment[]
+
+  @@index([conversationId, createdAt(sort: Desc)])
+}
+
+model Attachment {
+  id          String  @id @default(cuid())
+  messageId   String
+  message     Message @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  kind        String
+  filename    String
+  mimeType    String
+  byteSize    Int
+  durationSec Float?
+  peaksJson   String?
+  caption     String?
+  ocrText     String?
+  transcript  String?
+  storageKey  String
+
+  @@index([messageId])
+}

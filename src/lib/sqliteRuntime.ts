@@ -46,13 +46,13 @@ INSERT INTO users (id, email, handle, role, created_at) VALUES
   ('u_maya','maya@relay.dev','maya','admin','2026-11-01 09:00:00'),('u_noah','noah@relay.dev','noah','member','2026-11-02 10:15:00'),
   ('u_lin','lin@relay.dev','lin','member','2026-11-03 14:30:00'),('u_omar','omar@relay.dev','omar','member','2026-11-04 08:45:00'),
   ('u_sofia','sofia@relay.dev','sofia','member','2026-11-05 16:20:00'),('u_kai','kai@relay.dev','kai','member','2026-11-06 11:05:00');
-INSERT INTO profiles (user_id, display_name, bio, status_text, accent_color) VALUES
-  ('u_maya','Maya Chen','Staff fullstack engineer building edge-native messaging.','Shipping v2.4','#6366f1'),
-  ('u_noah','Noah Patel','Database internals & SQLite performance nerd.','Tuning indexes','#06b6d4'),
-  ('u_lin','Lin Park','Design engineer crafting motion systems in Tailwind.','In Figma','#10b981'),
-  ('u_omar','Omar Haddad','Security & WebAuthn passkeys specialist.','Reviewing auth','#f59e0b'),
-  ('u_sofia','Sofia Rossi','Audio DSP & browser media pipelines.','Testing WebAudio','#ec4899'),
-  ('u_kai','Kai Sato','Cloudflare Workers & distributed consensus.','Edge deploying','#8b5cf6');
+INSERT INTO profiles (user_id, display_name, bio, status_text, accent_color, avatar_url) VALUES
+  ('u_maya','Maya Chen','Staff fullstack engineer building edge-native messaging.','Shipping v2.4','#6366f1','/api/media/avatars/u_maya/orbit.png'),
+  ('u_noah','Noah Patel','Database internals & SQLite performance nerd.','Tuning indexes','#06b6d4','/api/media/avatars/u_noah/prism.png'),
+  ('u_lin','Lin Park','Design engineer crafting motion systems in Tailwind.','In Figma','#10b981','/api/media/avatars/u_lin/comet.png'),
+  ('u_omar','Omar Haddad','Security & WebAuthn passkeys specialist.','Reviewing auth','#f59e0b',NULL),
+  ('u_sofia','Sofia Rossi','Audio DSP & browser media pipelines.','Testing WebAudio','#ec4899','/api/media/avatars/u_sofia/pulsar.png'),
+  ('u_kai','Kai Sato','Cloudflare Workers & distributed consensus.','Edge deploying','#8b5cf6',NULL);
 INSERT INTO oauth_accounts (id, user_id, provider, provider_account_id) VALUES
   ('oa_1','u_maya','github','gh_448210'),('oa_2','u_noah','github','gh_772931'),('oa_3','u_lin','google','gg_109382');
 INSERT INTO passkeys (credential_id, user_id, device_label, public_key_cose, sign_counter) VALUES

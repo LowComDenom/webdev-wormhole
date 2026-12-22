@@ -29,6 +29,7 @@ export interface Profile {
   bio: string;
   statusText: string;
   accentColor: string;
+  avatarUrl?: string | null;
   updatedAt?: string;
 }
 
@@ -40,6 +41,7 @@ export interface MessageDTO {
   senderId: string;
   senderHandle: string;
   senderName: string;
+  senderAvatarUrl?: string | null;
   accentColor: string;
   body: string;
   createdAt: number;

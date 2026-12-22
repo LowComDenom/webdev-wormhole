@@ -113,7 +113,9 @@ app.use((err: Error, _req: Request, res: Response, _next: NextFunction) => {
         table("Relay's Core REST Endpoints", ["HTTP Method & URL", "Resource Action", "Success Status", "Common Error Status"], [
           ["GET /api/conversations", "List caller's DMs & 3+ person groups", "200 OK", "401 Unauthorized"],
           ["POST /api/conversations/:id/messages", "Create a new message in a thread", "201 Created", "400 / 401 / 403"],
-          ["PATCH /api/profile", "Upsert caller's display name, status & bio", "200 OK", "400 / 401"],
+          ["PATCH /api/profile", "Upsert caller's display name, status, bio & accent color", "200 OK", "400 / 401"],
+          ["POST /api/profile/avatar", "Upload a PNG/JPEG/WebP avatar (<= 2 MB) to R2 & update profile", "200 OK", "401 / 413 / 415"],
+          ["DELETE /api/profile/avatar", "Remove active avatar from R2 and revert to initials fallback", "200 OK", "401 Unauthorized"],
           ["GET /api/stats", "Fetch user activity & reply-latency analytics", "200 OK", "401 Unauthorized"],
         ]),
         prose("authz-rule", "Authentication, Authorization & Preventing IDOR", [
@@ -233,7 +235,7 @@ messagesRouter.post("/conversations/:id/messages", requireAuth, async (req, res)
         buildGoal: "Create `backend/scripts/test-auth-profile.{shellExt}` and `backend/scripts/test-messaging-idor.{shellExt}` so you can verify your running backend with one repeatable terminal command before writing any frontend code.",
         milestoneAfter: "You have a fast, repeatable curl smoke-test suite proving Relay's auth cookies, profile upserts, 3+ person groups, Zod 4 validation, and 403 IDOR guards all work—next, Module 4 dives deep into OAuth PKCE and Passkeys.",
         createdFiles: [
-          file("backend/scripts/test-auth-profile.{shellExt}", "Executable curl smoke test verifying 401 blocks, cookie jars (-c/-b), /api/me, PATCH /api/profile, and logout."),
+          file("backend/scripts/test-auth-profile.{shellExt}", "Executable curl smoke test verifying 401 blocks, cookie jars (-c/-b), /api/me, PATCH /api/profile, avatar upload/delete, and logout."),
           file("backend/scripts/test-messaging-idor.{shellExt}", "Executable curl script seeding 3 members + 1 outsider to test 3+ groups, 400 Zod validation, and 403 IDOR guards."),
         ],
         modifiedFiles: [file("backend/package.json", "Adds npm run test:curl and npm run test:curl:pwsh scripts to run backend verification.")],
@@ -280,8 +282,8 @@ Write-Host "Authenticated via Invoke-RestMethod as @$($me.user.handle)"`,
         }),
         {
           type: "adaptiveCode",
-          title: "Step 1: Write the Auth, Cookie Jar & Profile Smoke Test",
-          description: "Tests anonymous 401 protection, session cookie storage (-c), authenticated reads (-b), profile upsert, and logout revocation.",
+          title: "Step 1: Write the Auth, Cookie Jar, Profile & Avatar Smoke Test",
+          description: "Tests anonymous 401 protection, session cookie storage (-c), authenticated reads (-b), profile upsert, magic-byte avatar upload/delete, and logout revocation.",
           dimension: "shell",
           variants: {
             bash: { label: "Bash (macOS/Linux)", language: "bash", filename: "backend/scripts/test-auth-profile.sh", code: testAuthScriptRaw.trim() },

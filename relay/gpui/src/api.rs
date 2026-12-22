@@ -13,6 +13,7 @@ use tokio_tungstenite::{connect_async, tungstenite::client::IntoClientRequest};
 pub struct UserDto {
     pub id: String, pub email: String, pub handle: String,
     pub display_name: String, pub bio: String, pub status_text: String, pub accent_color: String,
+    pub avatar_url: Option<String>,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -23,7 +24,7 @@ pub struct ConversationDto { pub id: String, pub kind: String, pub title: Option
 #[serde(rename_all = "camelCase")]
 pub struct MessageDto {
     pub id: String, pub conversation_id: String, pub body: String,
-    pub sender_name: Option<String>, pub sender_handle: Option<String>, pub created_at: i64,
+    pub sender_name: Option<String>, pub sender_handle: Option<String>, pub sender_avatar_url: Option<String>, pub created_at: i64,
     #[serde(default)] pub pending: bool, // Local-only flag used during optimistic UI sends
 }
 
@@ -36,7 +37,11 @@ pub struct UserStatDto {
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
-pub struct UpdateProfileBody { pub display_name: String, pub bio: String, pub status_text: String }
+pub struct UpdateProfileBody {
+    pub display_name: String, pub bio: String, pub status_text: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub avatar_url: Option<String>,
+}
 
 #[derive(Debug, Clone, Deserialize)]
 pub struct WsRoomEvent { #[serde(rename = "type")] pub kind: String, pub payload: serde_json::Value }
@@ -116,6 +121,28 @@ impl RelayClient {
 
     pub async fn update_profile(&self, input: UpdateProfileBody) -> Result<(), String> {
         self.http.patch(format!("{}/api/profile", self.base_url)).json(&input).send().await.map_err(|e| e.to_string())?
+            .error_for_status().map_err(|e| e.to_string())?;
+        Ok(())
+    }
+
+    // Upload a local PNG/JPEG/WebP avatar via multipart/form-data to POST /api/profile/avatar
+    #[allow(dead_code)]
+    pub async fn upload_avatar(&self, file_path: &std::path::Path) -> Result<String, String> {
+        let bytes = std::fs::read(file_path).map_err(|e| format!("Read failed: {e}"))?;
+        let name = file_path.file_name().and_then(|n| n.to_str()).unwrap_or("avatar.png").to_string();
+        let part = reqwest::multipart::Part::bytes(bytes).file_name(name);
+        let form = reqwest::multipart::Form::new().part("file", part);
+        #[derive(Deserialize)] #[serde(rename_all = "camelCase")] struct Resp { avatar_url: String }
+        let resp = self.http.post(format!("{}/api/profile/avatar", self.base_url)).multipart(form)
+            .send().await.map_err(|e| e.to_string())?.error_for_status().map_err(|e| e.to_string())?
+            .json::<Resp>().await.map_err(|e| e.to_string())?;
+        Ok(resp.avatar_url)
+    }
+
+    // Remove the caller's profile picture via DELETE /api/profile/avatar (reverts to initials fallback)
+    #[allow(dead_code)]
+    pub async fn remove_avatar(&self) -> Result<(), String> {
+        self.http.delete(format!("{}/api/profile/avatar", self.base_url)).send().await.map_err(|e| e.to_string())?
             .error_for_status().map_err(|e| e.to_string())?;
         Ok(())
     }

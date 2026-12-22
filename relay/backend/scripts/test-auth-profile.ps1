@@ -14,8 +14,10 @@ $ErrorActionPreference = "Stop"
 # Cross-platform null sink for discarding curl.exe response bodies when checking only HTTP status codes
 $NullDevice = if ($env:OS -eq "Windows_NT") { "NUL" } else { "/dev/null" }
 
-# Create a temporary Netscape cookie jar file for HttpOnly session cookies
+# Create temporary files for the HttpOnly cookie jar and 1x1 PNG / spoofed avatar test payloads
 $CookieJar = (New-TemporaryFile).FullName
+$AvatarPng = (New-TemporaryFile).FullName
+$FakePng   = (New-TemporaryFile).FullName
 
 # Helper asserting the exact 3-digit HTTP status code returned by curl.exe
 function Assert-Status {
@@ -72,7 +74,29 @@ try {
     }
     Write-Host "PASS [PATCH /api/profile]: updated displayName to '$($patchJson.profile.displayName)'"
 
-    # 5) Log out (deletes hashed session row + clears cookie) and verify 401 returns
+    # 5) Upload a valid 1x1 PNG profile picture (POST /api/profile/avatar) and verify magic-byte + delete guards
+    [System.IO.File]::WriteAllBytes($AvatarPng, [Convert]::FromBase64String("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=="))
+    Set-Content -Path $FakePng -Value "not-a-real-png" -NoNewline
+
+    # Spoofed .png text file MUST be rejected with 415 Unsupported Media Type
+    $spoofStatus = curl.exe -sS -o $NullDevice -w "%{http_code}" -X POST -b $CookieJar `
+        -F "file=@$FakePng;filename=fake.png;type=image/png" "$BaseUrl/api/profile/avatar"
+    Assert-Status -Label "Spoofed avatar rejected by magic-byte check" -Expected "415" -Actual $spoofStatus
+
+    # Valid PNG succeeds, returns /api/media/avatars/..., and streams back with 200 OK
+    $avatarJson = (curl.exe -sS --fail-with-body -X POST -b $CookieJar `
+        -F "file=@$AvatarPng;filename=avatar.png;type=image/png" "$BaseUrl/api/profile/avatar") | ConvertFrom-Json
+    if (-not ($avatarJson.avatarUrl -like "/api/media/avatars*")) {
+        throw "FAIL [POST /api/profile/avatar]: expected /api/media/avatars..., got '$($avatarJson.avatarUrl)'"
+    }
+    $avatarGetStatus = curl.exe -sS -o $NullDevice -w "%{http_code}" "$BaseUrl$($avatarJson.avatarUrl)"
+    Assert-Status -Label "Uploaded avatar streams via GET $($avatarJson.avatarUrl)" -Expected "200" -Actual $avatarGetStatus
+
+    # Remove profile picture via DELETE /api/profile/avatar (resets avatarUrl to null)
+    $delAvatarStatus = curl.exe -sS -o $NullDevice -w "%{http_code}" -X DELETE -b $CookieJar "$BaseUrl/api/profile/avatar"
+    Assert-Status -Label "DELETE /api/profile/avatar clears avatar" -Expected "200" -Actual $delAvatarStatus
+
+    # 6) Log out (deletes hashed session row + clears cookie) and verify 401 returns
     $logoutStatus = curl.exe -sS -o $NullDevice -w "%{http_code}" -X POST -b $CookieJar -c $CookieJar "$BaseUrl/api/auth/logout"
     Assert-Status -Label "POST /api/auth/logout revokes session" -Expected "200" -Actual $logoutStatus
 
@@ -81,6 +105,6 @@ try {
     Write-Host "All auth & profile PowerShell curl checks passed!"
 }
 finally {
-    # Always delete the temporary cookie jar even when an assertion throws (mirrors Bash `trap EXIT`)
-    Remove-Item -Force -ErrorAction SilentlyContinue $CookieJar
+    # Always delete temporary cookie jar and avatar fixtures even when an assertion throws
+    Remove-Item -Force -ErrorAction SilentlyContinue $CookieJar, $AvatarPng, $FakePng
 }

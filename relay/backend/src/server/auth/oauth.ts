@@ -34,16 +34,18 @@ export async function handleGithubCallback(request: Request, env: Env): Promise<
 
   const ghUser = (await fetch("https://api.github.com/user", {
     headers: { Authorization: `Bearer ${tokenJson.access_token}`, "User-Agent": "RelayApp" },
-  }).then((r) => r.json())) as { id: number; login: string; name?: string; email?: string };
+  }).then((r) => r.json())) as { id: number; login: string; name?: string; email?: string; avatar_url?: string };
 
   const providerId = String(ghUser.id);
   let userId = (await env.DB.prepare("SELECT user_id FROM oauth_accounts WHERE provider = 'github' AND provider_account_id = ?").bind(providerId).first<{ user_id: string }>())?.user_id;
   if (!userId) {
     userId = crypto.randomUUID();
     const handle = ghUser.login.toLowerCase().replace(/[^a-z0-9_.-]/g, "").slice(0, 24) || `user_${userId.slice(0, 6)}`;
+    // Seed profile picture from GitHub's HTTPS avatar_url on first sign-in (user can replace/remove anytime)
+    const initialAvatar = ghUser.avatar_url && /^https:\/\//i.test(ghUser.avatar_url) ? ghUser.avatar_url : null;
     await env.DB.batch([
       env.DB.prepare("INSERT INTO users (id, email, handle) VALUES (?, ?, ?)").bind(userId, ghUser.email || `${handle}@users.noreply.github.com`, handle),
-      env.DB.prepare("INSERT INTO profiles (user_id, display_name) VALUES (?, ?)").bind(userId, ghUser.name || ghUser.login),
+      env.DB.prepare("INSERT INTO profiles (user_id, display_name, avatar_url) VALUES (?, ?, ?)").bind(userId, ghUser.name || ghUser.login, initialAvatar),
       env.DB.prepare("INSERT INTO oauth_accounts (id, user_id, provider, provider_account_id) VALUES (?, ?, 'github', ?)").bind(crypto.randomUUID(), userId, providerId),
     ]);
   }

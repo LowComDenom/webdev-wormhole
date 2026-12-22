@@ -1,12 +1,12 @@
 import { useState } from "react";
-import { BarChart3, Hash, ImagePlus, KeyRound, Mic, Plus, Search, Send, Sparkles, UserCog, Users } from "lucide-react";
+import { BarChart3, Camera, Hash, ImagePlus, KeyRound, Mic, Plus, Search, Send, Sparkles, Trash2, Users } from "lucide-react";
 import { createAudioBlobUrl, extractWaveformFromBlob } from "@/lib/audioSynth";
-import { INITIAL_CONVERSATIONS, INITIAL_USERS, createSeedMessages, type RelayAttachment, type RelayConversation, type RelayMessage, type RelayUser } from "./relayData";
+import { ACCENT_SWATCHES, AVATAR_PRESETS, INITIAL_CONVERSATIONS, INITIAL_USERS, createSeedMessages, type RelayAttachment, type RelayConversation, type RelayMessage, type RelayUser } from "./relayData";
 import { AudioMessagePlayer } from "./AudioMessagePlayer";
 import { RelaySearchPanel } from "./RelaySearchPanel";
 import { RelayStatsView } from "./RelayStatsView";
 import { XRAY_TOPICS, XRayDrawer, type XRayTopic } from "./XRayDrawer";
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -16,7 +16,49 @@ import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 
-const initials = (name: string) => name.split(" ").map((p) => p[0]).join("").slice(0, 2).toUpperCase();
+const initials = (name: string) => name.trim().split(/\s+/).map((p) => p[0] ?? "").join("").slice(0, 2).toUpperCase() || "?";
+const MAX_AVATAR_BYTES = 2 * 1024 * 1024;
+
+// Center-crop uploaded photos to a crisp 256x256 square data URL (falls back to FileReader if canvas is unavailable)
+async function cropSquareAvatar(file: File): Promise<string> {
+  const dataUrl = await new Promise<string>((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result));
+    reader.onerror = () => reject(new Error("Could not read image file."));
+    reader.readAsDataURL(file);
+  });
+  try {
+    const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+      const el = new Image();
+      el.onload = () => resolve(el);
+      el.onerror = () => reject(new Error("Unsupported image format."));
+      el.src = dataUrl;
+    });
+    const size = 256, side = Math.min(img.width, img.height);
+    const sx = Math.floor((img.width - side) / 2), sy = Math.floor((img.height - side) / 2);
+    const canvas = document.createElement("canvas");
+    canvas.width = size; canvas.height = size;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return dataUrl;
+    ctx.drawImage(img, sx, sy, side, side, 0, 0, size, size);
+    return canvas.toDataURL("image/png");
+  } catch {
+    return dataUrl;
+  }
+}
+
+function UserAvatar({ name, accentColor, avatarUrl, className = "h-8 w-8", textClass = "text-[11px]" }: {
+  name: string; accentColor: string; avatarUrl?: string; className?: string; textClass?: string;
+}) {
+  return (
+    <Avatar className={className}>
+      {avatarUrl && <AvatarImage src={avatarUrl} alt={`${name} avatar`} />}
+      <AvatarFallback className={`text-white ${textClass}`} style={{ backgroundColor: accentColor }}>
+        {initials(name)}
+      </AvatarFallback>
+    </Avatar>
+  );
+}
 
 export function RelayApp() {
   const [users, setUsers] = useState<RelayUser[]>(INITIAL_USERS);
@@ -38,7 +80,8 @@ export function RelayApp() {
   const [ocrDraft, setOcrDraft] = useState("");
 
   const currentUser = users.find((u) => u.id === currentUserId) ?? users[0];
-  const [prof, setProf] = useState({ name: currentUser.displayName, status: currentUser.statusText, bio: currentUser.bio });
+  const [prof, setProf] = useState({ name: currentUser.displayName, status: currentUser.statusText, bio: currentUser.bio, accentColor: currentUser.accentColor, avatarUrl: currentUser.avatarUrl });
+  const [avatarError, setAvatarError] = useState<string | null>(null);
   const [groupTitle, setGroupTitle] = useState("");
   const [groupSelected, setGroupSelected] = useState<string[]>(["u_noah", "u_lin"]);
 
@@ -91,8 +134,28 @@ export function RelayApp() {
     }
   };
 
+  const handleAvatarUpload = async (file: File) => {
+    if (file.size > MAX_AVATAR_BYTES) { setAvatarError("Profile picture must be 2 MB or smaller."); return; }
+    if (!file.type.startsWith("image/")) { setAvatarError("Select a PNG, JPEG, WebP, or GIF image."); return; }
+    setAvatarError(null);
+    try {
+      const cropped = await cropSquareAvatar(file);
+      setProf((prev) => ({ ...prev, avatarUrl: cropped }));
+    } catch (err) {
+      setAvatarError(err instanceof Error ? err.message : "Could not process image.");
+    }
+  };
+
+  const openProfileDialog = () => {
+    setAvatarError(null);
+    setProf({ name: currentUser.displayName, status: currentUser.statusText, bio: currentUser.bio, accentColor: currentUser.accentColor, avatarUrl: currentUser.avatarUrl });
+    setProfileOpen(true);
+  };
+
   const saveProfile = () => {
-    setUsers((prev) => prev.map((u) => u.id === currentUserId ? { ...u, displayName: prof.name.trim() || u.displayName, statusText: prof.status.trim() || u.statusText, bio: prof.bio.trim() } : u));
+    setUsers((prev) => prev.map((u) => u.id === currentUserId
+      ? { ...u, displayName: prof.name.trim() || u.displayName, statusText: prof.status.trim() || u.statusText, bio: prof.bio.trim(), accentColor: prof.accentColor, avatarUrl: prof.avatarUrl }
+      : u));
     setProfileOpen(false);
   };
 
@@ -132,8 +195,10 @@ export function RelayApp() {
             <Switch checked={xrayMode} onCheckedChange={setXrayMode} />
             <span className={xrayMode ? "text-primary font-semibold" : "text-muted-foreground"}>X-Ray Mode</span>
           </label>
-          <Button size="sm" variant="outline" className="h-7 text-xs gap-1.5" onClick={() => { setProf({ name: currentUser.displayName, status: currentUser.statusText, bio: currentUser.bio }); setProfileOpen(true); }}>
-            <UserCog className="h-3.5 w-3.5" />{currentUser.displayName}
+          {xrayPin("profile", "Profile X-Ray")}
+          <Button size="sm" variant="outline" className="h-7 text-xs gap-1.5 pl-1.5" onClick={openProfileDialog}>
+            <UserAvatar name={currentUser.displayName} accentColor={currentUser.accentColor} avatarUrl={currentUser.avatarUrl} className="h-5 w-5" textClass="text-[9px]" />
+            {currentUser.displayName}
           </Button>
         </div>
       </div>
@@ -161,7 +226,10 @@ export function RelayApp() {
                 return (
                   <button key={conv.id} type="button" onClick={() => selectConversation(conv.id)} className={`w-full flex items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-left text-xs transition-colors cursor-pointer ${activeConvId === conv.id && viewMode === "chat" ? "bg-primary text-primary-foreground font-medium" : "hover:bg-accent text-foreground"}`}>
                     <span className="flex items-center gap-2 truncate">
-                      <span className={`h-2 w-2 rounded-full shrink-0 ${peer?.online ? "bg-emerald-500" : "bg-muted-foreground/40"}`} />
+                      <span className="relative shrink-0">
+                        <UserAvatar name={peer?.displayName ?? "DM"} accentColor={peer?.accentColor ?? "#6366f1"} avatarUrl={peer?.avatarUrl} className="h-6 w-6" textClass="text-[9px]" />
+                        <span className={`absolute -bottom-0.5 -right-0.5 h-2 w-2 rounded-full ring-1 ring-sidebar ${peer?.online ? "bg-emerald-500" : "bg-muted-foreground/40"}`} />
+                      </span>
                       <span className="truncate">{peer?.displayName}</span>
                     </span>
                     {conv.unreadCount > 0 && <span className="rounded-full bg-amber-500 px-1.5 py-0.2 text-[10px] font-bold text-black">{conv.unreadCount}</span>}
@@ -173,7 +241,7 @@ export function RelayApp() {
 
           <div className="rounded-xl border border-border bg-card p-2.5 space-y-2">
             <div className="flex items-center gap-2">
-              <Avatar className="h-8 w-8"><AvatarFallback className="text-white text-[11px]" style={{ backgroundColor: currentUser.accentColor }}>{initials(currentUser.displayName)}</AvatarFallback></Avatar>
+              <UserAvatar name={currentUser.displayName} accentColor={currentUser.accentColor} avatarUrl={currentUser.avatarUrl} className="h-8 w-8 shrink-0" />
               <div className="min-w-0">
                 <p className="text-xs font-semibold truncate">{currentUser.displayName}</p>
                 <p className="text-[10px] text-muted-foreground truncate flex items-center gap-1"><KeyRound className="h-2.5 w-2.5" />{currentUser.authBadge}</p>
@@ -219,7 +287,7 @@ export function RelayApp() {
                   const mine = msg.senderId === currentUserId;
                   return (
                     <div key={msg.id} id={`relay-msg-${msg.id}`} className={`flex gap-2.5 animate-msg-pop ${mine ? "flex-row-reverse" : ""} ${msg.id === highlightMsgId ? "rounded-xl p-1.5 animate-highlight-jump" : ""}`}>
-                      <Avatar className="h-8 w-8 shrink-0 mt-0.5"><AvatarFallback className="text-white text-[11px]" style={{ backgroundColor: sender.accentColor }}>{initials(sender.displayName)}</AvatarFallback></Avatar>
+                      <UserAvatar name={sender.displayName} accentColor={sender.accentColor} avatarUrl={sender.avatarUrl} className="h-8 w-8 shrink-0 mt-0.5" />
                       <div className={`space-y-1.5 max-w-[78%] ${mine ? "items-end flex flex-col" : ""}`}>
                         <div className="flex items-center gap-2 text-[11px]">
                           <span className="font-semibold">{sender.displayName}</span>
@@ -298,9 +366,44 @@ export function RelayApp() {
       </Dialog>
 
       <Dialog open={profileOpen} onOpenChange={setProfileOpen}>
-        <DialogContent>
-          <DialogHeader><DialogTitle>Edit Profile</DialogTitle><DialogDescription>Updates sync immediately across every message bubble and group roster.</DialogDescription></DialogHeader>
-          <div className="space-y-3">
+        <DialogContent className="max-w-md">
+          <DialogHeader><DialogTitle>Edit Profile &amp; Picture</DialogTitle><DialogDescription>Changes to your avatar, display name, and accent color sync immediately across every message bubble, DM row, and stats leaderboard.</DialogDescription></DialogHeader>
+          <div className="space-y-4">
+            <div className="flex items-center gap-4 rounded-xl border border-border bg-muted/35 p-3">
+              <UserAvatar name={prof.name || currentUser.displayName} accentColor={prof.accentColor} avatarUrl={prof.avatarUrl} className="h-16 w-16 shrink-0 ring-2 ring-primary/50" textClass="text-lg" />
+              <div className="space-y-1.5 min-w-0 flex-1">
+                <div className="flex flex-wrap items-center gap-2">
+                  <label className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-md border border-input bg-background px-2.5 text-xs font-semibold hover:bg-accent">
+                    <Camera className="h-3.5 w-3.5 text-primary" />Upload Photo
+                    <input type="file" accept="image/png,image/jpeg,image/webp,image/gif" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) void handleAvatarUpload(f); }} />
+                  </label>
+                  {prof.avatarUrl && (
+                    <Button type="button" size="sm" variant="ghost" className="h-8 px-2 text-xs text-muted-foreground hover:text-destructive" onClick={() => { setAvatarError(null); setProf((p) => ({ ...p, avatarUrl: undefined })); }}>
+                      <Trash2 className="h-3.5 w-3.5" />Remove
+                    </Button>
+                  )}
+                </div>
+                <p className="text-[11px] text-muted-foreground">Auto-cropped square (PNG/JPEG/WebP, max 2 MB).</p>
+                {avatarError && <p role="alert" className="text-[11px] text-destructive">{avatarError}</p>}
+              </div>
+            </div>
+
+            <div className="space-y-1.5">
+              <Label className="text-xs">Quick Preset Avatars</Label>
+              <div className="flex flex-wrap items-center gap-2">
+                {AVATAR_PRESETS.map((preset) => (
+                  <button key={preset.id} type="button" onClick={() => { setAvatarError(null); setProf((p) => ({ ...p, avatarUrl: preset.url })); }} aria-label={`Use ${preset.label} avatar`} title={preset.label} className={`rounded-full p-0.5 transition-all cursor-pointer ${prof.avatarUrl === preset.url ? "ring-2 ring-primary scale-105" : "opacity-80 hover:opacity-100"}`}>
+                    <img src={preset.url} alt={preset.label} className="h-9 w-9 rounded-full object-cover" />
+                  </button>
+                ))}
+                <div className="ml-auto flex items-center gap-1.5">
+                  {ACCENT_SWATCHES.map((hex) => (
+                    <button key={hex} type="button" onClick={() => setProf((p) => ({ ...p, accentColor: hex }))} aria-label={`Accent ${hex}`} className={`h-5 w-5 rounded-full cursor-pointer transition-transform ${prof.accentColor === hex ? "ring-2 ring-offset-2 ring-offset-background ring-foreground scale-110" : "opacity-75 hover:opacity-100"}`} style={{ backgroundColor: hex }} />
+                  ))}
+                </div>
+              </div>
+            </div>
+
             <div className="space-y-1"><Label>Display Name</Label><Input value={prof.name} onChange={(e) => setProf({ ...prof, name: e.target.value })} /></div>
             <div className="space-y-1"><Label>Status Text</Label><Input value={prof.status} onChange={(e) => setProf({ ...prof, status: e.target.value })} /></div>
             <div className="space-y-1"><Label>Bio</Label><Textarea value={prof.bio} onChange={(e) => setProf({ ...prof, bio: e.target.value })} /></div>
@@ -319,6 +422,7 @@ export function RelayApp() {
               {users.filter((u) => u.id !== currentUserId).map((u) => (
                 <label key={u.id} className="flex items-center gap-2.5 text-sm cursor-pointer">
                   <Checkbox checked={groupSelected.includes(u.id)} onCheckedChange={(c) => setGroupSelected((p) => c ? [...p, u.id] : p.filter((id) => id !== u.id))} />
+                  <UserAvatar name={u.displayName} accentColor={u.accentColor} avatarUrl={u.avatarUrl} className="h-6 w-6" textClass="text-[9px]" />
                   <span>{u.displayName}</span><span className="text-xs text-muted-foreground">@{u.handle}</span>
                 </label>
               ))}

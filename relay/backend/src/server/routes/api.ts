@@ -6,7 +6,7 @@ import { handleGithubCallback, startGithubOAuth } from "../auth/oauth";
 import { finishPasskeyLogin, finishPasskeyRegistration, startPasskeyLogin, startPasskeyRegistration } from "../auth/passkeys";
 import { clearSession, createSessionCookie, resolveSessionUser } from "../auth/sessions";
 import { EdgeRouter, type AppContext } from "../router";
-import { handleMediaUpload } from "./media";
+import { handleAvatarDelete, handleAvatarUpload, handleMediaUpload } from "./media";
 
 const unauth = () => Response.json({ error: "Unauthorized" }, { status: 401 });
 const forbidden = () => Response.json({ error: "Forbidden" }, { status: 403 });
@@ -54,7 +54,7 @@ export function buildApiRouter(): EdgeRouter {
   router.on("GET", "/api/me", async (ctx) => {
     if (!ctx.userId) return Response.json({ user: null });
     const user = await ctx.env.DB.prepare(
-      "SELECT u.id, u.email, u.handle, p.display_name AS displayName, p.bio, p.status_text AS statusText, p.accent_color AS accentColor FROM users u INNER JOIN profiles p ON p.user_id = u.id WHERE u.id = ?"
+      "SELECT u.id, u.email, u.handle, p.display_name AS displayName, p.bio, p.status_text AS statusText, p.accent_color AS accentColor, p.avatar_url AS avatarUrl FROM users u INNER JOIN profiles p ON p.user_id = u.id WHERE u.id = ?"
     ).bind(ctx.userId).first();
     return Response.json({ user });
   });
@@ -66,10 +66,13 @@ export function buildApiRouter(): EdgeRouter {
     return Response.json({ ok: true, profile: await upsertProfile(ctx.env.DB, { userId: ctx.userId, ...parsed.data }) });
   });
 
+  router.on("POST", "/api/profile/avatar", (ctx) => (ctx.userId ? handleAvatarUpload(ctx.request, ctx.env, ctx.userId) : unauth()));
+  router.on("DELETE", "/api/profile/avatar", (ctx) => (ctx.userId ? handleAvatarDelete(ctx.env, ctx.userId) : unauth()));
+
   router.on("GET", "/api/users", async (ctx) => {
     if (!ctx.userId) return unauth();
     const res = await ctx.env.DB.prepare(
-      "SELECT u.id, u.handle, p.display_name AS displayName, p.status_text AS statusText, p.accent_color AS accentColor FROM users u INNER JOIN profiles p ON p.user_id = u.id ORDER BY p.display_name ASC"
+      "SELECT u.id, u.handle, p.display_name AS displayName, p.status_text AS statusText, p.accent_color AS accentColor, p.avatar_url AS avatarUrl FROM users u INNER JOIN profiles p ON p.user_id = u.id ORDER BY p.display_name ASC"
     ).all();
     return Response.json({ users: res.results ?? [] });
   });

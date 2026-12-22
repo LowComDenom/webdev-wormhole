@@ -18,6 +18,7 @@ CREATE TABLE IF NOT EXISTS profiles (
   bio TEXT NOT NULL DEFAULT '',
   status_text TEXT NOT NULL DEFAULT 'Online',
   accent_color TEXT NOT NULL DEFAULT '#6366f1',
+  avatar_url TEXT, -- Nullable R2 media path (/api/media/avatars/...) or https:// URL; NULL renders initials fallback
   updated_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 

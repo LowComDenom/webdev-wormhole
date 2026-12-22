@@ -21,8 +21,9 @@ export const module06: CurriculumModule = {
         createdFiles: [file("backend/src/server/routes/media{backendSuffix}", "Magic-byte MIME validation and HTTP 206 Range streaming endpoint.")],
       },
       sections: [
-        prose("magic-bytes", "Magic Bytes & HTTP 206 Partial Content", [
+        prose("magic-bytes", "Magic Bytes, Profile Avatar Guardrails & HTTP 206 Partial Content", [
           "Never trust filename extensions (`.png`) or client-supplied `Content-Type` headers. Inspect the first 12 **magic bytes** before persisting (`89 50 4E 47` for PNG, `FF D8 FF` for JPEG, `RIFF...WAVE`/`WEBP`).",
+          "Relay reuses this exact magic-byte sniffer for **editable profile pictures** (`POST /api/profile/avatar`), tightening the cap to **2 MB**, requiring `detected.kind === 'image'` (rejecting spoofed files or audio with `415`), and deleting the user's previous avatar blob on replacement or `DELETE /api/profile/avatar` so storage never leaks.",
           "Audio players (especially Safari) send `Range: bytes=0-65535` headers when scrubbing voice notes. Responding with **`206 Partial Content`**, `Accept-Ranges: bytes`, and `Content-Range: bytes start-end/total` (or **`416 Range Not Satisfiable`** if out of bounds) enables instant timeline seeking.",
         ]),
         prose("media-storage-r2", "Edge Blob Streaming with Cloudflare R2", [
@@ -37,15 +38,27 @@ export const module06: CurriculumModule = {
             none: {
               label: "No Framework (Workers + R2)", language: "typescript", filename: "backend/src/server/routes/media.ts",
               code: `// 1) Inspect the first 12 raw header bytes ("magic bytes") so renamed malware cannot masquerade as PNG/WAV
-export function sniffMimeType(h: Uint8Array): string | null {
-  if (h[0] === 0x89 && h[1] === 0x50 && h[2] === 0x4e && h[3] === 0x47) return "image/png";  // PNG signature
-  if (h[0] === 0xff && h[1] === 0xd8 && h[2] === 0xff) return "image/jpeg";                   // JPEG SOI marker
-  const riff = String.fromCharCode(...h.slice(0, 4)), kind = String.fromCharCode(...h.slice(8, 12));
+export function sniffMimeType(h: Uint8Array): { mime: string; kind: "image" | "audio" } | null {
+  if (h[0] === 0x89 && h[1] === 0x50 && h[2] === 0x4e && h[3] === 0x47) return { mime: "image/png", kind: "image" };
+  if (h[0] === 0xff && h[1] === 0xd8 && h[2] === 0xff) return { mime: "image/jpeg", kind: "image" };
+  const riff = String.fromCharCode(...h.slice(0, 4)), sub = String.fromCharCode(...h.slice(8, 12));
   // RIFF containers identify WAV audio vs WebP images at bytes 8..11
-  return riff === "RIFF" && kind === "WAVE" ? "audio/wav" : riff === "RIFF" && kind === "WEBP" ? "image/webp" : null;
+  return riff === "RIFF" && sub === "WAVE" ? { mime: "audio/wav", kind: "audio" }
+    : riff === "RIFF" && sub === "WEBP" ? { mime: "image/webp", kind: "image" } : null;
 }
 
-// 2) Serve images or seekable HTTP 206 audio slices directly from Cloudflare R2 with zero egress fees
+// 2) Enforce 2 MB cap + image-only magic bytes for POST /api/profile/avatar and prune old R2 blobs
+export async function handleAvatarUpload(request: Request, env: Env, userId: string): Promise<Response> {
+  const file = (await request.formData()).get("file");
+  if (!(file instanceof File) || file.size <= 0 || file.size > 2 * 1024 * 1024) return Response.json({ error: "Avatar must be <= 2 MB" }, { status: 413 });
+  const detected = sniffMimeType(new Uint8Array(await file.slice(0, 12).arrayBuffer()));
+  if (!detected || detected.kind !== "image") return Response.json({ error: "PNG, JPEG, or WebP required" }, { status: 415 });
+  const key = \`avatars/\${userId}/\${crypto.randomUUID()}-\${file.name.replace(/[^a-zA-Z0-9._-]/g, "_")}\`;
+  await env.MEDIA.put(key, await file.arrayBuffer(), { httpMetadata: { contentType: detected.mime, cacheControl: "public, max-age=31536000, immutable" } });
+  return Response.json({ ok: true, avatarUrl: \`/api/media/\${encodeURIComponent(key)}\` });
+}
+
+// 3) Serve avatars, images, or seekable HTTP 206 audio slices directly from Cloudflare R2 with zero egress fees
 export async function serveMediaRange(request: Request, env: Env, key: string): Promise<Response> {
   const rangeHeader = request.headers.get("Range");
   // Pass the incoming Range header directly to R2 so Cloudflare slices only the requested bytes

@@ -7,8 +7,8 @@ edition = "2024"
 [dependencies]
 # GPU-accelerated UI framework built for Zed (https://gpui.rs/)
 gpui = "0.3"
-# Pure-Rust TLS HTTPS client with cookie jar for Relay's HttpOnly relay_session cookie
-reqwest = { version = "0.13", features = ["json", "cookies", "rustls"] }
+# Pure-Rust TLS HTTPS client with cookie jar & multipart avatar uploads for Relay's API
+reqwest = { version = "0.13", features = ["json", "cookies", "multipart", "rustls"] }
 # Async runtime & WebSocket client for Durable Object rooms (wss://.../api/ws/:roomId)
 tokio = { version = "1", features = ["rt-multi-thread", "macros"] }
 tokio-tungstenite = { version = "0.26", features = ["rustls-tls-webpki-roots"] }

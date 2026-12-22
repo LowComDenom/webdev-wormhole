@@ -21,7 +21,7 @@ const DIAGRAMS: Record<DiagramId, { viewBox: string; nodes: NodeSpec[]; edges: E
     viewBox: "0 0 820 220",
     nodes: [
       { id: "users", label: "users", sub: "PK id · handle", x: 14, y: 20, w: 156, h: 58, color: "#6366f1", detail: "Core identity row referenced by profiles, sessions, passkeys, oauth_accounts, memberships, and messages." },
-      { id: "profiles", label: "profiles", sub: "FK user_id · bio", x: 14, y: 120, w: 156, h: 58, color: "#06b6d4", detail: "1-to-1 mutable profile metadata (display_name, bio, accent_color) with ON DELETE CASCADE." },
+      { id: "profiles", label: "profiles", sub: "FK user_id · avatar", x: 14, y: 120, w: 156, h: 58, color: "#06b6d4", detail: "1-to-1 mutable profile metadata (display_name, bio, accent_color, nullable avatar_url) with ON DELETE CASCADE." },
       { id: "conv", label: "conversations", sub: "PK id · dm | group", x: 214, y: 20, w: 172, h: 58, color: "#10b981", detail: "Unifies 1-on-1 DMs and 3+ person groups under one clean identifier." },
       { id: "members", label: "conversation_members", sub: "PK (conv, user)", x: 214, y: 120, w: 172, h: 58, color: "#f59e0b", detail: "Many-to-many junction table storing member_role (owner, admin, member) for authorization checks." },
       { id: "msgs", label: "messages", sub: "conv_id · created_at", x: 430, y: 20, w: 184, h: 58, color: "#8b5cf6", detail: "Indexed on (conversation_id, created_at DESC) for constant-time keyset pagination." },

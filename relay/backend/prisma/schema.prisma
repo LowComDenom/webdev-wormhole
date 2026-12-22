@@ -33,6 +33,7 @@ model Profile {
   bio         String   @default("")
   statusText  String   @default("Online")
   accentColor String   @default("#6366f1")
+  avatarUrl   String?
   updatedAt   DateTime @updatedAt
 }
 

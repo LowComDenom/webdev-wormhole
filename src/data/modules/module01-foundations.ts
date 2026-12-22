@@ -24,7 +24,7 @@ export const module01: CurriculumModule = {
       sections: [
         prose("what-we-build", "What You Will Build: Relay (Step by Step)", [
           "Every lesson in WebDev Wormhole adds concrete files to one cohesive, production-shaped messaging app called **Relay**. Watch the **Relay Project Tree** grow from two config files here to a complete, tested, edge-deployed app by Lesson 10.1.",
-          "Relay supports all seven core messaging features: user accounts (OAuth PKCE & Passkeys), customizable profiles, 1-on-1 direct messages, group chats for three or more people, image and audio uploads with waveform playback, live user statistics, and group-wide search across both message text and attachment content.",
+          "Relay supports all seven core messaging features: user accounts (OAuth PKCE & Passkeys), customizable profiles with editable profile pictures, 1-on-1 direct messages, group chats for three or more people, image and audio uploads with waveform playback, live user statistics, and group-wide search across both message text and attachment content.",
           "Every code sample, walkthrough file path, and lesson in this course adapts automatically to your active **Stack Path** in the top navigation bar.",
         ]),
         prose("workspace-layout-web", "Your Workspace Layout", [
@@ -59,7 +59,7 @@ export const module01: CurriculumModule = {
         diagram("fullstack-overview", "Relay End-to-End Request Flow", "Click any node to inspect its role in accounts, messaging, media streaming, and group-wide search."),
         table("Feature-to-Layer Architecture Map", ["Relay Feature", "Database Tables", "Backend Primitive", "Frontend UI"], [
           ["User Accounts", "users, oauth_accounts, passkeys, sessions", "PKCE + WebAuthn + SHA-256 session cookies", "Auth Modal & Passkey Prompt"],
-          ["User Profiles", "profiles", "PATCH /api/profile + Zod 4 validation", "Profile Editor & Status Badge"],
+          ["User Profiles", "profiles (avatar_url)", "PATCH /api/profile + POST/DELETE /api/profile/avatar", "Profile & Avatar Editor"],
           ["Direct Messages", "conversations (dm), conversation_members, messages", "Keyset pagination + WebSocket room", "1-on-1 Thread & Composer"],
           ["Message Groups (3+)", "conversations (group), conversation_members", "Role-checked fan-out + Durable Object", "Group Sidebar & Roster"],
           ["User Statistics", "messages, attachments, conversation_members", "SQL CTEs & window functions", "Activity Charts & Metrics"],
@@ -143,7 +143,7 @@ export function indexById<T extends { id: string }>(items: T[]): Record<string, 
 }
 
 // 4) Utility types: Omit blocks editing userId, and Partial makes remaining fields optional for PATCH
-export interface Profile { userId: string; displayName: string; bio: string; statusText: string; accentColor: string; }
+export interface Profile { userId: string; displayName: string; bio: string; statusText: string; accentColor: string; avatarUrl?: string | null; }
 export type UpdateProfileInput = Partial<Omit<Profile, "userId">>;`, "Every layer of Relay imports these exact contracts from `src/shared/types.ts`."),
         prose("what-is-zod", "What Is Zod? Runtime Validation for TypeScript", [
           "**Zod** is a TypeScript-first schema declaration and runtime validation library. Because TypeScript erases every type before your code runs, static interfaces alone cannot stop a malformed HTTP request (`{ displayName: 12345 }`) from reaching your database.",

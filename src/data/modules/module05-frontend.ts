@@ -234,73 +234,88 @@ export class ThreadHeaderComponent {
     },
     {
       id: "l-5-2", slug: "profiles-dms-groups-ui", moduleId: "mod-05", number: "5.2",
-      title: "Building Profiles, DMs & 3+ Person Group Chats",
-      subtitle: "Build Relay's validated profile editor with reactive state, accessible inputs, and backend Zod 4 safety.",
-      durationMinutes: 15, difficulty: "Intermediate",
+      title: "Building Profiles, Editable Avatars, DMs & 3+ Person Groups",
+      subtitle: "Build Relay's validated profile and avatar editor with optimistic photo previews, multipart uploads, initials fallback, and backend Zod 4 safety.",
+      durationMinutes: 16, difficulty: "Intermediate",
       relayFeatures: ["profiles", "direct-messages", "group-chats"], stackDimensions: ["frontend"],
       walkthrough: {
         previousRecap: "In Lesson 5.1 we built Relay's optimistic message thread component (`ThreadHeader`).",
-        buildGoal: "Create `frontend/src/components/ProfileEditor.{uiExt}` with inline validation, saving state, accessible labels, and submission wired to `PATCH /api/profile`.",
-        milestoneAfter: "Users edit their display name, status, and bio with instant validation synced across every message bubble.",
-        createdFiles: [file("frontend/src/components/ProfileEditor.{uiExt}", "Validated user profile editor form synced to PATCH /api/profile.")],
+        buildGoal: "Create `frontend/src/components/ProfileEditor.{uiExt}` with editable profile picture upload/preview/removal, inline validation, accessible labels, and submission wired to `PATCH /api/profile` and `POST/DELETE /api/profile/avatar`.",
+        milestoneAfter: "Users edit their profile picture, display name, status, and bio with instant previews synced across every message bubble and stats leaderboard.",
+        createdFiles: [file("frontend/src/components/ProfileEditor.{uiExt}", "Validated profile & editable avatar editor synced to /api/profile and /api/profile/avatar.")],
       },
       sections: [
-        prose("profile-sync-react", "Controlled Forms & Accessible Validation in React 19", [
-          "Hydrate the form from `/api/me`, keep every field driven by React state (`value` + `onChange`), compute `valid` directly from `form.displayName` instead of duplicating error flags, and still rely on backend Zod 4 validation for security.",
-          "For **accessibility**, connect every input to a visible `<label>`, mark invalid fields with `aria-invalid`, and announce saves via `role='status'`. We keep layout styling minimal here and add Tailwind CSS v4 focus rings and validation states in Module 7.",
+        prose("profile-sync-react", "Controlled Forms, Multipart Avatar Uploads & Preview Cleanup in React 19", [
+          "Hydrate the form from `/api/me`, keep text fields controlled (`value` + `onChange`), compute `valid` directly on render, and wire `<input type='file' accept='image/png,image/jpeg,image/webp' />` to **`POST /api/profile/avatar`** via `FormData`—**never** manually set a `Content-Type` header on `FormData` so `fetch()` automatically attaches the multipart boundary.",
+          "Calling **`URL.createObjectURL(file)`** gives an instant circular preview while the upload runs; revoke old blob URLs with **`URL.revokeObjectURL()`** in a `useEffect` cleanup so repeated photo picks never leak memory. When `avatarUrl` is `null`, fall back cleanly to uppercase initials.",
         ], undefined, { frontend: ["react"] }),
-        prose("profile-sync-svelte", "Two-Way Form Bindings & `$derived` Validation in Svelte 5", [
-          "Hydrate a deeply reactive `$state` form object from `/api/me`, bind inputs cleanly with **`bind:value`**, derive `valid` with **`$derived()`**, disable submit while saving/invalid, and still rely on backend Zod 4 validation for security.",
-          "For **accessibility**, pair every input with a `<label>` and `aria-invalid`. We keep layout styling minimal here and upgrade to Tailwind CSS v4 focus rings and error borders in Module 7.",
+        prose("profile-sync-svelte", "Two-Way Form Bindings, `$derived` Validation & Avatar Previews in Svelte 5", [
+          "Hydrate a deeply reactive `$state` form object from `/api/me`, bind inputs cleanly with **`bind:value`**, derive `valid` with **`$derived()`**, and send picked avatar files via `FormData` to `POST /api/profile/avatar` (omitting manual `Content-Type` so the browser generates the multipart boundary).",
+          "Show an instant preview with `URL.createObjectURL(file)` (revoking previous blob URLs on replace/destroy) and provide a **Remove** button calling `DELETE /api/profile/avatar` to revert cleanly to initials.",
         ], undefined, { frontend: ["svelte"] }),
-        prose("profile-sync-solid", "Fine-Grained Store Forms in SolidJS 2", [
-          "Use **`createStore()`** from `solid-js/store` so typing into `displayName` updates only that single property without re-running sibling fields, while still relying on backend Zod 4 validation for security.",
-          "For **accessibility**, pair every input with a visible `<label>` and disable submit while `saving()` is true. We keep layout styling minimal here and polish focus rings with Tailwind CSS v4 in Module 7.",
+        prose("profile-sync-solid", "Fine-Grained Store Forms & Avatar Uploads in SolidJS 2", [
+          "Use **`createStore()`** from `solid-js/store` so typing into `displayName` updates only that single property without re-running sibling fields, while an independent `previewUrl` signal handles optimistic **`URL.createObjectURL(file)`** avatar previews and **`onCleanup()`** revokes stale blob URLs.",
+          "Upload selected PNG/JPEG/WebP files via `FormData` to `POST /api/profile/avatar` (without manually setting `Content-Type`) and allow removing the photo via `DELETE /api/profile/avatar`.",
         ], undefined, { frontend: ["solid"] }),
-        prose("profile-sync-vue", "Reactive Form State & `v-model` in Vue 3.6", [
-          "Wrap the profile fields in **`reactive()`**, bind inputs with **`v-model`**, compute `valid` via **`computed()`**, and intercept form submission with `@submit.prevent` while still relying on backend Zod 4 validation for security.",
-          "For **accessibility**, wrap each input in a visible `<label>` and disable submit while `saving || !valid`. Module 7 upgrades this bare layout with Tailwind CSS v4 tokens and focus rings.",
+        prose("profile-sync-vue", "Reactive Form State, `v-model` & Avatar Uploads in Vue 3.6", [
+          "Wrap the profile fields in **`reactive()`**, bind inputs with **`v-model`**, compute `valid` via **`computed()`**, and intercept form submission with `@submit.prevent` while backend Zod 4 enforces server-side integrity.",
+          "Preview chosen avatars instantly with `URL.createObjectURL(file)` (cleaning up in **`onUnmounted`**), upload via multipart `FormData` to `POST /api/profile/avatar`, and render an initials fallback whenever `avatarUrl` is empty.",
         ], undefined, { frontend: ["vue"] }),
-        prose("profile-sync-angular", "Signal Forms (`@angular/forms/signals`) in Angular 22", [
-          "Angular 22's stable **Signal Forms** replace legacy `FormBuilder` boilerplate: wrap a `linkedSignal()` model with `form(this.model, ...)`, attach declarative validators (`required`, `minLength`), bind inputs with **`[formField]`**, and read field state signals directly (`profileForm.displayName().touched()`, `profileForm().valid()`).",
-          "For **accessibility**, pair every input with a `<label>` and render validation messages inside `role='alert'`. Module 7 adds Tailwind CSS v4 focus rings and invalid borders.",
+        prose("profile-sync-angular", "Signal Forms (`@angular/forms/signals`) & Avatar Previews in Angular 22", [
+          "Angular 22's stable **Signal Forms** wrap a `linkedSignal()` model with `form(this.model, ...)`, attach declarative validators (`required`, `minLength`), bind inputs with **`[formField]`**, and pair cleanly with an `avatarPreview` signal for optimistic **`URL.createObjectURL()`** profile photo previews.",
+          "Clean up temporary object URLs via `DestroyRef` / `URL.revokeObjectURL()`, upload images with `FormData` to `POST /api/profile/avatar`, and render a circular initials badge whenever no avatar URL is set.",
         ], undefined, { frontend: ["angular"] }),
-        prose("profile-sync-gpui", "Synchronous Rust Validation & Background Saves in GPUI", [
-          "In GPUI, `ProfileEditor` stores typed `UpdateProfileBody` fields directly in Rust struct state, validates `display_name.trim().len() >= 2` synchronously before saving, and dispatches `PATCH /api/profile` on `cx.background_executor()` while backend Zod 4 enforces server-side integrity.",
+        prose("profile-sync-gpui", "Synchronous Rust Validation & Multipart Avatar Uploads in GPUI", [
+          "In GPUI, `ProfileEditor` stores typed `UpdateProfileBody` fields (including `avatar_url: Option<String>`) in Rust struct state, validates `display_name.trim().len() >= 2` synchronously, and dispatches `PATCH /api/profile`, multipart `POST /api/profile/avatar` (`reqwest::multipart::Form`), and `DELETE /api/profile/avatar` on `cx.background_executor()`.",
         ], undefined, { frontend: ["gpui"] }),
         callout("tip", "What Changed in Angular 22 (June 2026 Release)", "**Signal Forms** (`@angular/forms/signals`) and **`httpResource()`** are stable, **`OnPush` is default**, components are standalone without declaring `standalone: true`, `HttpClient` defaults to `fetch`, and `@Service()` replaces verbose `@Injectable({ providedIn: 'root' })`.", { collapsible: true, when: { frontend: ["angular"] } }),
         {
-          type: "adaptiveCode", title: "Step 1: Build Relay's Profile Editor Form", dimension: "frontend",
+          type: "adaptiveCode", title: "Step 1: Build Relay's Profile & Editable Avatar Editor", dimension: "frontend",
           variants: {
             react: {
               label: "React 19", language: "tsx", filename: "frontend/src/components/ProfileEditor.tsx",
-              code: `// Controlled accessible profile form (styled with Tailwind CSS v4 in Module 7)
-import { useState, type SubmitEvent } from "react";
-export interface ProfileFormValues { displayName: string; bio: string; statusText: string; }
+              code: `// Controlled accessible profile & avatar editor (styled with Tailwind CSS v4 in Module 7)
+import { useEffect, useState, type ChangeEvent, type SubmitEvent } from "react";
+export interface ProfileFormValues { displayName: string; bio: string; statusText: string; avatarUrl?: string | null; }
 
-export function ProfileEditor({ initial, onSave }: { initial: ProfileFormValues; onSave: (next: ProfileFormValues) => Promise<void> }) {
+export function ProfileEditor({ initial, onSave, onUploadAvatar, onRemoveAvatar }: {
+  initial: ProfileFormValues; onSave: (next: ProfileFormValues) => Promise<void>;
+  onUploadAvatar: (file: File) => Promise<string>; onRemoveAvatar: () => Promise<void>;
+}) {
   const [form, setForm] = useState(initial);
+  const [previewUrl, setPreviewUrl] = useState<string | null>(initial.avatarUrl ?? null);
+  const [blobUrl, setBlobUrl] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
-  const [saved, setSaved] = useState(false);
-  // Derive validity on render instead of syncing a second \`isValid\` state flag
-  const valid = form.displayName.trim().length >= 2;
+  const valid = form.displayName.trim().length >= 2; // Derived validity avoids duplicate state flags
+
+  // Revoke temporary Object URLs on replace/unmount so repeated photo picks never leak memory
+  useEffect(() => () => { if (blobUrl) URL.revokeObjectURL(blobUrl); }, [blobUrl]);
+
+  async function pickAvatar(e: ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0]; if (!file || file.size > 2 * 1024 * 1024) return;
+    // 1) Optimistic local preview while POST /api/profile/avatar validates magic bytes & saves to R2
+    const nextBlob = URL.createObjectURL(file); setBlobUrl(nextBlob); setPreviewUrl(nextBlob);
+    // 2) Replace preview with permanent /api/media/avatars/... URL once uploaded
+    const remoteUrl = await onUploadAvatar(file);
+    setForm((p) => ({ ...p, avatarUrl: remoteUrl })); setPreviewUrl(remoteUrl);
+  }
 
   async function submit(e: SubmitEvent<HTMLFormElement>) {
     e.preventDefault(); if (!valid) return;
-    setSaving(true); setSaved(false);
-    // \`finally\` guarantees the button re-enables even if PATCH /api/profile fails
-    try { await onSave(form); setSaved(true); } finally { setSaving(false); }
+    setSaving(true); try { await onSave(form); } finally { setSaving(false); }
   }
 
   return (
     <form onSubmit={submit} style={{ display: "grid", gap: 10 }}>
-      {/* Pair every control with a <label> and mark invalid inputs with aria-invalid */}
+      <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+        {previewUrl ? <img src={previewUrl} alt="Profile avatar" width={56} height={56} style={{ borderRadius: "50%", objectFit: "cover" }} /> : <span>{form.displayName.slice(0, 2).toUpperCase()}</span>}
+        <label>Change Photo <input type="file" accept="image/png,image/jpeg,image/webp" onChange={pickAvatar} /></label>
+        {previewUrl && <button type="button" onClick={async () => { await onRemoveAvatar(); setPreviewUrl(null); setForm((p) => ({ ...p, avatarUrl: null })); }}>Remove</button>}
+      </div>
       <label>Display Name <input value={form.displayName} onChange={(e) => setForm({ ...form, displayName: e.target.value })} aria-invalid={!valid} /></label>
-      {!valid && <p role="alert">Display name must be at least 2 characters.</p>}
       <label>Status <input value={form.statusText} onChange={(e) => setForm({ ...form, statusText: e.target.value })} /></label>
       <label>Bio <textarea rows={3} value={form.bio} onChange={(e) => setForm({ ...form, bio: e.target.value })} /></label>
       <button type="submit" disabled={saving || !valid}>{saving ? "Saving..." : "Save Profile"}</button>
-      {saved && <span role="status">Profile saved.</span>}
     </form>
   );
 }`,
@@ -308,16 +323,32 @@ export function ProfileEditor({ initial, onSave }: { initial: ProfileFormValues;
             svelte: {
               label: "Svelte 5", language: "svelte", filename: "frontend/src/components/ProfileEditor.svelte",
               code: `<script lang="ts">
-  // 1) Hydrate deeply reactive $state object from $props + compute validity via $derived
-  let { initial, onSave } = $props<{ initial: { displayName: string; bio: string; statusText: string }; onSave: (n: typeof initial) => Promise<void> }>();
-  let form = $state({ ...initial }), saving = $state(false);
+  // 1) Hydrate deeply reactive $state form + avatar preview and compute validity via $derived
+  interface ProfileVals { displayName: string; bio: string; statusText: string; avatarUrl?: string | null }
+  let { initial, onSave, onUploadAvatar, onRemoveAvatar } = $props<{
+    initial: ProfileVals; onSave: (n: ProfileVals) => Promise<void>;
+    onUploadAvatar: (f: File) => Promise<string>; onRemoveAvatar: () => Promise<void>;
+  }>();
+  let form = $state<ProfileVals>({ ...initial }), saving = $state(false), blobUrl = $state<string | null>(null);
   let valid = $derived(form.displayName.trim().length >= 2);
+  // Revoke previous temporary Object URLs cleanly whenever blobUrl changes or component unmounts
+  $effect(() => () => { if (blobUrl) URL.revokeObjectURL(blobUrl); });
 
-  // 2) Guard submission and reset \`saving\` inside \`finally\` even if the network rejects
+  async function pickAvatar(e: Event) {
+    const file = (e.currentTarget as HTMLInputElement).files?.[0]; if (!file || file.size > 2 * 1024 * 1024) return;
+    // 2) Instant preview via Object URL, then swap in the permanent R2 /api/media/avatars/... URL
+    blobUrl = URL.createObjectURL(file); form.avatarUrl = blobUrl;
+    form.avatarUrl = await onUploadAvatar(file);
+  }
   async function submit(e: SubmitEvent) { e.preventDefault(); if (!valid) return; saving = true; try { await onSave({ ...form }); } finally { saving = false; } }
 </script>
-<!-- 3) Two-way bind:value keeps inputs synced with reactive form fields & aria-invalid -->
+<!-- 3) Two-way bind:value inputs + circular avatar preview with initials fallback -->
 <form onsubmit={submit} style="display: grid; gap: 10px;">
+  <div style="display: flex; align-items: center; gap: 12px;">
+    {#if form.avatarUrl}<img src={form.avatarUrl} alt="Avatar" width="56" height="56" style="border-radius: 50%; object-fit: cover;" />{:else}<span>{form.displayName.slice(0, 2).toUpperCase()}</span>{/if}
+    <input type="file" accept="image/png,image/jpeg,image/webp" onchange={pickAvatar} />
+    {#if form.avatarUrl}<button type="button" onclick={async () => { await onRemoveAvatar(); form.avatarUrl = null; }}>Remove</button>{/if}
+  </div>
   <label>Display Name <input bind:value={form.displayName} aria-invalid={!valid} /></label>
   <label>Status <input bind:value={form.statusText} /></label>
   <label>Bio <textarea bind:value={form.bio}></textarea></label>
@@ -326,14 +357,27 @@ export function ProfileEditor({ initial, onSave }: { initial: ProfileFormValues;
             },
             solid: {
               label: "SolidJS 2", language: "tsx", filename: "frontend/src/components/ProfileEditor.tsx",
-              code: `import { createSignal } from "solid-js";
+              code: `import { Show, createSignal, onCleanup } from "solid-js";
 import { createStore } from "solid-js/store"; // Fine-grained per-property reactive tracking
+interface ProfileVals { displayName: string; bio: string; statusText: string; avatarUrl?: string | null }
 
-export function ProfileEditor(props: { initial: { displayName: string; bio: string; statusText: string }; onSave: (n: typeof props.initial) => Promise<void> }) {
-  // 1) Store tracks each field independently so typing in displayName never touches bio
-  const [form, setForm] = createStore({ ...props.initial }), [saving, setSaving] = createSignal(false);
+export function ProfileEditor(props: {
+  initial: ProfileVals; onSave: (n: ProfileVals) => Promise<void>;
+  onUploadAvatar: (f: File) => Promise<string>; onRemoveAvatar: () => Promise<void>;
+}) {
+  // 1) Store tracks each field independently; track blobUrl so onCleanup revokes memory cleanly
+  const [form, setForm] = createStore<ProfileVals>({ ...props.initial }), [saving, setSaving] = createSignal(false);
+  let lastBlobUrl: string | null = null;
+  onCleanup(() => { if (lastBlobUrl) URL.revokeObjectURL(lastBlobUrl); });
 
-  // 2) Validate before calling PATCH /api/profile and release \`saving\` in \`finally\`
+  async function pickAvatar(file?: File) {
+    if (!file || file.size > 2 * 1024 * 1024) return;
+    // 2) Show instant Object URL preview while multipart FormData uploads to /api/profile/avatar
+    if (lastBlobUrl) URL.revokeObjectURL(lastBlobUrl);
+    lastBlobUrl = URL.createObjectURL(file); setForm("avatarUrl", lastBlobUrl);
+    setForm("avatarUrl", await props.onUploadAvatar(file));
+  }
+
   async function submit(e: SubmitEvent) {
     e.preventDefault(); if (form.displayName.trim().length < 2) return;
     setSaving(true); try { await props.onSave({ ...form }); } finally { setSaving(false); }
@@ -341,7 +385,13 @@ export function ProfileEditor(props: { initial: { displayName: string; bio: stri
 
   return (
     <form onSubmit={submit} style={{ display: "grid", gap: "10px" }}>
-      {/* Update a single store path cleanly via setForm("field", value) */}
+      <div style={{ display: "flex", "align-items": "center", gap: "12px" }}>
+        <Show when={form.avatarUrl} fallback={<span>{form.displayName.slice(0, 2).toUpperCase()}</span>}>
+          {(src) => <img src={src()} alt="Avatar" width="56" height="56" style={{ "border-radius": "50%", "object-fit": "cover" }} />}
+        </Show>
+        <input type="file" accept="image/png,image/jpeg,image/webp" onChange={(e) => void pickAvatar(e.currentTarget.files?.[0])} />
+        <Show when={form.avatarUrl}><button type="button" onClick={async () => { await props.onRemoveAvatar(); setForm("avatarUrl", null); }}>Remove</button></Show>
+      </div>
       <label>Display Name <input value={form.displayName} onInput={(e) => setForm("displayName", e.currentTarget.value)} /></label>
       <label>Status <input value={form.statusText} onInput={(e) => setForm("statusText", e.currentTarget.value)} /></label>
       <label>Bio <textarea value={form.bio} onInput={(e) => setForm("bio", e.currentTarget.value)} /></label>
@@ -353,18 +403,37 @@ export function ProfileEditor(props: { initial: { displayName: string; bio: stri
             vue: {
               label: "Vue 3.6", language: "html", filename: "frontend/src/components/ProfileEditor.vue",
               code: `<script setup lang="ts">
-import { computed, reactive, ref } from "vue";
-const props = defineProps<{ initial: { displayName: string; bio: string; statusText: string }; onSave: (n: { displayName: string; bio: string; statusText: string }) => Promise<void> }>();
+import { computed, onUnmounted, reactive, ref } from "vue";
+interface ProfileVals { displayName: string; bio: string; statusText: string; avatarUrl?: string | null }
+const props = defineProps<{
+  initial: ProfileVals; onSave: (n: ProfileVals) => Promise<void>;
+  onUploadAvatar: (f: File) => Promise<string>; onRemoveAvatar: () => Promise<void>;
+}>();
 
 // 1) reactive() proxy tracks nested field mutations; computed() caches derived validity
-const form = reactive({ ...props.initial }), saving = ref(false), valid = computed(() => form.displayName.trim().length >= 2);
+const form = reactive<ProfileVals>({ ...props.initial }), saving = ref(false);
+const valid = computed(() => form.displayName.trim().length >= 2);
+let blobUrl: string | null = null;
+onUnmounted(() => { if (blobUrl) URL.revokeObjectURL(blobUrl); });
 
-// 2) Submit handler guarded by valid.value; \`finally\` resets the loading flag on error
+// 2) Instant Object URL preview, then persist permanent /api/media/avatars/... URL
+async function pickAvatar(e: Event) {
+  const file = (e.target as HTMLInputElement).files?.[0]; if (!file || file.size > 2 * 1024 * 1024) return;
+  if (blobUrl) URL.revokeObjectURL(blobUrl);
+  blobUrl = URL.createObjectURL(file); form.avatarUrl = blobUrl;
+  form.avatarUrl = await props.onUploadAvatar(file);
+}
 async function submit() { if (!valid.value) return; saving.value = true; try { await props.onSave({ ...form }); } finally { saving.value = false; } }
 </script>
 <template>
-  <!-- 3) @submit.prevent calls preventDefault() automatically; v-model binds each input -->
+  <!-- 3) Avatar preview + file input + v-model controlled profile fields -->
   <form @submit.prevent="submit" style="display: grid; gap: 10px;">
+    <div style="display: flex; align-items: center; gap: 12px;">
+      <img v-if="form.avatarUrl" :src="form.avatarUrl" alt="Avatar" width="56" height="56" style="border-radius: 50%; object-fit: cover;" />
+      <span v-else>{{ form.displayName.slice(0, 2).toUpperCase() }}</span>
+      <input type="file" accept="image/png,image/jpeg,image/webp" @change="pickAvatar" />
+      <button v-if="form.avatarUrl" type="button" @click="onRemoveAvatar().then(() => { form.avatarUrl = null; })">Remove</button>
+    </div>
     <label>Display Name <input v-model="form.displayName" /></label>
     <label>Status <input v-model="form.statusText" /></label>
     <label>Bio <textarea v-model="form.bio"></textarea></label>
@@ -374,17 +443,22 @@ async function submit() { if (!valid.value) return; saving.value = true; try { a
             },
             angular: {
               label: "Angular 22", language: "typescript", filename: "frontend/src/components/profile-editor.component.ts",
-              note: "Uses Angular 22's stable Signal Forms (`@angular/forms/signals`) — zero `FormBuilder` boilerplate.",
-              code: `// Angular 22 Signal Forms: declarative validation schema bound directly to a signal model
-import { Component, input, linkedSignal, signal } from "@angular/core";
+              note: "Uses Angular 22's stable Signal Forms (`@angular/forms/signals`) plus `DestroyRef` for automatic `URL.revokeObjectURL()` cleanup.",
+              code: `// Angular 22 Signal Forms + reactive avatar preview with automatic DestroyRef cleanup
+import { Component, DestroyRef, inject, input, linkedSignal, signal } from "@angular/core";
 import { form, FormField, minLength, required } from "@angular/forms/signals";
-export interface ProfileModel { displayName: string; statusText: string; bio: string }
+export interface ProfileModel { displayName: string; statusText: string; bio: string; avatarUrl?: string | null }
 
 @Component({
   selector: "app-profile-editor", imports: [FormField],
   template: \`<form (submit)="$event.preventDefault(); submit()" style="display: grid; gap: 10px;">
+    <div style="display: flex; align-items: center; gap: 12px;">
+      @if (avatarPreview()) { <img [src]="avatarPreview()" alt="Avatar" width="56" height="56" style="border-radius: 50%; object-fit: cover;" /> }
+      @else { <span>{{ model().displayName.slice(0, 2).toUpperCase() }}</span> }
+      <input type="file" accept="image/png,image/jpeg,image/webp" (change)="pickAvatar($event)" />
+      @if (avatarPreview()) { <button type="button" (click)="clearAvatar()">Remove</button> }
+    </div>
     <label>Display Name <input [formField]="profileForm.displayName" /></label>
-    <!-- Double invocation reads FieldState signals: field().touched() / field().errors() -->
     @if (profileForm.displayName().touched() && profileForm.displayName().invalid()) {
       @for (err of profileForm.displayName().errors(); track err.kind) { <p role="alert">{{ err.message }}</p> }
     }
@@ -395,18 +469,42 @@ export interface ProfileModel { displayName: string; statusText: string; bio: st
 })
 export class ProfileEditorComponent {
   initial = input.required<ProfileModel>(); onSave = input.required<(val: ProfileModel) => Promise<void>>();
+  onUploadAvatar = input.required<(file: File) => Promise<string>>(); onRemoveAvatar = input.required<() => Promise<void>>();
   // linkedSignal re-clones \`initial()\` whenever the upstream profile refreshes
   saving = signal(false); model = linkedSignal<ProfileModel>(() => ({ ...this.initial() }));
-  // Attach field-level required & minLength validators matching backend Zod 4 rules
+  avatarPreview = linkedSignal<string | null>(() => this.initial().avatarUrl ?? null);
+  private lastBlobUrl: string | null = null;
   profileForm = form(this.model, (p) => { required(p.displayName, { message: "Required." }); minLength(p.displayName, 2, { message: "Min 2 chars." }); });
+
+  // Revoke any temporary blob preview URL when the component is destroyed
+  constructor() { inject(DestroyRef).onDestroy(() => { if (this.lastBlobUrl) URL.revokeObjectURL(this.lastBlobUrl); }); }
+
+  // Show an optimistic local preview immediately, then persist the uploaded R2 /api/media/avatars/... URL
+  async pickAvatar(e: Event) {
+    const file = (e.target as HTMLInputElement).files?.[0]; if (!file || file.size > 2 * 1024 * 1024) return;
+    if (this.lastBlobUrl) URL.revokeObjectURL(this.lastBlobUrl);
+    this.lastBlobUrl = URL.createObjectURL(file); this.avatarPreview.set(this.lastBlobUrl);
+    const remoteUrl = await this.onUploadAvatar()(file);
+    this.avatarPreview.set(remoteUrl); this.model.update((m) => ({ ...m, avatarUrl: remoteUrl }));
+  }
+  // Remove active avatar via DELETE /api/profile/avatar and fall back cleanly to initials
+  async clearAvatar() { await this.onRemoveAvatar()(); this.avatarPreview.set(null); this.model.update((m) => ({ ...m, avatarUrl: null })); }
   async submit() { if (!this.profileForm().valid()) return; this.saving.set(true); try { await this.onSave()(this.model()); } finally { this.saving.set(false); } }
 }`,
             },
-            gpui: { label: "GPUI (Rust)", language: "rust", filename: "gpui/src/components/profile_editor.rs", note: "Validates synchronously in Rust before dispatching `PATCH /api/profile` on `cx.background_executor()`.", code: gpuiProfileRaw.trim() },
+            gpui: { label: "GPUI (Rust)", language: "rust", filename: "gpui/src/components/profile_editor.rs", note: "Displays circular avatar initials/status and dispatches `PATCH /api/profile` + multipart `POST /api/profile/avatar` on `cx.background_executor()`.", code: gpuiProfileRaw.trim() },
           },
         },
       ],
-      quiz: [quiz("When should you enforce display-name length checks?", ["Only in the client UI", "Only inside SQL CHECK constraints", "On both the client UI (instant UX) AND the backend/database (security & integrity)", "Never—accept arbitrary strings"], 2, "Client validation gives instant UX feedback while backend/database validation protects integrity against direct API calls.")],
+      quiz: [
+        quiz("When should you enforce display-name length checks?", ["Only in the client UI", "Only inside SQL CHECK constraints", "On both the client UI (instant UX) AND the backend/database (security & integrity)", "Never—accept arbitrary strings"], 2, "Client validation gives instant UX feedback while backend/database validation protects integrity against direct API calls."),
+        quiz("When uploading a profile picture with `fetch('/api/profile/avatar', { method: 'POST', body: formData })`, why must you NOT manually set `Content-Type: multipart/form-data`?", [
+          "Browsers reject POST requests that include headers",
+          "The browser automatically generates the required `boundary=...` parameter; setting `Content-Type` manually strips the boundary and breaks server parsing",
+          "FormData can only upload plain text",
+          "Cloudflare R2 requires `Content-Type: application/json` for binary files",
+        ], 1, "Omitting `Content-Type` lets `fetch()` emit `multipart/form-data; boundary=----...` so `request.formData()` on the backend parses the uploaded image cleanly.", { frontend: WEB_FRONTENDS }),
+      ],
     },
     {
       id: "l-5-3", slug: "user-stats-dashboard-ui", moduleId: "mod-05", number: "5.3",

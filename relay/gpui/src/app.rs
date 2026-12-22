@@ -21,7 +21,7 @@ impl RelayApp {
             client, tab: ActiveTab::Chat, conversations: vec![], active_id: None,
             thread: cx.new(|_| ThreadHeader::new("General Room", vec![])),
             profile: cx.new(|_| ProfileEditor::new(UpdateProfileBody {
-                display_name: "Relay Member".into(), status_text: "Connected via GPUI".into(), bio: "Running Relay natively on Rust + GPUI.".into(),
+                display_name: "Relay Member".into(), status_text: "Connected via GPUI".into(), bio: "Running Relay natively on Rust + GPUI.".into(), avatar_url: None,
             })),
             stats_chart: cx.new(|_| ActivityBars::new(vec![
                 DayActivity { label: "Mon".into(), count: 4 }, DayActivity { label: "Tue".into(), count: 9 },

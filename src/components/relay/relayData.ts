@@ -21,12 +21,33 @@ function makeDiagramDataUrl(title: string, lines: string[], accent: string): str
   return `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`;
 }
 
+function makeAvatarDataUrl(bgA: string, bgB: string, accent: string, shape: "orbit" | "prism" | "comet" | "pulsar"): string {
+  const motif = shape === "orbit"
+    ? `<circle cx="64" cy="54" r="20" fill="${accent}" fill-opacity="0.9"/><ellipse cx="64" cy="66" rx="42" ry="14" fill="none" stroke="#f8fafc" stroke-width="3" stroke-opacity="0.85" transform="rotate(-16 64 66)"/><circle cx="96" cy="54" r="5" fill="#fde68a"/>`
+    : shape === "prism"
+      ? `<polygon points="64,20 100,88 28,88" fill="${accent}" fill-opacity="0.88" stroke="#f8fafc" stroke-width="3"/><circle cx="64" cy="64" r="10" fill="#f8fafc" fill-opacity="0.9"/>`
+      : shape === "comet"
+        ? `<path d="M24 94 Q56 76 86 38" fill="none" stroke="#f8fafc" stroke-width="6" stroke-linecap="round" stroke-opacity="0.8"/><circle cx="84" cy="40" r="18" fill="${accent}"/><circle cx="42" cy="40" r="4" fill="#f8fafc" fill-opacity="0.8"/>`
+        : `<circle cx="64" cy="64" r="34" fill="none" stroke="${accent}" stroke-width="5" stroke-dasharray="10 6"/><circle cx="64" cy="64" r="18" fill="${accent}"/><circle cx="64" cy="64" r="7" fill="#f8fafc"/>`;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="${bgA}"/><stop offset="100%" stop-color="${bgB}"/></linearGradient></defs><rect width="128" height="128" rx="64" fill="url(#g)"/>${motif}</svg>`;
+  return `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`;
+}
+
+export const AVATAR_PRESETS = [
+  { id: "orbit", label: "Nebula Orbit", url: makeAvatarDataUrl("#1e1b4b", "#4338ca", "#818cf8", "orbit") },
+  { id: "prism", label: "Cyan Prism", url: makeAvatarDataUrl("#083344", "#0e7490", "#22d3ee", "prism") },
+  { id: "comet", label: "Emerald Comet", url: makeAvatarDataUrl("#022c22", "#047857", "#34d399", "comet") },
+  { id: "pulsar", label: "Rose Pulsar", url: makeAvatarDataUrl("#4c0519", "#be185d", "#f472b6", "pulsar") },
+] as const;
+
+export const ACCENT_SWATCHES = ["#6366f1", "#06b6d4", "#10b981", "#f59e0b", "#ec4899", "#8b5cf6"] as const;
+
 export const INITIAL_USERS: RelayUser[] = [
-  { id: "u_maya", handle: "maya", displayName: "Maya Chen", bio: "Staff fullstack engineer building edge-native messaging on Cloudflare Workers.", statusText: "Shipping v2.4", accentColor: "#6366f1", online: true, authBadge: "Passkey + GitHub OAuth" },
-  { id: "u_noah", handle: "noah", displayName: "Noah Patel", bio: "Database internals, SQLite FTS5 & Postgres query plans.", statusText: "Tuning indexes", accentColor: "#06b6d4", online: true, authBadge: "GitHub OAuth" },
-  { id: "u_lin", handle: "lin", displayName: "Lin Park", bio: "Design engineer crafting motion systems in Tailwind CSS.", statusText: "In Motion Lab", accentColor: "#10b981", online: true, authBadge: "Google OAuth" },
+  { id: "u_maya", handle: "maya", displayName: "Maya Chen", bio: "Staff fullstack engineer building edge-native messaging on Cloudflare Workers.", statusText: "Shipping v2.4", accentColor: "#6366f1", online: true, authBadge: "Passkey + GitHub OAuth", avatarUrl: AVATAR_PRESETS[0].url },
+  { id: "u_noah", handle: "noah", displayName: "Noah Patel", bio: "Database internals, SQLite FTS5 & Postgres query plans.", statusText: "Tuning indexes", accentColor: "#06b6d4", online: true, authBadge: "GitHub OAuth", avatarUrl: AVATAR_PRESETS[1].url },
+  { id: "u_lin", handle: "lin", displayName: "Lin Park", bio: "Design engineer crafting motion systems in Tailwind CSS.", statusText: "In Motion Lab", accentColor: "#10b981", online: true, authBadge: "Google OAuth", avatarUrl: AVATAR_PRESETS[2].url },
   { id: "u_omar", handle: "omar", displayName: "Omar Haddad", bio: "Security & WebAuthn passkeys specialist.", statusText: "Reviewing PKCE", accentColor: "#f59e0b", online: false, authBadge: "YubiKey Passkey" },
-  { id: "u_sofia", handle: "sofia", displayName: "Sofia Rossi", bio: "Audio DSP & Web Audio API waveform pipelines.", statusText: "Testing Range 206", accentColor: "#ec4899", online: true, authBadge: "Passkey" },
+  { id: "u_sofia", handle: "sofia", displayName: "Sofia Rossi", bio: "Audio DSP & Web Audio API waveform pipelines.", statusText: "Testing Range 206", accentColor: "#ec4899", online: true, authBadge: "Passkey", avatarUrl: AVATAR_PRESETS[3].url },
 ];
 
 export const INITIAL_CONVERSATIONS: RelayConversation[] = [

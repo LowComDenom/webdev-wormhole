@@ -58,9 +58,9 @@ CREATE TYPE user_role AS ENUM ('admin', 'member');
 CREATE TYPE conversation_kind AS ENUM ('dm', 'group');
 CREATE TYPE member_role AS ENUM ('owner', 'admin', 'member');
 
--- 2) Core users & 1-to-1 profiles (TIMESTAMPTZ stores timezone-aware UTC; CASCADE removes orphans)
+-- 2) Core users & 1-to-1 profiles (TIMESTAMPTZ stores timezone-aware UTC; CASCADE removes orphans; nullable avatar_url)
 CREATE TABLE users (id TEXT PRIMARY KEY, email TEXT NOT NULL UNIQUE, handle TEXT NOT NULL UNIQUE CHECK (char_length(handle) >= 2), role user_role NOT NULL DEFAULT 'member', created_at TIMESTAMPTZ NOT NULL DEFAULT now());
-CREATE TABLE profiles (user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE, display_name TEXT NOT NULL, bio TEXT NOT NULL DEFAULT '', status_text TEXT NOT NULL DEFAULT 'Online', accent_color TEXT NOT NULL DEFAULT '#6366f1', updated_at TIMESTAMPTZ NOT NULL DEFAULT now());
+CREATE TABLE profiles (user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE, display_name TEXT NOT NULL, bio TEXT NOT NULL DEFAULT '', status_text TEXT NOT NULL DEFAULT 'Online', accent_color TEXT NOT NULL DEFAULT '#6366f1', avatar_url TEXT, updated_at TIMESTAMPTZ NOT NULL DEFAULT now());
 
 -- 3) Unified conversations + many-to-many junction table (composite PK blocks duplicate membership)
 CREATE TABLE conversations (id TEXT PRIMARY KEY, kind conversation_kind NOT NULL, title TEXT, created_by TEXT NOT NULL REFERENCES users(id), created_at TIMESTAMPTZ NOT NULL DEFAULT now());
@@ -106,15 +106,16 @@ CREATE INDEX idx_messages_conv_time ON messages(conversation_id, created_at DESC
           variants: {
             sqlite: {
               label: "Raw SQLite", language: "typescript", filename: "backend/src/db/queries.ts",
-              code: `// 1) Atomic UPSERT: inserts a new profile or updates existing columns via \`excluded.*\` in one round-trip
-export async function upsertProfile(db: D1Database, i: { userId: string; displayName: string; bio: string; statusText: string }) {
+              code: `// 1) Atomic UPSERT: inserts or updates profile text & optional avatar_url in one round-trip
+export async function upsertProfile(db: D1Database, i: { userId: string; displayName: string; bio: string; statusText: string; avatarUrl?: string | null }) {
+  const hasAvatar = i.avatarUrl !== undefined ? 1 : 0; // Preserve existing avatar_url when omitted
   return db.prepare(\`
-    INSERT INTO profiles (user_id, display_name, bio, status_text, updated_at) VALUES (?, ?, ?, ?, datetime('now'))
+    INSERT INTO profiles (user_id, display_name, bio, status_text, avatar_url, updated_at) VALUES (?, ?, ?, ?, ?, datetime('now'))
     ON CONFLICT(user_id) DO UPDATE SET
-      display_name = excluded.display_name, bio = excluded.bio,
-      status_text = excluded.status_text, updated_at = datetime('now')
+      display_name = excluded.display_name, bio = excluded.bio, status_text = excluded.status_text,
+      avatar_url = CASE WHEN ? = 1 THEN excluded.avatar_url ELSE profiles.avatar_url END, updated_at = datetime('now')
     RETURNING *; -- Hand back the saved row immediately without a second SELECT
-  \`).bind(i.userId, i.displayName, i.bio, i.statusText).first(); // Bound '?' parameters block SQL injection
+  \`).bind(i.userId, i.displayName, i.bio, i.statusText, i.avatarUrl ?? null, hasAvatar).first(); // Bound '?' parameters block SQL injection
 }
 
 // 2) Atomic 3+ person group creation via D1 db.batch() (runs all statements inside one ACID transaction)
@@ -140,10 +141,14 @@ export async function createGroup(db: D1Database, title: string, ownerId: string
 import { conversations, conversationMembers, profiles } from "./schema";
 
 // 1) Type-safe Drizzle UPSERT: \`onConflictDoUpdate\` compiles to ON CONFLICT(user_id) DO UPDATE
-export async function upsertProfile(db: DrizzleD1, i: { userId: string; displayName: string; bio: string; statusText: string }) {
+export async function upsertProfile(db: DrizzleD1, i: { userId: string; displayName: string; bio: string; statusText: string; avatarUrl?: string | null }) {
   const [row] = await db.insert(profiles).values(i).onConflictDoUpdate({
     target: profiles.userId,
-    set: { displayName: i.displayName, bio: i.bio, statusText: i.statusText, updatedAt: sql\`datetime('now')\` },
+    set: {
+      displayName: i.displayName, bio: i.bio, statusText: i.statusText,
+      ...(i.avatarUrl !== undefined ? { avatarUrl: i.avatarUrl } : {}),
+      updatedAt: sql\`datetime('now')\`,
+    },
   }).returning(); // Returns the saved, strongly typed profile row in one DB call
   return row;
 }
@@ -166,12 +171,12 @@ export async function createGroup(db: DrizzleD1, title: string, ownerId: string,
             },
             postgres: {
               label: "PostgreSQL", language: "sql", filename: "backend/src/db/queries.pg.sql",
-              code: `-- 1) Parameterized upsert ($1..$4): EXCLUDED holds the incoming values on user_id conflict
-INSERT INTO profiles (user_id, display_name, bio, status_text, updated_at) VALUES ($1, $2, $3, $4, now())
+              code: `-- 1) Parameterized upsert ($1..$5): EXCLUDED holds incoming values on user_id conflict (including nullable avatar_url)
+INSERT INTO profiles (user_id, display_name, bio, status_text, avatar_url, updated_at) VALUES ($1, $2, $3, $4, $5, now())
 ON CONFLICT (user_id) DO UPDATE SET
   display_name = EXCLUDED.display_name, bio = EXCLUDED.bio,
-  status_text = EXCLUDED.status_text, updated_at = now()
-RETURNING user_id, display_name, bio, status_text, updated_at;
+  status_text = EXCLUDED.status_text, avatar_url = EXCLUDED.avatar_url, updated_at = now()
+RETURNING user_id, display_name, bio, status_text, avatar_url, updated_at;
 
 -- 2) Explicit ACID transaction: rolls back automatically if any INSERT fails
 BEGIN;
@@ -217,7 +222,7 @@ COMMIT;`,
             sqlite: {
               label: "Raw SQLite", language: "sql", filename: "backend/src/db/queries.ts (thread page)",
               code: `-- Prefix with EXPLAIN QUERY PLAN to confirm idx_messages_conv_time is used
-SELECT m.id, m.body, m.created_at, u.handle AS sender_handle, p.display_name AS sender_name, p.accent_color,
+SELECT m.id, m.body, m.created_at, u.handle AS sender_handle, p.display_name AS sender_name, p.avatar_url AS sender_avatar_url, p.accent_color,
        a.id AS attachment_id, a.kind AS attachment_kind, a.filename
 FROM messages m
 INNER JOIN users u ON u.id = m.sender_id          -- Every message has a sender & profile
@@ -238,9 +243,9 @@ export async function getMessagePage(db: DrizzleD1, conversationId: string, befo
     eq(messages.conversationId, conversationId),
     ...(beforeTs !== undefined ? [lt(messages.createdAt, beforeTs)] : []),
   ];
-  // INNER JOIN sender identity + profile so each bubble renders handle, name, and accent color
+  // INNER JOIN sender identity + profile so each bubble renders handle, name, avatar, and accent color
   return db
-    .select({ id: messages.id, body: messages.body, createdAt: messages.createdAt, senderHandle: users.handle, senderName: profiles.displayName, accentColor: profiles.accentColor })
+    .select({ id: messages.id, body: messages.body, createdAt: messages.createdAt, senderHandle: users.handle, senderName: profiles.displayName, senderAvatarUrl: profiles.avatarUrl, accentColor: profiles.accentColor })
     .from(messages)
     .innerJoin(users, eq(users.id, messages.senderId))
     .innerJoin(profiles, eq(profiles.userId, users.id))
@@ -252,15 +257,15 @@ export async function getMessagePage(db: DrizzleD1, conversationId: string, befo
             postgres: {
               label: "PostgreSQL", language: "sql", filename: "backend/src/db/queries.pg.sql (thread page)",
               code: `-- Prefix with EXPLAIN ANALYZE to confirm an Index Scan on idx_messages_conv_time
-SELECT m.id, m.body, m.created_at, u.handle AS sender_handle, p.display_name AS sender_name,
+SELECT m.id, m.body, m.created_at, u.handle AS sender_handle, p.display_name AS sender_name, p.avatar_url AS sender_avatar_url,
   -- Fold multiple attachments per message into one nested JSON array (empty '[]' for text-only messages)
   COALESCE(json_agg(json_build_object('id', a.id, 'kind', a.kind, 'filename', a.filename)) FILTER (WHERE a.id IS NOT NULL), '[]'::json) AS attachments
 FROM messages m
 JOIN users u ON u.id = m.sender_id          -- Required sender account
-JOIN profiles p ON p.user_id = u.id         -- Required sender display name
+JOIN profiles p ON p.user_id = u.id         -- Required sender display name & nullable avatar_url
 LEFT JOIN attachments a ON a.message_id = m.id -- Preserve text-only messages with 0 attachments
 WHERE m.conversation_id = $1 AND ($2::bigint IS NULL OR m.created_at < $2::bigint)
-GROUP BY m.id, u.handle, p.display_name
+GROUP BY m.id, u.handle, p.display_name, p.avatar_url
 ORDER BY m.created_at DESC LIMIT 30;`,
             },
           },

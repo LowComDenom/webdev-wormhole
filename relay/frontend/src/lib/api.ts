@@ -5,11 +5,13 @@ const API_BASE = (import.meta.env.VITE_API_BASE_URL ?? "").replace(/\/$/, "");
 // Shared camelCase DTO shapes matching the JSON returned by relay/backend/src/server/routes/api.ts
 export interface RelayMessageDto {
   id: string; conversationId: string; senderId: string; senderHandle: string;
-  senderName: string; body: string; createdAt: number; pending?: boolean;
+  senderName: string; senderAvatarUrl?: string | null; accentColor?: string;
+  body: string; createdAt: number; pending?: boolean;
 }
 export interface RelayConversationDto { id: string; kind: "dm" | "group"; title: string | null; memberCount: number; }
-export interface ProfileDto { userId: string; displayName: string; bio: string; statusText: string; accentColor: string; }
-export interface UserStatDto { handle: string; messageCount: number; attachmentCount: number; avgReplySec: number | null; activityRank: number; }
+export interface ProfileDto { userId: string; displayName: string; bio: string; statusText: string; accentColor: string; avatarUrl?: string | null; }
+export interface MeUserDto { id: string; email: string; handle: string; displayName: string; bio: string; statusText: string; accentColor: string; avatarUrl?: string | null; }
+export interface UserStatDto { handle: string; displayName?: string; avatarUrl?: string | null; messageCount: number; attachmentCount: number; avgReplySec: number | null; activityRank: number; }
 
 // Generic JSON fetch wrapper: attaches HttpOnly session cookies and converts HTTP 4xx/5xx into thrown Errors
 export async function apiFetch<T>(path: string, options: RequestInit = {}): Promise<T> {
@@ -23,11 +25,23 @@ export async function apiFetch<T>(path: string, options: RequestInit = {}): Prom
 }
 
 // Endpoint helpers forwarding optional AbortSignal so callers can cancel stale requests on room switches
+export const fetchMe = (signal?: AbortSignal) => apiFetch<{ user: MeUserDto | null }>("/api/me", { signal });
 export const fetchConversations = (signal?: AbortSignal) => apiFetch<{ conversations: RelayConversationDto[] }>("/api/conversations", { signal });
 export const fetchMessages = (id: string, signal?: AbortSignal) => apiFetch<{ messages: RelayMessageDto[] }>(`/api/conversations/${encodeURIComponent(id)}/messages`, { signal });
 export const sendMessage = (id: string, body: string) => apiFetch<RelayMessageDto>(`/api/conversations/${encodeURIComponent(id)}/messages`, { method: "POST", body: JSON.stringify({ body }) });
 export const updateProfile = (input: Omit<ProfileDto, "userId" | "accentColor">) => apiFetch<{ profile: ProfileDto }>("/api/profile", { method: "PATCH", body: JSON.stringify(input) });
 export const fetchStats = (signal?: AbortSignal) => apiFetch<{ stats: UserStatDto[] }>("/api/stats", { signal });
+
+// Upload a profile picture using multipart FormData (never set Content-Type manually so fetch adds the boundary)
+export async function uploadAvatar(file: File): Promise<{ avatarUrl: string; profile: ProfileDto }> {
+  const form = new FormData();
+  form.append("file", file);
+  const res = await fetch(`${API_BASE}/api/profile/avatar`, { method: "POST", body: form, credentials: "include" });
+  if (!res.ok) throw new Error(`HTTP ${res.status}: ${await res.text().catch(() => res.statusText)}`);
+  return (await res.json()) as { avatarUrl: string; profile: ProfileDto };
+}
+
+export const removeAvatar = () => apiFetch<{ ok: true; profile: ProfileDto }>("/api/profile/avatar", { method: "DELETE" });
 
 // Opens a Durable Object WebSocket room with exponential-backoff reconnect (500ms -> 1s -> 2s -> ... capped at 10s)
 export function connectRoomSocket(conversationId: string, onEvent: (e: { type: "message" | "typing"; payload: unknown }) => void): () => void {

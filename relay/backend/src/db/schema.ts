@@ -18,6 +18,7 @@ export const profiles = sqliteTable("profiles", {
   bio: text("bio").notNull().default(""),
   statusText: text("status_text").notNull().default("Online"),
   accentColor: text("accent_color").notNull().default("#6366f1"),
+  avatarUrl: text("avatar_url"), // Nullable R2 path (/api/media/avatars/...) or https:// URL; null shows initials
   updatedAt: text("updated_at").notNull().default(sql`(datetime('now'))`),
 });
 

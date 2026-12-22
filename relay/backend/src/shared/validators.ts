@@ -7,11 +7,22 @@ export const RegisterDemoUserSchema = z.object({
   displayName: z.string().trim().min(2).max(50),
 });
 
+// Restrict profile avatar URLs to Relay's own /api/media/ route or HTTPS origins (blocks javascript:/data: XSS)
+export const SafeAvatarUrlSchema = z
+  .string()
+  .trim()
+  .max(512)
+  .refine(
+    (url) => url.startsWith("/api/media/") || /^https:\/\//i.test(url),
+    { error: "Avatar URL must be a Relay media path (/api/media/...) or an https:// URL" }
+  );
+
 export const UpdateProfileSchema = z.object({
   displayName: z.string().trim().min(2).max(50),
   bio: z.string().trim().max(240).default(""),
   statusText: z.string().trim().min(1).max(60).default("Online"),
   accentColor: z.string().regex(/^#[0-9a-fA-F]{6}$/).default("#6366f1"),
+  avatarUrl: SafeAvatarUrlSchema.nullable().optional(),
 });
 
 export const CreateConversationSchema = z.discriminatedUnion("kind", [

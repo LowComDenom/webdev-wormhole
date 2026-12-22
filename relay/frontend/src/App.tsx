@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { connectRoomSocket, fetchConversations, fetchMessages, fetchStats, sendMessage, updateProfile, type RelayConversationDto, type RelayMessageDto, type UserStatDto } from "./lib/api";
+import { connectRoomSocket, fetchConversations, fetchMe, fetchMessages, fetchStats, removeAvatar, sendMessage, updateProfile, uploadAvatar, type MeUserDto, type RelayConversationDto, type RelayMessageDto, type UserStatDto } from "./lib/api";
 import { parseSearchQuery } from "./lib/parseSearch";
 import { ActivityBars } from "./components/ActivityBars";
 import { ProfileEditor } from "./components/ProfileEditor";
@@ -9,6 +9,7 @@ const FALLBACK_DAYS = [{ label: "Mon", count: 4 }, { label: "Tue", count: 9 }, {
 
 export function App() {
   const [tab, setTab] = useState<"chat" | "profile" | "stats">("chat");
+  const [me, setMe] = useState<MeUserDto | null>(null);
   const [conversations, setConversations] = useState<RelayConversationDto[]>([]);
   const [activeId, setActiveId] = useState("");
   const [messages, setMessages] = useState<RelayMessageDto[]>([]);
@@ -20,8 +21,9 @@ export function App() {
   useEffect(() => {
     const ctrl = new AbortController();
     setLoading(true);
-    Promise.all([fetchConversations(ctrl.signal), fetchStats(ctrl.signal)])
-      .then(([c, s]) => {
+    Promise.all([fetchMe(ctrl.signal).catch(() => ({ user: null })), fetchConversations(ctrl.signal), fetchStats(ctrl.signal)])
+      .then(([m, c, s]) => {
+        setMe(m.user);
         setConversations(c.conversations);
         setStats(s.stats);
         if (c.conversations[0]) setActiveId(c.conversations[0].id);
@@ -105,8 +107,26 @@ export function App() {
         {tab === "profile" && (
           <div className="max-w-lg">
             <ProfileEditor
-              initial={{ displayName: "Relay Member", statusText: "Building fullstack apps", bio: "Running Relay locally with Vite + Cloudflare Workers." }}
-              onSave={async (next) => { await updateProfile(next); }}
+              key={me?.id ?? "guest"}
+              initial={{
+                displayName: me?.displayName ?? "Relay Member",
+                statusText: me?.statusText ?? "Building fullstack apps",
+                bio: me?.bio ?? "Running Relay locally with Vite + Cloudflare Workers.",
+                avatarUrl: me?.avatarUrl ?? null,
+              }}
+              onSave={async (next) => {
+                const { profile } = await updateProfile(next);
+                setMe((prev) => (prev ? { ...prev, ...profile } : prev));
+              }}
+              onUploadAvatar={async (file) => {
+                const { avatarUrl, profile } = await uploadAvatar(file);
+                setMe((prev) => (prev ? { ...prev, ...profile, avatarUrl } : prev));
+                return avatarUrl;
+              }}
+              onRemoveAvatar={async () => {
+                const { profile } = await removeAvatar();
+                setMe((prev) => (prev ? { ...prev, ...profile, avatarUrl: null } : prev));
+              }}
             />
           </div>
         )}

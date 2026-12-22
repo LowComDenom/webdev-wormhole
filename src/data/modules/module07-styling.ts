@@ -31,7 +31,7 @@ export const module07: CurriculumModule = {
         ], undefined, { frontend: WEB_FRONTENDS }),
         prose("tailwind-v4-tokens", "Semantic Design Tokens, Responsive Grids & Accessible Form States", [
           "Define **semantic CSS variables** (`--background`, `--card`, `--border`, `--primary`, `--muted-foreground`) in `:root` and `.dark`, then register them inside `@theme inline`. Now `bg-card` and `border-border` flip automatically when `.dark` toggles on `<html>`.",
-          "With Tailwind v4 active, we replace the bare inline styles from Module 5 across Relay: responsive split panes (`grid gap-4 md:grid-cols-[240px_1fr]`), keyboard focus outlines (`focus-visible:ring-2`), validation states (`aria-[invalid=true]:border-rose-500`), screen-reader-only labels (`sr-only`), and `animate-pulse` loading skeletons.",
+          "With Tailwind v4 active, we replace the bare inline styles from Module 5 across Relay: responsive split panes (`grid gap-4 md:grid-cols-[240px_1fr]`), circular avatars (`aspect-square rounded-full object-cover ring-2 ring-border`), keyboard focus outlines (`focus-visible:ring-2`), validation states (`aria-[invalid=true]:border-rose-500`), screen-reader-only labels (`sr-only`), and `animate-pulse` loading skeletons.",
         ], undefined, { frontend: WEB_FRONTENDS }),
         prose("gpui-design-tokens", "Design Tokens & Tailwind-Inspired Flexbox Styling in GPUI (Rust)", [
           "GPUI borrows Tailwind's ergonomic utility-builder philosophy directly in Rust—without CSS files or a browser DOM. Every `div()` chains Taffy Flexbox and GPU draw methods like `.flex()`, `.gap(px(12.0))`, `.px(px(14.0))`, `.rounded(px(10.0))`, `.border_1()`, and `.bg(theme::surface_glass())`.",
@@ -82,6 +82,17 @@ export function StyledProfileField({ id, label, value, invalid, onChange }: {
         className="w-full rounded-lg border border-border bg-background px-3 py-1.5 text-sm outline-hidden focus-visible:ring-2 focus-visible:ring-primary aria-[invalid=true]:border-rose-500"
       />
     </div>
+  );
+}
+
+// Circular profile avatar with \`aspect-square object-cover\` framing and semantic initials fallback
+export function ProfileAvatar({ name, avatarUrl }: { name: string; avatarUrl?: string | null }) {
+  return avatarUrl ? (
+    <img src={avatarUrl} alt={\`\${name} avatar\`} className="h-14 w-14 aspect-square shrink-0 rounded-full object-cover ring-2 ring-border" />
+  ) : (
+    <span aria-hidden="true" className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-primary/15 text-sm font-bold text-primary ring-2 ring-border">
+      {name.trim().slice(0, 2).toUpperCase()}
+    </span>
   );
 }
 

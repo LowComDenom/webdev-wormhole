@@ -2,16 +2,40 @@ import type { Attachment, MessageDTO, Profile } from "../shared/types";
 
 export async function upsertProfile(
   db: D1Database,
-  input: { userId: string; displayName: string; bio: string; statusText: string; accentColor: string }
+  input: { userId: string; displayName: string; bio: string; statusText: string; accentColor: string; avatarUrl?: string | null }
 ): Promise<Profile | null> {
+  // Distinguish "avatarUrl omitted" (keep existing photo) from "avatarUrl: null" (explicitly remove photo)
+  const hasAvatarField = input.avatarUrl !== undefined;
   return db.prepare(
-    `INSERT INTO profiles (user_id, display_name, bio, status_text, accent_color, updated_at)
-     VALUES (?, ?, ?, ?, ?, datetime('now'))
+    `INSERT INTO profiles (user_id, display_name, bio, status_text, accent_color, avatar_url, updated_at)
+     VALUES (?, ?, ?, ?, ?, ?, datetime('now'))
      ON CONFLICT(user_id) DO UPDATE SET
        display_name = excluded.display_name, bio = excluded.bio,
-       status_text = excluded.status_text, accent_color = excluded.accent_color, updated_at = datetime('now')
-     RETURNING user_id AS userId, display_name AS displayName, bio, status_text AS statusText, accent_color AS accentColor, updated_at AS updatedAt;`
-  ).bind(input.userId, input.displayName, input.bio, input.statusText, input.accentColor).first<Profile>();
+       status_text = excluded.status_text, accent_color = excluded.accent_color,
+       avatar_url = CASE WHEN ? = 1 THEN excluded.avatar_url ELSE profiles.avatar_url END,
+       updated_at = datetime('now')
+     RETURNING user_id AS userId, display_name AS displayName, bio, status_text AS statusText,
+       accent_color AS accentColor, avatar_url AS avatarUrl, updated_at AS updatedAt;`
+  ).bind(
+    input.userId, input.displayName, input.bio, input.statusText, input.accentColor,
+    input.avatarUrl ?? null, hasAvatarField ? 1 : 0
+  ).first<Profile>();
+}
+
+// Atomically updates a user's avatar_url while returning the previous URL so callers can prune stale R2 blobs
+export async function setProfileAvatar(
+  db: D1Database,
+  userId: string,
+  avatarUrl: string | null
+): Promise<{ previousAvatarUrl: string | null; profile: Profile | null }> {
+  const existing = await db.prepare("SELECT avatar_url AS avatarUrl FROM profiles WHERE user_id = ?")
+    .bind(userId).first<{ avatarUrl: string | null }>();
+  const profile = await db.prepare(
+    `UPDATE profiles SET avatar_url = ?, updated_at = datetime('now') WHERE user_id = ?
+     RETURNING user_id AS userId, display_name AS displayName, bio, status_text AS statusText,
+       accent_color AS accentColor, avatar_url AS avatarUrl, updated_at AS updatedAt;`
+  ).bind(avatarUrl, userId).first<Profile>();
+  return { previousAvatarUrl: existing?.avatarUrl ?? null, profile };
 }
 
 export async function createConversationAtomic(db: D1Database, kind: "dm" | "group", ownerId: string, memberIds: string[], title?: string) {
@@ -34,8 +58,8 @@ export async function isConversationMember(db: D1Database, conversationId: strin
 export async function getConversationMessages(db: D1Database, conversationId: string, beforeTimestamp?: number, limit = 40): Promise<MessageDTO[]> {
   const rows = (await db.prepare(
     `SELECT m.id, m.conversation_id AS conversationId, m.sender_id AS senderId,
-            u.handle AS senderHandle, p.display_name AS senderName, p.accent_color AS accentColor,
-            m.body, m.created_at AS createdAt
+            u.handle AS senderHandle, p.display_name AS senderName, p.avatar_url AS senderAvatarUrl,
+            p.accent_color AS accentColor, m.body, m.created_at AS createdAt
      FROM messages m INNER JOIN users u ON u.id = m.sender_id INNER JOIN profiles p ON p.user_id = u.id
      WHERE m.conversation_id = ? AND (? IS NULL OR m.created_at < ?)
      ORDER BY m.created_at DESC LIMIT ?`
@@ -69,13 +93,13 @@ export async function getUserStatistics(db: D1Database) {
        FROM messages
      ),
      user_totals AS (
-       SELECT u.id, u.handle, p.display_name, p.accent_color,
+       SELECT u.id, u.handle, p.display_name, p.accent_color, p.avatar_url,
          COUNT(DISTINCT m.id) AS message_count, COUNT(DISTINCT a.id) AS attachment_count
        FROM users u INNER JOIN profiles p ON p.user_id = u.id
        LEFT JOIN messages m ON m.sender_id = u.id LEFT JOIN attachments a ON a.message_id = m.id
        GROUP BY u.id
      )
-     SELECT t.handle, t.display_name AS displayName, t.accent_color AS accentColor,
+     SELECT t.handle, t.display_name AS displayName, t.accent_color AS accentColor, t.avatar_url AS avatarUrl,
        t.message_count AS messageCount, t.attachment_count AS attachmentCount,
        ROUND(AVG(CASE WHEN g.prev_sender IS NOT NULL AND g.prev_sender != t.id THEN g.created_at - g.prev_ts END), 1) AS avgReplySec,
        RANK() OVER (ORDER BY t.message_count DESC) AS activityRank

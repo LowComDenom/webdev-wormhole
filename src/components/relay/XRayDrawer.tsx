@@ -18,6 +18,12 @@ export const XRAY_TOPICS: Record<string, XRayTopic> = {
     tables: ["users", "oauth_accounts", "passkeys", "sessions"], endpoint: "POST /api/auth/passkey/verify", lessonSlug: "passkeys-webauthn", language: "sql",
     snippet: "SELECT u.id, u.handle, p.sign_counter\nFROM passkeys p JOIN users u ON u.id = p.user_id\nWHERE p.credential_id = ?;",
   },
+  profile: {
+    id: "profile", title: "Profiles & Editable Avatar Uploads",
+    summary: "Profile pictures enforce a 2 MB cap and image-only magic bytes (PNG/JPEG/WebP), store immutable blobs in R2 under avatars/<userId>/, prune superseded files, and persist nullable profiles.avatar_url.",
+    tables: ["profiles"], endpoint: "POST /api/profile/avatar · DELETE /api/profile/avatar", lessonSlug: "profiles-dms-groups-ui", language: "sql",
+    snippet: "UPDATE profiles SET avatar_url = ?, updated_at = datetime('now')\nWHERE user_id = ?\nRETURNING user_id, display_name, avatar_url;",
+  },
   groups: {
     id: "groups", title: "3+ Person Message Groups",
     summary: "DMs and groups share the same normalized schema. A junction table tracks owners, admins, and members inside atomic transactions.",

@@ -2,6 +2,9 @@ import { useMemo, useState } from "react";
 import { BarChart3, ChevronDown, ChevronUp, FileAudio, FileImage, MessageSquare, Users } from "lucide-react";
 import type { RelayConversation, RelayMessage, RelayUser } from "./relayData";
 import { CodeBlock } from "@/components/lesson/CodeBlock";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+
+const initials = (name: string) => name.trim().split(/\s+/).map((p) => p[0] ?? "").join("").slice(0, 2).toUpperCase() || "?";
 
 const STATS_SQL = `WITH user_totals AS (
   SELECT u.id, u.handle, COUNT(DISTINCT m.id) AS message_count, COUNT(DISTINCT a.id) AS attachment_count
@@ -75,7 +78,10 @@ export function RelayStatsView({ messages, conversations, users, currentUserId }
             <div key={user.id} className="space-y-1">
               <div className="flex items-center justify-between text-xs">
                 <span className="font-medium flex items-center gap-2">
-                  <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: user.accentColor }} />
+                  <Avatar className="h-6 w-6 shrink-0">
+                    {user.avatarUrl && <AvatarImage src={user.avatarUrl} alt={`${user.displayName} avatar`} />}
+                    <AvatarFallback className="text-[9px] text-white" style={{ backgroundColor: user.accentColor }}>{initials(user.displayName)}</AvatarFallback>
+                  </Avatar>
                   {user.displayName} <span className="text-muted-foreground">@{user.handle}</span>
                 </span>
                 <span className="font-mono text-muted-foreground">{count} msgs · {attCount} media</span>

@@ -309,5 +309,18 @@ describe("curriculum integrity", () => {
     expect(renderVisibleLessonText("deploy-frontend-edge", pwshStack)).toContain("Set-Location relay/frontend; npm run typecheck; npm run build");
     expect(renderVisibleLessonText("deploy-frontend-edge", { ...pwshStack, frontend: "gpui" })).toContain("Copy-Item .env.example .env");
     expect(renderVisibleLessonText("testing-launch-checklist", pwshStack)).toContain("npm run typecheck; if ($LASTEXITCODE -eq 0) { npm test }");
+
+    // Editable profile picture coverage across DB, API/curl, and all 6 UI tracks
+    expect(renderVisibleLessonText("relational-modeling-ddl", DEFAULT_STACK)).toContain("avatar_url");
+    expect(renderVisibleLessonText("relational-modeling-ddl", angularPg)).toContain("avatar_url");
+    expect(renderVisibleLessonText("relational-modeling-ddl", svelteExpressDrizzle)).toContain("avatarUrl");
+    expect(renderVisibleLessonText("curl-api-testing-scripts", DEFAULT_STACK)).toContain("/api/profile/avatar");
+    expect(renderVisibleLessonText("curl-api-testing-scripts", pwshStack)).toContain("/api/profile/avatar");
+    for (const fe of ["react", "svelte", "solid", "vue", "angular"] as const) {
+      const txt = renderVisibleLessonText("profiles-dms-groups-ui", { ...DEFAULT_STACK, frontend: fe });
+      expect(txt, `Lesson 5.2 avatar support on ${fe}`).toContain("URL.createObjectURL");
+      expect(txt, `Lesson 5.2 avatar upload on ${fe}`).toContain("/api/profile/avatar");
+    }
+    expect(renderVisibleLessonText("profiles-dms-groups-ui", gpuiStack)).toContain("upload_avatar");
   });
 });

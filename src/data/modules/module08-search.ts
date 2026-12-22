@@ -25,25 +25,43 @@ export const module08: CurriculumModule = {
           "Relay extracts **four searchable fields** per message: `body`, `filename`, `imageContent` (caption + OCR), and `audioTranscript`. Raw text is normalized via **case-folding** (lowercase), **punctuation splitting** (`oauth-pkce-diagram.png` → `['oauth', 'pkce', 'diagram', 'png']`), and **stop-word filtering** (`the`, `and`, `is`, `to`).",
         ]),
         codeBlock("Step 1: Build Relay's Tokenizer & Attachment Field Extractor", "backend/src/shared/search.ts", "typescript", `import type { Attachment } from "./types";
+
+// High-frequency filler words stripped so BM25 focuses on meaningful domain terms
 const STOP_WORDS = new Set(["a", "an", "the", "and", "or", "of", "to", "in", "on", "for", "is", "are"]);
 
-// Lowercase, split compound filenames on punctuation, and strip common filler words
+// 1) Normalize raw text: case-fold, split compound filenames ("oauth-pkce.png"), and drop stop words
 export function tokenize(input: string, dropStopWords = true): string[] {
-  const raw = input.toLowerCase().replace(/[_./\\\\:-]+/g, " ").replace(/[^a-z0-9@\\s]+/g, " ").split(/\\s+/).filter(Boolean);
+  const raw = input
+    .toLowerCase()
+    .replace(/[_./\\\\:-]+/g, " ")   // Turn hyphens, underscores, slashes & dots into word boundaries
+    .replace(/[^a-z0-9@\\s]+/g, " ") // Strip remaining punctuation while preserving @handles
+    .split(/\\s+/)
+    .filter(Boolean);
   if (!dropStopWords) return raw;
   const filtered = raw.filter((t) => t.length > 1 && !STOP_WORDS.has(t));
+  // Fallback to \`raw\` if a query contained ONLY stop words (e.g. "to be")
   return filtered.length > 0 ? filtered : raw;
 }
 
-// Extract 4 independently weighted token arrays using Attachment discriminated-union narrowing
+// 2) Extract 4 independently weighted token arrays using Attachment discriminated-union narrowing
 export function extractSearchFields(body: string, attachments: Attachment[]) {
   const filenames: string[] = [], imageText: string[] = [], audioText: string[] = [];
   for (const att of attachments) {
     filenames.push(att.filename);
-    if (att.kind === "image") { if (att.caption) imageText.push(att.caption); if (att.ocrText) imageText.push(att.ocrText); }
-    else if (att.transcript) audioText.push(att.transcript);
+    // Narrow \`att.kind\` so TypeScript grants safe access to caption/ocrText vs transcript
+    if (att.kind === "image") {
+      if (att.caption) imageText.push(att.caption);
+      if (att.ocrText) imageText.push(att.ocrText);
+    } else if (att.transcript) {
+      audioText.push(att.transcript);
+    }
   }
-  return { body: tokenize(body), filename: tokenize(filenames.join(" "), false), imageContent: tokenize(imageText.join(" ")), audioTranscript: tokenize(audioText.join(" ")) };
+  return {
+    body: tokenize(body),
+    filename: tokenize(filenames.join(" "), false), // Keep short tokens (like "v2" or "db") in filenames
+    imageContent: tokenize(imageText.join(" ")),
+    audioTranscript: tokenize(audioText.join(" ")),
+  };
 }`),
         diagram("search-pipeline", "Relay Unified Indexing & Ranking Pipeline", "Click any stage to see how text, filenames, OCR strings, and transcripts merge into one ranked result list."),
         table("Default Multi-Field Relevance Weights", ["Field", "Source", "Default Weight", "Rationale"], [
@@ -78,22 +96,33 @@ export function extractSearchFields(body: string, attachments: Attachment[]) {
           "**Substring search** gives unranked booleans. **TF-IDF** multiplies **Term Frequency (TF)** by **Inverse Document Frequency (IDF)** so rare words (`passkey`) outrank common words (`deploy`), but lets keyword stuffing score linearly higher.",
           "**Okapi BM25** fixes that with **`k1`** (`1.2`, term-frequency saturation) and **`b`** (`0.75`, length normalization so concise answers aren't buried under long transcripts). Pairing BM25 with **Damerau-Levenshtein distance** (insert, delete, substitute, or adjacent swap like `pkec` → `pkce`) and exponential **recency decay** gives forgiving, accurate chat search.",
         ]),
-        codeBlock("Step 1: Implement Okapi BM25 & Damerau-Levenshtein Distance", "backend/src/shared/search.ts", "typescript", `// Okapi BM25 relevance for one query token in one field (k1 = saturation, b = length norm)
+        codeBlock("Step 1: Implement Okapi BM25 & Damerau-Levenshtein Distance", "backend/src/shared/search.ts", "typescript", `// 1) Okapi BM25 relevance for one query token in one field:
+//    tf = term frequency in this doc, df = docs containing term, k1 = saturation, b = length normalization
 export function bm25TermScore(tf: number, docLen: number, avgLen: number, df: number, totalDocs: number, k1 = 1.2, b = 0.75): number {
   if (tf <= 0) return 0;
+  // Rare terms (low df) earn higher IDF; adding +1 inside log() guarantees non-negative scores
   const idf = Math.log(1 + (totalDocs - df + 0.5) / (df + 0.5));
-  return idf * ((tf * (k1 + 1)) / (tf + k1 * (1 - b + b * (docLen / Math.max(avgLen, 1)))));
+  // Saturate repeated occurrences (k1) and penalize bloated transcripts relative to avgLen (b)
+  const denom = tf + k1 * (1 - b + b * (docLen / Math.max(avgLen, 1)));
+  return idf * ((tf * (k1 + 1)) / denom);
 }
 
-// Minimum edits (insert, delete, substitute, or adjacent swap) to transform \`a\` into \`b\`
+// 2) Damerau-Levenshtein edit distance: counts insertions, deletions, substitutions, and adjacent swaps
 export function damerauLevenshtein(a: string, b: string): number {
   const m = a.length, n = b.length;
-  const dp = Array.from({ length: m + 1 }, (_, i) => Array.from({ length: n + 1 }, (_, j) => (i === 0 ? j : j === 0 ? i : 0)));
+  // Initialize (m+1) x (n+1) DP table with base costs for transforming empty prefixes
+  const dp = Array.from({ length: m + 1 }, (_, i) =>
+    Array.from({ length: n + 1 }, (_, j) => (i === 0 ? j : j === 0 ? i : 0))
+  );
   for (let i = 1; i <= m; i++) {
     for (let j = 1; j <= n; j++) {
-      const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+      const cost = a[i - 1] === b[j - 1] ? 0 : 1; // 0 if chars match, 1 for substitution
+      // Minimum of deletion (dp[i-1][j]+1), insertion (dp[i][j-1]+1), or substitution
       dp[i][j] = Math.min(dp[i - 1][j] + 1, dp[i][j - 1] + 1, dp[i - 1][j - 1] + cost);
-      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) dp[i][j] = Math.min(dp[i][j], dp[i - 2][j - 2] + 1);
+      // Adjacent character transposition (e.g., "pkec" -> "pkce") costs only 1 edit instead of 2
+      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) {
+        dp[i][j] = Math.min(dp[i][j], dp[i - 2][j - 2] + 1);
+      }
     }
   }
   return dp[m][n];

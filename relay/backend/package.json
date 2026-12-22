@@ -9,6 +9,7 @@
     "cf-typegen": "wrangler types",
     "typecheck": "wrangler types && tsc --noEmit",
     "test": "vitest run",
+    "test:curl": "bash scripts/test-auth-profile.sh && bash scripts/test-messaging-idor.sh",
     "db:migrate:local": "wrangler d1 migrations apply relay-db --local",
     "db:migrate:remote": "wrangler d1 migrations apply relay-db --remote"
   },

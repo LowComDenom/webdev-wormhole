@@ -94,10 +94,13 @@ export const module01: CurriculumModule = {
           collapsible: true,
           codeExample: {
             language: "typescript", filename: "hello-ts.ts",
-            code: `// Interface defines the required object shape; '?' marks optional properties
+            code: `// Interface defines the required object shape; '?' marks bio as optional (string | undefined)
 interface User { id: string; handle: string; displayName: string; bio?: string; }
+
+// Type annotations on parameters and return values are checked at compile time, then erased
 function formatMention(user: User): string {
-  const suffix = user.bio ? \` — \${user.bio}\` : ""; // Narrow optional bio before interpolating
+  // Narrow optional bio before interpolating so we never print "undefined"
+  const suffix = user.bio ? \` — \${user.bio}\` : "";
   return \`@\${user.handle}\${suffix}\`;
 }`,
           },
@@ -116,13 +119,14 @@ function formatMention(user: User): string {
           "**`Pick<T, Keys>`** — keeps only listed keys (e.g., `Pick<User, 'id' | 'handle'>`).",
           "**`Record<K, V>`** — dictionary type mapping keys `K` to values `V` (e.g., `Record<string, number>`).",
         ]),
-        codeBlock("Step 2: Create Relay's Shared Domain Types", "backend/src/shared/types.ts", "typescript", `// 1) Shared base fields + specialized interfaces with literal discriminant tags
+        codeBlock("Step 2: Create Relay's Shared Domain Types", "backend/src/shared/types.ts", "typescript", `// 1) Base interface shared by every uploaded file, extended with a literal \`kind\` discriminant
 export interface BaseAttachment { id: string; filename: string; mimeType: string; byteSize: number; storageKey: string; }
 export interface ImageAttachment extends BaseAttachment { kind: "image"; width: number; height: number; caption?: string; ocrText?: string; }
 export interface AudioAttachment extends BaseAttachment { kind: "audio"; durationSec: number; peaks: number[]; transcript?: string; }
+// Discriminated union: switching on \`att.kind\` narrows ImageAttachment vs AudioAttachment automatically
 export type Attachment = ImageAttachment | AudioAttachment;
 
-// 2) Discriminated-union narrowing with compile-time exhaustiveness check
+// 2) Exhaustive switch: if a 3rd attachment kind is ever added, assigning to \`never\` fails at compile time
 export function describeAttachment(att: Attachment): string {
   switch (att.kind) {
     case "image": return \`Image \${att.filename} (\${att.width}×\${att.height})\`;
@@ -131,13 +135,14 @@ export function describeAttachment(att: Attachment): string {
   }
 }
 
-// 3) Generics (<T>): type-safe API envelope + constrained lookup helper
+// 3) Generics (<T>): reuse one API response envelope across every endpoint without losing type safety
 export type ApiResult<T> = { ok: true; data: T } | { ok: false; error: { code: string; message: string } };
+// Generic constraint (\`extends { id: string }\`) ensures any array passed in has a string \`id\` property
 export function indexById<T extends { id: string }>(items: T[]): Record<string, T> {
   return Object.fromEntries(items.map((item) => [item.id, item]));
 }
 
-// 4) Utility types: derive partial profile updates without duplicating Profile
+// 4) Utility types: Omit blocks editing userId, and Partial makes remaining fields optional for PATCH
 export interface Profile { userId: string; displayName: string; bio: string; statusText: string; accentColor: string; }
 export type UpdateProfileInput = Partial<Omit<Profile, "userId">>;`, "Every layer of Relay imports these exact contracts from `src/shared/types.ts`."),
         prose("what-is-zod", "What Is Zod? Runtime Validation for TypeScript", [
@@ -147,14 +152,21 @@ export type UpdateProfileInput = Partial<Omit<Profile, "userId">>;`, "Every laye
         ]),
         codeBlock("Step 3: Create Zod 4 Runtime Validators", "backend/src/shared/validators.ts", "typescript", `import { z } from "zod";
 
-// Runtime schema for creating a 3+ person Relay group (creator + at least 2 others)
+// 1) Runtime schema validating incoming JSON for creating a 3+ person Relay group
 export const CreateGroupSchema = z.object({
-  title: z.string().trim().min(2).max(60),
-  ownerEmail: z.email({ error: "Enter a valid email address" }),
+  title: z.string().trim().min(2).max(60), // Strip whitespace before enforcing 2..60 chars
+  ownerEmail: z.email({ error: "Enter a valid email address" }), // Zod 4 top-level email format helper
+  // Creator + at least 2 other members guarantees 3+ total participants
   memberIds: z.array(z.string().min(1)).min(2, { error: "Add at least 2 other members" }),
 });
+
+// 2) Derive the static TypeScript type directly from the schema so types & runtime checks never drift
 export type CreateGroupInput = z.infer<typeof CreateGroupSchema>;
+
+// 3) Validate untrusted \`unknown\` network JSON (throws ZodError if invalid)
 export const parseCreateGroup = (raw: unknown): CreateGroupInput => CreateGroupSchema.parse(raw);
+
+// 4) Built-in Zod 4 JSON Schema export for OpenAPI docs and client tooling
 export const createGroupJsonSchema = z.toJSONSchema(CreateGroupSchema);`),
       ],
       quiz: [
@@ -202,27 +214,35 @@ export const createGroupJsonSchema = z.toJSONSchema(CreateGroupSchema);`),
           "Whenever synchronous code clears the Call Stack, the runtime drains the entire **Microtask Queue** (`Promise.then`, `await` continuations, `queueMicrotask`) *before* executing the next Timer or I/O callback from the **Macrotask Queue**—meaning resolved Promises always outrun `setTimeout(..., 0)`. Step through a live Relay trace below!",
         ]),
         codeBlock("Step 1: Build Portable Crypto, Time & Stream Utilities", "backend/src/server/runtime.ts", "typescript", `// Web-Standard-first helpers that run identically on Node 24/26 and Cloudflare Workers
+
+// 1) Hash opaque session tokens with Web Crypto SHA-256 before storing them in the database
 export async function sha256Hex(token: string): Promise<string> {
+  // Encode UTF-8 string -> Uint8Array bytes, then compute 32-byte digest asynchronously
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(token));
+  // Convert each byte (0..255) into a 2-character lowercase hex pair
   return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, "0")).join("");
 }
 
-// ISO-8601 UTC timestamp using Node 26's Temporal API with Date fallback
+// 2) ISO-8601 UTC timestamp using Node 26's built-in Temporal API with standard Date fallback
 export const currentIsoUtc = (): string =>
   typeof Temporal !== "undefined" ? Temporal.Now.instant().toString() : new Date().toISOString();
 
-// Measure an upload stream chunk-by-chunk without buffering the full file in RAM
+// 3) Measure an upload stream chunk-by-chunk without buffering a large voice note into RAM
 export async function countStreamBytes(stream: ReadableStream<Uint8Array>): Promise<number> {
-  const reader = stream.getReader();
+  const reader = stream.getReader(); // Locks the stream to this consumer
   let total = 0;
   try {
     while (true) {
-      const { done, value } = await reader.read(); // Yields to Event Loop until next chunk arrives
+      // Yields back to the Event Loop while waiting for the next network chunk
+      const { done, value } = await reader.read();
       if (done) break;
       total += value.byteLength;
     }
     return total;
-  } finally { reader.releaseLock(); }
+  } finally {
+    // Always release the stream lock even if an error interrupts reading
+    reader.releaseLock();
+  }
 }`),
         table("Modern Node.js 24/26 vs. Cloudflare Workers Web Standard", ["Concern", "Modern Node.js (24 LTS / 26 LTS)", "Edge-Native Standard (Preferred)"], [
           ["HTTP Server", "node:http or fetch-based server", "export default { fetch(req: Request): Promise<Response> }"],

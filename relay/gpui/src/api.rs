@@ -7,6 +7,7 @@ use serde::{de::DeserializeOwned, Deserialize, Serialize};
 use std::sync::Arc;
 use tokio_tungstenite::{connect_async, tungstenite::client::IntoClientRequest};
 
+// DTO structs mirror Relay's JSON payloads; `rename_all = "camelCase"` maps snake_case <-> camelCase automatically
 #[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct UserDto {
@@ -23,7 +24,7 @@ pub struct ConversationDto { pub id: String, pub kind: String, pub title: Option
 pub struct MessageDto {
     pub id: String, pub conversation_id: String, pub body: String,
     pub sender_name: Option<String>, pub sender_handle: Option<String>, pub created_at: i64,
-    #[serde(default)] pub pending: bool,
+    #[serde(default)] pub pending: bool, // Local-only flag used during optimistic UI sends
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -40,36 +41,44 @@ pub struct UpdateProfileBody { pub display_name: String, pub bio: String, pub st
 #[derive(Debug, Clone, Deserialize)]
 pub struct WsRoomEvent { #[serde(rename = "type")] pub kind: String, pub payload: serde_json::Value }
 
+// Cloneable client holding a pooled reqwest::Client and an Arc<Jar> storing HttpOnly session cookies
 #[derive(Clone)]
 pub struct RelayClient { base_url: String, http: Client, cookie_jar: Arc<Jar> }
 
 impl RelayClient {
+    // Initialize from RELAY_API_URL (defaulting to local Wrangler) + optional pre-authenticated RELAY_SESSION_COOKIE
     pub fn from_env() -> Result<Self, String> {
         let base_url = std::env::var("RELAY_API_URL").unwrap_or_else(|_| "http://localhost:8787".into()).trim_end_matches('/').to_string();
         let jar = Arc::new(Jar::default());
+        // Seed the cookie jar if the user exported an existing browser relay_session cookie
         if let (Ok(raw), Ok(url)) = (std::env::var("RELAY_SESSION_COOKIE"), base_url.parse::<Url>()) {
             if !raw.trim().is_empty() { jar.add_cookie_str(&format!("relay_session={}", raw.trim()), &url); }
         }
+        // Attach the shared cookie jar to reqwest so Set-Cookie responses persist across subsequent calls
         let http = Client::builder().cookie_provider(jar.clone()).build().map_err(|e| format!("HTTP init failed: {e}"))?;
         Ok(Self { base_url, http, cookie_jar: jar })
     }
 
     pub fn base_url(&self) -> &str { &self.base_url }
 
+    // Convert https:// -> wss:// (or http:// -> ws://) for Durable Object WebSocket room upgrades
     pub fn ws_url(&self, conversation_id: &str) -> String {
         format!("{}/api/ws/{conversation_id}", self.base_url.replacen("https://", "wss://", 1).replacen("http://", "ws://", 1))
     }
 
+    // Generic GET helper: verifies 2xx via error_for_status() before deserializing JSON into T
     async fn get_json<T: DeserializeOwned>(&self, path: &str) -> Result<T, String> {
         self.http.get(format!("{}{path}", self.base_url)).send().await.map_err(|e| e.to_string())?
             .error_for_status().map_err(|e| e.to_string())?.json::<T>().await.map_err(|e| e.to_string())
     }
 
+    // Generic POST helper: serializes body B as JSON and deserializes response JSON into T
     async fn post_json<B: Serialize, T: DeserializeOwned>(&self, path: &str, body: &B) -> Result<T, String> {
         self.http.post(format!("{}{path}", self.base_url)).json(body).send().await.map_err(|e| e.to_string())?
             .error_for_status().map_err(|e| e.to_string())?.json::<T>().await.map_err(|e| e.to_string())
     }
 
+    // Local demo registration endpoint (stores the returned relay_session cookie inside self.cookie_jar)
     #[allow(dead_code)]
     pub async fn dev_register(&self, email: &str, handle: &str, display_name: &str) -> Result<String, String> {
         #[derive(Serialize)] #[serde(rename_all = "camelCase")] struct Req<'a> { email: &'a str, handle: &'a str, display_name: &'a str }
@@ -116,13 +125,15 @@ impl RelayClient {
         Ok(self.get_json::<Resp>("/api/stats").await?.stats)
     }
 
+    // Open an authenticated wss:// Durable Object stream by forwarding the cookie jar's Cookie header
     #[allow(dead_code)]
     pub async fn connect_room_ws(&self, conversation_id: &str, mut on_event: impl FnMut(WsRoomEvent) + Send) -> Result<(), String> {
         let mut req = self.ws_url(conversation_id).into_client_request().map_err(|e| format!("Invalid WS: {e}"))?;
         if let Some(hdr) = self.base_url.parse::<Url>().ok().and_then(|u| self.cookie_jar.cookies(&u)) {
-            req.headers_mut().insert(COOKIE, hdr);
+            req.headers_mut().insert(COOKIE, hdr); // Forward HttpOnly relay_session during WS handshake
         }
         let (mut ws, _) = connect_async(req).await.map_err(|e| format!("WS failed: {e}"))?;
+        // Stream incoming JSON frames and forward parsed events to the caller
         while let Some(Ok(frame)) = ws.next().await {
             if let Ok(Ok(ev)) = frame.to_text().map(serde_json::from_str::<WsRoomEvent>) { on_event(ev); }
         }

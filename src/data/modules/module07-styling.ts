@@ -68,13 +68,15 @@ export const module07: CurriculumModule = {
           variants: {
             react: {
               label: "React 19", language: "tsx", filename: "frontend/src/components/ProfileEditor.tsx",
-              code: `// Replacing Module 5's bare inline styles with Tailwind v4 semantic tokens & focus rings
+              code: `// React 19: replace Module 5's bare inline styles with Tailwind v4 semantic tokens & focus rings
 export function StyledProfileField({ id, label, value, invalid, onChange }: {
   id: string; label: string; value: string; invalid?: boolean; onChange: (v: string) => void;
 }) {
   return (
     <div className="space-y-1">
+      {/* Semantic \`text-foreground\` flips automatically between light & dark themes */}
       <label htmlFor={id} className="text-xs font-semibold text-foreground">{label}</label>
+      {/* \`outline-hidden\` + \`focus-visible:ring-2\` keeps keyboard focus accessible; \`aria-[invalid=true]:\` styles errors */}
       <input
         id={id} value={value} aria-invalid={invalid} onChange={(e) => onChange(e.target.value)}
         className="w-full rounded-lg border border-border bg-background px-3 py-1.5 text-sm outline-hidden focus-visible:ring-2 focus-visible:ring-primary aria-[invalid=true]:border-rose-500"
@@ -83,7 +85,7 @@ export function StyledProfileField({ id, label, value, invalid, onChange }: {
   );
 }
 
-// Upgraded ActivityBars loading skeleton replacing plain <p>Loading...</p>
+// Upgraded ActivityBars loading skeleton replacing plain <p>Loading...</p> with \`animate-pulse\`
 export function ActivityBarSkeleton() {
   return <div className="h-36 rounded-xl border border-border bg-muted animate-pulse" aria-busy="true" />;
 }`,
@@ -92,10 +94,13 @@ export function ActivityBarSkeleton() {
               label: "Svelte 5", language: "svelte", filename: "frontend/src/components/ProfileEditor.svelte",
               code: `<!-- Svelte 5 styled field using Tailwind v4 semantic tokens & aria-[invalid=true] -->
 <script lang="ts">
+  // $bindable() lets the parent form bind \`value\` two-way with \`bind:value\`
   let { id, label, value = $bindable(""), invalid = false }: { id: string; label: string; value: string; invalid?: boolean } = $props();
 </script>
 <div class="space-y-1">
+  <!-- Semantic tokens adapt automatically when the root .dark class toggles -->
   <label for={id} class="text-xs font-semibold text-foreground">{label}</label>
+  <!-- Tailwind v4 \`outline-hidden\` preserves forced-colors accessibility while showing a crisp ring -->
   <input
     {id} bind:value aria-invalid={invalid}
     class="w-full rounded-lg border border-border bg-background px-3 py-1.5 text-sm outline-hidden focus-visible:ring-2 focus-visible:ring-primary aria-[invalid=true]:border-rose-500"
@@ -104,13 +109,15 @@ export function ActivityBarSkeleton() {
             },
             solid: {
               label: "SolidJS 2", language: "tsx", filename: "frontend/src/components/ProfileEditor.tsx",
-              code: `// SolidJS 2 uses standard HTML \`class\` and \`for\` attributes with Tailwind v4 tokens
+              code: `// SolidJS 2 uses standard HTML \`class\` and \`for\` attributes directly with Tailwind v4 tokens
 export function StyledProfileField(props: {
   id: string; label: string; value: string; invalid?: boolean; onChange: (v: string) => void;
 }) {
   return (
     <div class="space-y-1">
+      {/* Keep props accessed as \`props.label\` (never destructured) to preserve Solid signal reactivity */}
       <label for={props.id} class="text-xs font-semibold text-foreground">{props.label}</label>
+      {/* \`aria-[invalid=true]:border-rose-500\` reflects validation state directly from the ARIA attribute */}
       <input
         id={props.id} value={props.value} aria-invalid={props.invalid} onInput={(e) => props.onChange(e.currentTarget.value)}
         class="w-full rounded-lg border border-border bg-background px-3 py-1.5 text-sm outline-hidden focus-visible:ring-2 focus-visible:ring-primary aria-[invalid=true]:border-rose-500"
@@ -121,14 +128,17 @@ export function StyledProfileField(props: {
             },
             vue: {
               label: "Vue 3.6", language: "html", filename: "frontend/src/components/ProfileEditor.vue",
-              code: `<!-- Vue 3.6 styled profile field with Tailwind v4 semantic tokens & v-model -->
+              code: `<!-- Vue 3.6 styled profile field with Tailwind v4 semantic tokens & defineModel() -->
 <script setup lang="ts">
+// Declare typed read-only props and a two-way v-model ref in two lines
 defineProps<{ id: string; label: string; invalid?: boolean }>();
 const model = defineModel<string>({ default: "" });
 </script>
 <template>
   <div class="space-y-1">
+    <!-- Semantic \`text-foreground\` + \`border-border\` track :root / .dark CSS variables -->
     <label :for="id" class="text-xs font-semibold text-foreground">{{ label }}</label>
+    <!-- Bind \`aria-invalid\` so Tailwind's \`aria-[invalid=true]:\` highlights invalid input borders -->
     <input
       :id="id" v-model="model" :aria-invalid="invalid"
       class="w-full rounded-lg border border-border bg-background px-3 py-1.5 text-sm outline-hidden focus-visible:ring-2 focus-visible:ring-primary aria-[invalid=true]:border-rose-500"
@@ -143,6 +153,7 @@ import { Component, input, output } from "@angular/core";
 
 @Component({
   selector: "app-styled-profile-field",
+  // Standalone and OnPush by default in Angular 22; [attr.aria-invalid] drives Tailwind's error border
   template: \`<div class="space-y-1">
     <label [for]="id()" class="text-xs font-semibold text-foreground">{{ label() }}</label>
     <input
@@ -153,6 +164,7 @@ import { Component, input, output } from "@angular/core";
   </div>\`,
 })
 export class StyledProfileFieldComponent {
+  // Signal inputs & typed output emitter replace legacy @Input() / @Output() decorators
   id = input.required<string>(); label = input.required<string>();
   value = input(""); invalid = input(false);
   valueChange = output<string>();
@@ -213,19 +225,22 @@ export class StyledProfileFieldComponent {
               code: `// Modern CSS patterns: @container responsiveness, group-hover actions, :has() selection & min-w-0 safety
 export function AttachmentCard({ filename, caption }: { filename: string; caption: string }) {
   return (
+    /* \`@container\` scopes child \`@md:\` breakpoints to THIS card's width, not the browser viewport */
     <article className="@container group rounded-xl border border-border bg-card p-3 transition-colors hover:border-primary/60">
       <div className="flex flex-col @md:flex-row @md:items-center justify-between gap-2">
+        {/* \`min-w-0\` overrides flex's default min-width:auto so \`truncate\` ellipsizes long filenames cleanly */}
         <div className="min-w-0 flex-1">
           <p className="truncate font-mono text-xs font-semibold">{filename}</p>
           <p className="truncate text-[11px] text-muted-foreground">{caption}</p>
         </div>
+        {/* \`group-hover:\` reveals the button on row hover with zero JavaScript state */}
         <button className="shrink-0 rounded-md border border-border px-2 py-1 text-xs opacity-0 group-hover:opacity-100 focus-visible:opacity-100 transition-opacity">Open</button>
       </div>
     </article>
   );
 }
 
-// Parent-aware :has() highlights the entire row when the nested checkbox is checked (zero JS!)
+// Parent-aware :has() highlights the entire row whenever the nested checkbox is checked (zero JS!)
 export function MemberPickRow({ handle, checked, onToggle }: { handle: string; checked: boolean; onToggle: () => void }) {
   return (
     <label className="flex items-center gap-2.5 rounded-lg border border-border px-3 py-2 cursor-pointer has-[:checked]:border-primary has-[:checked]:bg-primary/10">
@@ -239,10 +254,13 @@ export function MemberPickRow({ handle, checked, onToggle }: { handle: string; c
               label: "Svelte 5", language: "svelte", filename: "frontend/src/components/ThreadHeader.svelte",
               code: `<!-- Svelte 5: @container responsiveness, group-hover action reveal & zero-JS :has() selection -->
 <script lang="ts">
+  // $bindable(false) lets the parent group modal read/write \`checked\` via bind:checked
   let { filename, caption, handle, checked = $bindable(false) }: { filename: string; caption: string; handle: string; checked: boolean } = $props();
 </script>
+<!-- @container adapts layout to THIS card's width; group unlocks group-hover on children -->
 <article class="@container group rounded-xl border border-border bg-card p-3 transition-colors hover:border-primary/60">
   <div class="flex flex-col @md:flex-row @md:items-center justify-between gap-2">
+    <!-- min-w-0 prevents long filenames from overflowing the bordered flex card -->
     <div class="min-w-0 flex-1">
       <p class="truncate font-mono text-xs font-semibold">{filename}</p>
       <p class="truncate text-[11px] text-muted-foreground">{caption}</p>
@@ -250,6 +268,7 @@ export function MemberPickRow({ handle, checked, onToggle }: { handle: string; c
     <button class="shrink-0 rounded-md border border-border px-2 py-1 text-xs opacity-0 group-hover:opacity-100 focus-visible:opacity-100 transition-opacity">Open</button>
   </div>
 </article>
+<!-- :has(:checked) highlights the label border & tint automatically with zero JS class toggling -->
 <label class="flex items-center gap-2.5 rounded-lg border border-border px-3 py-2 cursor-pointer has-[:checked]:border-primary has-[:checked]:bg-primary/10">
   <input type="checkbox" bind:checked class="peer accent-primary" />
   <span class="text-sm peer-checked:font-semibold">@{handle}</span>
@@ -260,8 +279,10 @@ export function MemberPickRow({ handle, checked, onToggle }: { handle: string; c
               code: `// SolidJS 2: @container card, group-hover reveal, :has() parent highlight & min-w-0 overflow guard
 export function AttachmentCard(props: { filename: string; caption: string }) {
   return (
+    /* @container measures this card's own width so it fits narrow sidebars cleanly */
     <article class="@container group rounded-xl border border-border bg-card p-3 transition-colors hover:border-primary/60">
       <div class="flex flex-col @md:flex-row @md:items-center justify-between gap-2">
+        {/* min-w-0 enables truncate ellipsis inside flex rows */}
         <div class="min-w-0 flex-1">
           <p class="truncate font-mono text-xs font-semibold">{props.filename}</p>
           <p class="truncate text-[11px] text-muted-foreground">{props.caption}</p>
@@ -271,6 +292,7 @@ export function AttachmentCard(props: { filename: string; caption: string }) {
     </article>
   );
 }
+// CSS :has(:checked) + peer-checked highlight the selected member row without signal boilerplate
 export function MemberPickRow(props: { handle: string; checked: boolean; onToggle: () => void }) {
   return (
     <label class="flex items-center gap-2.5 rounded-lg border border-border px-3 py-2 cursor-pointer has-[:checked]:border-primary has-[:checked]:bg-primary/10">
@@ -284,10 +306,12 @@ export function MemberPickRow(props: { handle: string; checked: boolean; onToggl
               label: "Vue 3.6", language: "html", filename: "frontend/src/components/ThreadHeader.vue",
               code: `<!-- Vue 3.6: @container card, group-hover actions, :has() checkbox highlight & min-w-0 safety -->
 <script setup lang="ts">
+// Typed props & custom toggle event for the group-member picker row
 defineProps<{ filename: string; caption: string; handle: string; checked: boolean }>();
 const emit = defineEmits<{ toggle: [] }>();
 </script>
 <template>
+  <!-- @container switches flex direction based on card width; min-w-0 enables truncate -->
   <article class="@container group rounded-xl border border-border bg-card p-3 transition-colors hover:border-primary/60">
     <div class="flex flex-col @md:flex-row @md:items-center justify-between gap-2">
       <div class="min-w-0 flex-1">
@@ -297,6 +321,7 @@ const emit = defineEmits<{ toggle: [] }>();
       <button class="shrink-0 rounded-md border border-border px-2 py-1 text-xs opacity-0 group-hover:opacity-100 focus-visible:opacity-100 transition-opacity">Open</button>
     </div>
   </article>
+  <!-- :has(:checked) + peer-checked style checked rows purely in CSS -->
   <label class="flex items-center gap-2.5 rounded-lg border border-border px-3 py-2 cursor-pointer has-[:checked]:border-primary has-[:checked]:bg-primary/10">
     <input type="checkbox" :checked="checked" @change="emit('toggle')" class="peer accent-primary" />
     <span class="text-sm peer-checked:font-semibold">@{{ handle }}</span>
@@ -310,6 +335,7 @@ import { Component, input, output } from "@angular/core";
 
 @Component({
   selector: "app-attachment-card",
+  // Uses @container + min-w-0 for overflow safety and has-[:checked]: for zero-JS checkbox highlighting
   template: \`<article class="@container group rounded-xl border border-border bg-card p-3 transition-colors hover:border-primary/60">
       <div class="flex flex-col @md:flex-row @md:items-center justify-between gap-2">
         <div class="min-w-0 flex-1">
@@ -325,6 +351,7 @@ import { Component, input, output } from "@angular/core";
     </label>\`,
 })
 export class AttachmentCardComponent {
+  // Signal inputs & output emitter (standalone + OnPush are default in Angular 22)
   filename = input.required<string>(); caption = input.required<string>();
   handle = input.required<string>(); checked = input(false);
   toggle = output<void>();
@@ -334,6 +361,8 @@ export class AttachmentCardComponent {
               label: "GPUI (Rust)", language: "rust", filename: "gpui/src/components/thread_header.rs",
               code: `// GPUI uses Taffy Flexbox builders (.flex(), .min_w_0(), .hover()) natively on the GPU
 use gpui::{div, prelude::*, px, IntoElement};
+
+// min_w_0() + flex_1() mirrors CSS flexbox overflow guards so long filenames stay inside card bounds
 pub fn attachment_card(filename: &str, caption: &str) -> impl IntoElement {
     div().flex().items_center().justify_between().gap(px(8.0)).p(px(12.0)).rounded(px(12.0)).border_1()
         .child(div().min_w_0().flex_1().child(filename.to_string()).child(caption.to_string()))

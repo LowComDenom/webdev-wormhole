@@ -36,22 +36,29 @@ export const module06: CurriculumModule = {
           variants: {
             none: {
               label: "No Framework (Workers + R2)", language: "typescript", filename: "backend/src/server/routes/media.ts",
-              code: `// Inspect first 12 raw bytes to verify true file format (blocks spoofed extensions)
+              code: `// 1) Inspect the first 12 raw header bytes ("magic bytes") so renamed malware cannot masquerade as PNG/WAV
 export function sniffMimeType(h: Uint8Array): string | null {
-  if (h[0] === 0x89 && h[1] === 0x50 && h[2] === 0x4e && h[3] === 0x47) return "image/png";
-  if (h[0] === 0xff && h[1] === 0xd8 && h[2] === 0xff) return "image/jpeg";
+  if (h[0] === 0x89 && h[1] === 0x50 && h[2] === 0x4e && h[3] === 0x47) return "image/png";  // PNG signature
+  if (h[0] === 0xff && h[1] === 0xd8 && h[2] === 0xff) return "image/jpeg";                   // JPEG SOI marker
   const riff = String.fromCharCode(...h.slice(0, 4)), kind = String.fromCharCode(...h.slice(8, 12));
+  // RIFF containers identify WAV audio vs WebP images at bytes 8..11
   return riff === "RIFF" && kind === "WAVE" ? "audio/wav" : riff === "RIFF" && kind === "WEBP" ? "image/webp" : null;
 }
 
-// Serve images or seekable audio slices directly from Cloudflare R2
+// 2) Serve images or seekable HTTP 206 audio slices directly from Cloudflare R2 with zero egress fees
 export async function serveMediaRange(request: Request, env: Env, key: string): Promise<Response> {
   const rangeHeader = request.headers.get("Range");
+  // Pass the incoming Range header directly to R2 so Cloudflare slices only the requested bytes
   const obj = await env.MEDIA.get(key, rangeHeader ? { range: request.headers } : undefined);
   if (!obj) return new Response("Not found", { status: 404 });
+
+  // Copy stored Content-Type / Cache-Control and advertise byte-range seeking + ETag caching
   const headers = new Headers();
   obj.writeHttpMetadata(headers);
-  headers.set("Accept-Ranges", "bytes"); headers.set("ETag", obj.httpEtag);
+  headers.set("Accept-Ranges", "bytes");
+  headers.set("ETag", obj.httpEtag);
+
+  // If the client requested a byte slice (e.g. Safari audio scrubbing), respond with 206 Partial Content
   if (rangeHeader && obj.range && "offset" in obj.range) {
     const start = obj.range.offset ?? 0, len = obj.range.length ?? obj.size - start;
     headers.set("Content-Range", \`bytes \${start}-\${start + len - 1}/\${obj.size}\`);
@@ -69,18 +76,29 @@ import { Router } from "express";
 export const mediaRouter = Router();
 
 mediaRouter.get("/media/:key", (req, res) => {
-  // path.basename strips "../" segments to block directory traversal attacks
+  // 1) path.basename() strips any "../" segments to defeat directory traversal attacks
   const filePath = path.join(process.cwd(), "uploads", path.basename(req.params.key));
   if (!fs.existsSync(filePath)) { res.status(404).send("Not found"); return; }
+
+  // 2) Advertise byte-range support; stream full file if the client did not send a Range header
   const { size } = fs.statSync(filePath);
   res.setHeader("Accept-Ranges", "bytes");
   const range = req.headers.range;
-  if (!range) { res.setHeader("Content-Length", size); fs.createReadStream(filePath).pipe(res); return; }
+  if (!range) {
+    res.setHeader("Content-Length", size);
+    fs.createReadStream(filePath).pipe(res);
+    return;
+  }
+
+  // 3) Parse "bytes=start-end" and reject out-of-bounds slices with 416 Range Not Satisfiable
   const [s, e] = range.replace(/bytes=/, "").split("-");
   const start = parseInt(s, 10), end = e ? parseInt(e, 10) : size - 1;
   if (Number.isNaN(start) || Number.isNaN(end) || start < 0 || start > end || end >= size) {
-    res.status(416).set("Content-Range", \`bytes */\${size}\`).end(); return;
+    res.status(416).set("Content-Range", \`bytes */\${size}\`).end();
+    return;
   }
+
+  // 4) Return 206 Partial Content and pipe ONLY the requested byte slice from disk
   res.status(206).set({ "Content-Range": \`bytes \${start}-\${end}/\${size}\`, "Content-Length": String(end - start + 1) });
   fs.createReadStream(filePath, { start, end }).pipe(res);
 });`,

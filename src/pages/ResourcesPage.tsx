@@ -68,6 +68,7 @@ const TOOLS: ToolEntry[] = [
 
   // Testing & Deployment
   { name: "Vitest", url: "https://vitest.dev/", category: "Testing & Deployment", usedIn: "Both", summary: "Vite-native TypeScript unit & integration test runner verifying search, curriculum, and API logic." },
+  { name: "curl", url: "https://curl.se/", category: "Testing & Deployment", usedIn: "Relay", summary: "Command-line HTTP client used in Module 3 shell scripts to test auth cookies, REST routes, and IDOR guards." },
   { name: "Cloudflare Pages", url: "https://pages.cloudflare.com/", category: "Testing & Deployment", usedIn: "Relay", summary: "Global static CDN hosting option for standalone Relay frontend deployments." },
   { name: "GitHub Pages", url: "https://pages.github.com/", category: "Testing & Deployment", usedIn: "Guide Site", summary: "Static site host serving WebDev Wormhole directly from the repository." },
   { name: "GitHub Actions", url: "https://github.com/features/actions", category: "Testing & Deployment", usedIn: "Guide Site", summary: "CI/CD workflow running typecheck, tests, Vite builds, and automated GitHub Pages deploys." },

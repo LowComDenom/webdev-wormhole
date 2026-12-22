@@ -1,15 +1,16 @@
-// Optional Prisma 7 PostgreSQL schema (Rust-free TypeScript client for Cloudflare Workers)
+// Prisma 7 PostgreSQL schema (Rust-free TypeScript client optimized for Cloudflare Workers)
 generator client {
-  provider = "prisma-client"
-  output   = "../src/generated/prisma"
-  runtime  = "cloudflare"
+  provider = "prisma-client"          // Rust-free Prisma 7 TypeScript generator (zero native Rust engine)
+  output   = "../src/generated/prisma" // Explicit output path required in Prisma 7
+  runtime  = "cloudflare"             // Emits edge-safe client code compatible with Workers V8 isolates
 }
 
 datasource db {
   provider = "postgresql"
-  // Connection URL is configured in prisma.config.ts in Prisma 7
+  // Note: Connection URL is configured centrally in prisma.config.ts in Prisma 7
 }
 
+// 1) Core user accounts with unique email & handle constraints
 model User {
   id          String               @id @default(cuid())
   email       String               @unique
@@ -24,6 +25,7 @@ model User {
   messages    Message[]
 }
 
+// 2) 1-to-1 user profiles cascading cleanly when the owning User is deleted
 model Profile {
   userId      String   @id
   user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -34,6 +36,7 @@ model Profile {
   updatedAt   DateTime @updatedAt
 }
 
+// 3) External OAuth accounts (GitHub/Google) linked to one Relay User
 model OAuthAccount {
   id                String @id @default(cuid())
   userId            String
@@ -41,9 +44,10 @@ model OAuthAccount {
   provider          String
   providerAccountId String
 
-  @@unique([provider, providerAccountId])
+  @@unique([provider, providerAccountId]) // Prevent linking the same external account twice
 }
 
+// 4) Hardware WebAuthn passkeys storing only public keys + monotonic signCounter
 model Passkey {
   credentialId  String   @id
   userId        String
@@ -54,6 +58,7 @@ model Passkey {
   createdAt     DateTime @default(now())
 }
 
+// 5) Hashed session rows (tokenHash holds SHA-256 of the opaque HttpOnly cookie)
 model Session {
   id        String   @id @default(cuid())
   userId    String
@@ -62,6 +67,7 @@ model Session {
   expiresAt DateTime
 }
 
+// 6) Unified conversations table for both 1-on-1 DMs and 3+ person groups
 model Conversation {
   id        String               @id @default(cuid())
   kind      String
@@ -72,6 +78,7 @@ model Conversation {
   messages  Message[]
 }
 
+// 7) Many-to-many room membership with composite primary key preventing duplicate joins
 model ConversationMember {
   conversationId String
   userId         String
@@ -80,9 +87,10 @@ model ConversationMember {
   user           User         @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@id([conversationId, userId])
-  @@index([userId])
+  @@index([userId]) // Accelerates "list my conversations" sidebar queries
 }
 
+// 8) Chat messages with composite (conversationId, createdAt DESC) index for keyset pagination
 model Message {
   id             String       @id @default(cuid())
   conversationId String
@@ -96,6 +104,7 @@ model Message {
   @@index([conversationId, createdAt(sort: Desc)])
 }
 
+// 9) Image & audio attachment metadata including searchable caption, OCR, and transcript columns
 model Attachment {
   id          String  @id @default(cuid())
   messageId   String
@@ -111,5 +120,5 @@ model Attachment {
   transcript  String?
   storageKey  String
 
-  @@index([messageId])
+  @@index([messageId]) // Accelerates loading attachments for a thread page
 }

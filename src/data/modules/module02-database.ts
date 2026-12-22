@@ -53,15 +53,20 @@ export const module02: CurriculumModule = {
             drizzle: { label: "Drizzle ORM", language: "typescript", filename: "backend/src/db/schema.ts", code: drizzleSchemaRaw.trim() },
             postgres: {
               label: "PostgreSQL", language: "sql", filename: "backend/migrations/0001_init_pg.sql",
-              code: `-- Named ENUMs & timezone-aware TIMESTAMPTZ in PostgreSQL
+              code: `-- 1) Named ENUM types lock valid roles and conversation kinds at the PostgreSQL storage layer
 CREATE TYPE user_role AS ENUM ('admin', 'member');
 CREATE TYPE conversation_kind AS ENUM ('dm', 'group');
 CREATE TYPE member_role AS ENUM ('owner', 'admin', 'member');
 
+-- 2) Core users & 1-to-1 profiles (TIMESTAMPTZ stores timezone-aware UTC; CASCADE removes orphans)
 CREATE TABLE users (id TEXT PRIMARY KEY, email TEXT NOT NULL UNIQUE, handle TEXT NOT NULL UNIQUE CHECK (char_length(handle) >= 2), role user_role NOT NULL DEFAULT 'member', created_at TIMESTAMPTZ NOT NULL DEFAULT now());
 CREATE TABLE profiles (user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE, display_name TEXT NOT NULL, bio TEXT NOT NULL DEFAULT '', status_text TEXT NOT NULL DEFAULT 'Online', accent_color TEXT NOT NULL DEFAULT '#6366f1', updated_at TIMESTAMPTZ NOT NULL DEFAULT now());
+
+-- 3) Unified conversations + many-to-many junction table (composite PK blocks duplicate membership)
 CREATE TABLE conversations (id TEXT PRIMARY KEY, kind conversation_kind NOT NULL, title TEXT, created_by TEXT NOT NULL REFERENCES users(id), created_at TIMESTAMPTZ NOT NULL DEFAULT now());
 CREATE TABLE conversation_members (conversation_id TEXT NOT NULL REFERENCES conversations(id) ON DELETE CASCADE, user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE, role member_role NOT NULL DEFAULT 'member', PRIMARY KEY (conversation_id, user_id));
+
+-- 4) Messages + composite B-Tree index powering O(log N) keyset pagination per conversation
 CREATE TABLE messages (id TEXT PRIMARY KEY, conversation_id TEXT NOT NULL REFERENCES conversations(id) ON DELETE CASCADE, sender_id TEXT NOT NULL REFERENCES users(id), body TEXT NOT NULL, created_at BIGINT NOT NULL);
 CREATE INDEX idx_messages_conv_time ON messages(conversation_id, created_at DESC);`,
             },
@@ -101,23 +106,30 @@ CREATE INDEX idx_messages_conv_time ON messages(conversation_id, created_at DESC
           variants: {
             sqlite: {
               label: "Raw SQLite", language: "typescript", filename: "backend/src/db/queries.ts",
-              code: `// 1) Atomic UPSERT returning the saved profile row in a single round-trip
+              code: `// 1) Atomic UPSERT: inserts a new profile or updates existing columns via \`excluded.*\` in one round-trip
 export async function upsertProfile(db: D1Database, i: { userId: string; displayName: string; bio: string; statusText: string }) {
   return db.prepare(\`
     INSERT INTO profiles (user_id, display_name, bio, status_text, updated_at) VALUES (?, ?, ?, ?, datetime('now'))
-    ON CONFLICT(user_id) DO UPDATE SET display_name = excluded.display_name, bio = excluded.bio, status_text = excluded.status_text, updated_at = datetime('now')
-    RETURNING *;
-  \`).bind(i.userId, i.displayName, i.bio, i.statusText).first();
+    ON CONFLICT(user_id) DO UPDATE SET
+      display_name = excluded.display_name, bio = excluded.bio,
+      status_text = excluded.status_text, updated_at = datetime('now')
+    RETURNING *; -- Hand back the saved row immediately without a second SELECT
+  \`).bind(i.userId, i.displayName, i.bio, i.statusText).first(); // Bound '?' parameters block SQL injection
 }
 
-// 2) Atomic 3+ person group creation via D1 db.batch() (implicit ACID transaction)
+// 2) Atomic 3+ person group creation via D1 db.batch() (runs all statements inside one ACID transaction)
 export async function createGroup(db: D1Database, title: string, ownerId: string, otherIds: string[]) {
+  // Deduplicate IDs with a Set so adding the owner twice cannot bypass the 3-person minimum
   const members = Array.from(new Set([ownerId, ...otherIds]));
   if (members.length < 3) throw new Error("Groups require at least 3 distinct members.");
   const convId = crypto.randomUUID();
+  // Either the conversation AND every member row commit together, or the entire batch rolls back
   await db.batch([
     db.prepare("INSERT INTO conversations (id, kind, title, created_by) VALUES (?, 'group', ?, ?)").bind(convId, title, ownerId),
-    ...members.map((uid) => db.prepare("INSERT INTO conversation_members (conversation_id, user_id, member_role) VALUES (?, ?, ?)").bind(convId, uid, uid === ownerId ? "owner" : "member")),
+    ...members.map((uid) =>
+      db.prepare("INSERT INTO conversation_members (conversation_id, user_id, member_role) VALUES (?, ?, ?)")
+        .bind(convId, uid, uid === ownerId ? "owner" : "member")
+    ),
   ]);
   return { id: convId, memberCount: members.length };
 }`,
@@ -127,38 +139,47 @@ export async function createGroup(db: D1Database, title: string, ownerId: string
               code: `import { sql } from "drizzle-orm";
 import { conversations, conversationMembers, profiles } from "./schema";
 
-// 1) Type-safe Drizzle UPSERT with .returning()
+// 1) Type-safe Drizzle UPSERT: \`onConflictDoUpdate\` compiles to ON CONFLICT(user_id) DO UPDATE
 export async function upsertProfile(db: DrizzleD1, i: { userId: string; displayName: string; bio: string; statusText: string }) {
   const [row] = await db.insert(profiles).values(i).onConflictDoUpdate({
-    target: profiles.userId, set: { displayName: i.displayName, bio: i.bio, statusText: i.statusText, updatedAt: sql\`datetime('now')\` },
-  }).returning();
+    target: profiles.userId,
+    set: { displayName: i.displayName, bio: i.bio, statusText: i.statusText, updatedAt: sql\`datetime('now')\` },
+  }).returning(); // Returns the saved, strongly typed profile row in one DB call
   return row;
 }
 
-// 2) Cloudflare D1 rejects manual BEGIN/COMMIT; use Drizzle's db.batch([...]) for atomic writes
+// 2) Cloudflare D1 rejects manual BEGIN/COMMIT; Drizzle's db.batch([...]) guarantees ACID atomicity
 export async function createGroup(db: DrizzleD1, title: string, ownerId: string, otherIds: string[]) {
+  // Deduplicate participant IDs before enforcing the 3+ member business rule
   const members = Array.from(new Set([ownerId, ...otherIds]));
   if (members.length < 3) throw new Error("Groups require at least 3 members.");
   const convId = crypto.randomUUID();
+  // Insert parent conversation + all junction rows in a single atomic batch
   await db.batch([
     db.insert(conversations).values({ id: convId, kind: "group", title, createdBy: ownerId }),
-    db.insert(conversationMembers).values(members.map((userId) => ({ conversationId: convId, userId, memberRole: userId === ownerId ? "owner" : "member" }))),
+    db.insert(conversationMembers).values(
+      members.map((userId) => ({ conversationId: convId, userId, memberRole: userId === ownerId ? "owner" : "member" }))
+    ),
   ]);
   return { id: convId, memberCount: members.length };
 }`,
             },
             postgres: {
               label: "PostgreSQL", language: "sql", filename: "backend/src/db/queries.pg.sql",
-              code: `-- 1) Parameterized upsert ($1..$4) returning the updated row
+              code: `-- 1) Parameterized upsert ($1..$4): EXCLUDED holds the incoming values on user_id conflict
 INSERT INTO profiles (user_id, display_name, bio, status_text, updated_at) VALUES ($1, $2, $3, $4, now())
-ON CONFLICT (user_id) DO UPDATE SET display_name = EXCLUDED.display_name, bio = EXCLUDED.bio, status_text = EXCLUDED.status_text, updated_at = now()
+ON CONFLICT (user_id) DO UPDATE SET
+  display_name = EXCLUDED.display_name, bio = EXCLUDED.bio,
+  status_text = EXCLUDED.status_text, updated_at = now()
 RETURNING user_id, display_name, bio, status_text, updated_at;
 
--- 2) Explicit ACID transaction expanding a Postgres text[] array via unnest()
+-- 2) Explicit ACID transaction: rolls back automatically if any INSERT fails
 BEGIN;
 INSERT INTO conversations (id, kind, title, created_by) VALUES ($1, 'group', $2, $3);
+-- unnest($4::text[]) expands a single bound text[] array into rows with zero dynamic SQL
 INSERT INTO conversation_members (conversation_id, user_id, role)
-SELECT $1, member_id, CASE WHEN member_id = $3 THEN 'owner'::member_role ELSE 'member'::member_role END FROM unnest($4::text[]) AS member_id;
+SELECT $1, member_id, CASE WHEN member_id = $3 THEN 'owner'::member_role ELSE 'member'::member_role END
+FROM unnest($4::text[]) AS member_id;
 COMMIT;`,
             },
           },
@@ -210,22 +231,37 @@ ORDER BY m.created_at DESC LIMIT 30;`,
               code: `import { and, desc, eq, lt } from "drizzle-orm";
 import { messages, users, profiles } from "./schema";
 
-// Constant-time keyset pagination scoped to one conversation
+// Constant-time keyset pagination scoped to one conversation (avoids slow OFFSET scans)
 export async function getMessagePage(db: DrizzleD1, conversationId: string, beforeTs?: number, limit = 30) {
-  const filters = [eq(messages.conversationId, conversationId), ...(beforeTs !== undefined ? [lt(messages.createdAt, beforeTs)] : [])];
-  return db.select({ id: messages.id, body: messages.body, createdAt: messages.createdAt, senderHandle: users.handle, senderName: profiles.displayName, accentColor: profiles.accentColor })
-    .from(messages).innerJoin(users, eq(users.id, messages.senderId)).innerJoin(profiles, eq(profiles.userId, users.id))
-    .where(and(...filters)).orderBy(desc(messages.createdAt)).limit(limit);
+  // Always filter by conversationId; append \`created_at < beforeTs\` when loading older pages
+  const filters = [
+    eq(messages.conversationId, conversationId),
+    ...(beforeTs !== undefined ? [lt(messages.createdAt, beforeTs)] : []),
+  ];
+  // INNER JOIN sender identity + profile so each bubble renders handle, name, and accent color
+  return db
+    .select({ id: messages.id, body: messages.body, createdAt: messages.createdAt, senderHandle: users.handle, senderName: profiles.displayName, accentColor: profiles.accentColor })
+    .from(messages)
+    .innerJoin(users, eq(users.id, messages.senderId))
+    .innerJoin(profiles, eq(profiles.userId, users.id))
+    .where(and(...filters))
+    .orderBy(desc(messages.createdAt)) // Uses composite index idx_messages_conv_time
+    .limit(limit);
 }`,
             },
             postgres: {
               label: "PostgreSQL", language: "sql", filename: "backend/src/db/queries.pg.sql (thread page)",
-              code: `-- Aggregate multiple attachments per message into one clean JSON array
+              code: `-- Prefix with EXPLAIN ANALYZE to confirm an Index Scan on idx_messages_conv_time
 SELECT m.id, m.body, m.created_at, u.handle AS sender_handle, p.display_name AS sender_name,
+  -- Fold multiple attachments per message into one nested JSON array (empty '[]' for text-only messages)
   COALESCE(json_agg(json_build_object('id', a.id, 'kind', a.kind, 'filename', a.filename)) FILTER (WHERE a.id IS NOT NULL), '[]'::json) AS attachments
-FROM messages m JOIN users u ON u.id = m.sender_id JOIN profiles p ON p.user_id = u.id LEFT JOIN attachments a ON a.message_id = m.id
+FROM messages m
+JOIN users u ON u.id = m.sender_id          -- Required sender account
+JOIN profiles p ON p.user_id = u.id         -- Required sender display name
+LEFT JOIN attachments a ON a.message_id = m.id -- Preserve text-only messages with 0 attachments
 WHERE m.conversation_id = $1 AND ($2::bigint IS NULL OR m.created_at < $2::bigint)
-GROUP BY m.id, u.handle, p.display_name ORDER BY m.created_at DESC LIMIT 30;`,
+GROUP BY m.id, u.handle, p.display_name
+ORDER BY m.created_at DESC LIMIT 30;`,
             },
           },
         },
@@ -255,20 +291,23 @@ GROUP BY m.id, u.handle, p.display_name ORDER BY m.created_at DESC LIMIT 30;`,
           variants: {
             sqlite: {
               label: "Raw SQLite", language: "sql", filename: "backend/src/db/queries.ts (user stats)",
-              code: `-- CTE #1: Peek at previous message in each room; CTE #2: Pre-aggregate per-user totals
+              code: `-- CTE #1: LAG() peeks at the prior message in the same conversation without collapsing rows
 WITH message_gaps AS (
   SELECT sender_id, created_at,
     LAG(created_at) OVER (PARTITION BY conversation_id ORDER BY created_at) AS prev_ts,
     LAG(sender_id)  OVER (PARTITION BY conversation_id ORDER BY created_at) AS prev_sender
   FROM messages
 ),
+-- CTE #2: Pre-aggregate per-user totals first so joining message_gaps never multiplies counts
 user_totals AS (
   SELECT u.id, u.handle, COUNT(DISTINCT m.id) AS message_count, COUNT(DISTINCT a.id) AS attachment_count
   FROM users u LEFT JOIN messages m ON m.sender_id = u.id LEFT JOIN attachments a ON a.message_id = m.id
   GROUP BY u.id
 )
 SELECT t.handle, t.message_count, t.attachment_count,
+  -- Only average gaps where the previous message came from a DIFFERENT user (a real reply)
   ROUND(AVG(CASE WHEN g.prev_sender IS NOT NULL AND g.prev_sender != t.id THEN g.created_at - g.prev_ts END), 1) AS avg_reply_sec,
+  -- RANK() assigns leaderboard positions across users ordered by total messages sent
   RANK() OVER (ORDER BY t.message_count DESC) AS activity_rank
 FROM user_totals t LEFT JOIN message_gaps g ON g.sender_id = t.id
 GROUP BY t.id ORDER BY activity_rank ASC;`,
@@ -276,19 +315,26 @@ GROUP BY t.id ORDER BY activity_rank ASC;`,
             drizzle: {
               label: "Drizzle ORM", language: "typescript", filename: "backend/src/db/queries.drizzle.ts (user stats)",
               code: `import { sql } from "drizzle-orm";
+// Explicit row interface gives full compile-time typing for complex CTE + Window Function output
 export interface UserStatRow { handle: string; messageCount: number; attachmentCount: number; avgReplySec: number | null; activityRank: number; }
 
-// Drizzle's sql\`\` runs CTEs & window functions with typed output
+// Drizzle's sql\`\` template runs advanced analytical SQL in one round-trip on D1
 export async function getUserStats(db: DrizzleD1): Promise<UserStatRow[]> {
   return db.all<UserStatRow>(sql\`
+    -- 1) Compute prior timestamp & sender per room using LAG() window functions
     WITH gaps AS (
-      SELECT sender_id, created_at, LAG(created_at) OVER (PARTITION BY conversation_id ORDER BY created_at) AS prev_ts,
-             LAG(sender_id) OVER (PARTITION BY conversation_id ORDER BY created_at) AS prev_sender FROM messages
+      SELECT sender_id, created_at,
+             LAG(created_at) OVER (PARTITION BY conversation_id ORDER BY created_at) AS prev_ts,
+             LAG(sender_id)  OVER (PARTITION BY conversation_id ORDER BY created_at) AS prev_sender
+      FROM messages
     ),
+    -- 2) Pre-aggregate each user's message & media totals to avoid Cartesian join fan-out
     totals AS (
       SELECT u.id, u.handle, COUNT(DISTINCT m.id) AS messageCount, COUNT(DISTINCT a.id) AS attachmentCount
-      FROM users u LEFT JOIN messages m ON m.sender_id = u.id LEFT JOIN attachments a ON a.message_id = m.id GROUP BY u.id
+      FROM users u LEFT JOIN messages m ON m.sender_id = u.id LEFT JOIN attachments a ON a.message_id = m.id
+      GROUP BY u.id
     )
+    -- 3) Combine totals with average cross-user reply latency and RANK() leaderboard position
     SELECT t.handle, t.messageCount, t.attachmentCount,
       ROUND(AVG(CASE WHEN g.prev_sender != t.id THEN g.created_at - g.prev_ts END), 1) AS avgReplySec,
       RANK() OVER (ORDER BY t.messageCount DESC) AS activityRank
@@ -298,17 +344,23 @@ export async function getUserStats(db: DrizzleD1): Promise<UserStatRow[]> {
             },
             postgres: {
               label: "PostgreSQL", language: "sql", filename: "backend/src/db/queries.pg.sql (user stats)",
-              code: `-- CTEs + Postgres FILTER (WHERE ...) aggregate clause + DENSE_RANK()
+              code: `-- CTE #1: LAG() inspects each preceding message within the same conversation partition
 WITH gaps AS (
-  SELECT sender_id, created_at, LAG(created_at) OVER (PARTITION BY conversation_id ORDER BY created_at) AS prev_ts,
-         LAG(sender_id) OVER (PARTITION BY conversation_id ORDER BY created_at) AS prev_sender FROM messages
+  SELECT sender_id, created_at,
+         LAG(created_at) OVER (PARTITION BY conversation_id ORDER BY created_at) AS prev_ts,
+         LAG(sender_id)  OVER (PARTITION BY conversation_id ORDER BY created_at) AS prev_sender
+  FROM messages
 ),
+-- CTE #2: Pre-aggregate message and attachment totals per user before joining reply gaps
 totals AS (
   SELECT u.id, u.handle, COUNT(DISTINCT m.id) AS message_count, COUNT(DISTINCT a.id) AS attachment_count
-  FROM users u LEFT JOIN messages m ON m.sender_id = u.id LEFT JOIN attachments a ON a.message_id = m.id GROUP BY u.id, u.handle
+  FROM users u LEFT JOIN messages m ON m.sender_id = u.id LEFT JOIN attachments a ON a.message_id = m.id
+  GROUP BY u.id, u.handle
 )
 SELECT t.handle, t.message_count, t.attachment_count,
+  -- Postgres FILTER (WHERE ...) cleanly excludes self-follow-ups without verbose CASE expressions
   ROUND(AVG(g.created_at - g.prev_ts) FILTER (WHERE g.prev_sender <> t.id), 1) AS avg_reply_sec,
+  -- DENSE_RANK() assigns consecutive leaderboard ranks without gaps on ties
   DENSE_RANK() OVER (ORDER BY t.message_count DESC) AS activity_rank
 FROM totals t LEFT JOIN gaps g ON g.sender_id = t.id
 GROUP BY t.id, t.handle, t.message_count, t.attachment_count ORDER BY activity_rank ASC;`,
@@ -348,30 +400,46 @@ GROUP BY t.id, t.handle, t.message_count, t.attachment_count ORDER BY activity_r
               label: "Drizzle ORM", language: "typescript", filename: "backend/src/db/search.ts",
               code: `import { sql } from "drizzle-orm";
 
-// Wrap user terms in FTS5 quotes + '*' prefix so punctuation never triggers syntax errors
+// Execute weighted FTS5 full-text search safely scoped to one conversation
 export async function searchConversationFts(db: DrizzleD1, conversationId: string, userQuery: string) {
-  const safeQuery = userQuery.trim().split(/\\s+/).filter(Boolean).map((t) => \`"\${t.replace(/"/g, '""')}"*\`).join(" ");
+  // 1) Wrap each term in double quotes + '*' prefix so punctuation (like '-') never causes FTS5 syntax errors
+  const safeQuery = userQuery
+    .trim()
+    .split(/\\s+/)
+    .filter(Boolean)
+    .map((t) => \`"\${t.replace(/"/g, '""')}"*\`)
+    .join(" ");
   if (!safeQuery) return [];
+
+  // 2) snippet() highlights matched words; bm25() weights body (1.0), filename (1.35), and attachment_text (1.5)
   return db.all<{ messageId: string; bodySnippet: string; rank: number }>(sql\`
-    SELECT message_id AS messageId, snippet(search_index, 2, '<mark>', '</mark>', '...', 14) AS bodySnippet,
+    SELECT message_id AS messageId,
+           snippet(search_index, 2, '<mark>', '</mark>', '...', 14) AS bodySnippet,
            bm25(search_index, 0.0, 0.0, 1.0, 1.35, 1.5) AS rank
-    FROM search_index WHERE conversation_id = \${conversationId} AND search_index MATCH \${safeQuery}
+    FROM search_index
+    WHERE conversation_id = \${conversationId} AND search_index MATCH \${safeQuery}
+    -- In SQLite FTS5, more-negative bm25() values mean stronger relevance -> sort ASC!
     ORDER BY rank ASC LIMIT 25
   \`);
 }`,
             },
             postgres: {
               label: "PostgreSQL (tsvector)", language: "sql", filename: "backend/migrations/0002_fts_pg.sql",
-              code: `-- Weighted tsvector + GIN index (A = OCR/transcript, B = filename, C = body)
+              code: `-- 1) Add a tsvector column and a GIN inverted index so @@ lookups avoid sequential table scans
 ALTER TABLE messages ADD COLUMN search_vec tsvector;
 CREATE INDEX idx_messages_search_gin ON messages USING GIN (search_vec);
+
+-- 2) Populate weighted lexemes: A = OCR/caption/transcript (highest), B = filename, C = message body
 UPDATE messages m SET search_vec =
   setweight(to_tsvector('english', COALESCE(m.body, '')), 'C') ||
   setweight(to_tsvector('english', COALESCE((SELECT string_agg(filename, ' ') FROM attachments WHERE message_id = m.id), '')), 'B') ||
   setweight(to_tsvector('english', COALESCE((SELECT string_agg(COALESCE(caption,'') || ' ' || COALESCE(ocr_text,'') || ' ' || COALESCE(transcript,''), ' ') FROM attachments WHERE message_id = m.id), '')), 'A');
 
-SELECT id, ts_rank_cd(search_vec, websearch_to_tsquery('english', $2)) AS rank FROM messages
-WHERE conversation_id = $1 AND search_vec @@ websearch_to_tsquery('english', $2) ORDER BY rank DESC LIMIT 25;`,
+-- 3) Query safely with websearch_to_tsquery() and rank strongest matches FIRST (ORDER BY rank DESC)
+SELECT id, ts_rank_cd(search_vec, websearch_to_tsquery('english', $2)) AS rank
+FROM messages
+WHERE conversation_id = $1 AND search_vec @@ websearch_to_tsquery('english', $2)
+ORDER BY rank DESC LIMIT 25;`,
             },
           },
         },

@@ -128,17 +128,35 @@ describe("curriculum integrity", () => {
     }
   });
 
-  it("thoroughly defines TypeScript generics and comments every code block across the course", () => {
+  it("thoroughly defines TypeScript generics and robustly comments every code block across the course", () => {
     const tsLesson = ALL_LESSONS.find((l) => l.slug === "typescript-essentials");
     expect(tsLesson?.sections.find((s) => s.type === "prose" && s.id === "ts-generics")).toBeDefined();
-    const commentRegex = /(\/\/|\/\*|--|<!--|#)/;
+
+    const isCommentLine = (line: string) => /^\s*(\/\/|\/\*|\*|--|<!--|#|\{\/\*)/.test(line) || /\s(\/\/|--|<!--|#)\s/.test(line);
+    const checkComments = (code: string, label: string) => {
+      const nonEmpty = code.split("\n").filter((x) => x.trim().length > 0);
+      const commentCount = nonEmpty.filter(isCommentLine).length;
+      const minRequired = nonEmpty.length >= 8 ? 3 : 1;
+      expect(commentCount, `${label} has ${commentCount}/${nonEmpty.length} comment lines (expected >= ${minRequired})`).toBeGreaterThanOrEqual(minRequired);
+    };
+
     for (const l of ALL_LESSONS) {
       for (const s of l.sections) {
-        if (s.type === "code") expect(s.code, `${l.slug} -> ${s.filename}`).toMatch(commentRegex);
-        else if (s.type === "adaptiveCode") for (const [k, v] of Object.entries(s.variants)) expect(v.code, `${l.slug} -> ${s.title} [${k}]`).toMatch(commentRegex);
-        else if (s.type === "callout" && s.codeExample) expect(s.codeExample.code, `${l.slug} -> callout`).toMatch(commentRegex);
+        if (s.type === "code") checkComments(s.code, `${l.slug} -> ${s.filename}`);
+        else if (s.type === "adaptiveCode") for (const [k, v] of Object.entries(s.variants)) checkComments(v.code, `${l.slug} -> ${s.title} [${k}]`);
+        else if (s.type === "callout" && s.codeExample) checkComments(s.codeExample.code, `${l.slug} -> callout`);
       }
     }
+
+    // Verify Lesson 3.4 (curl API testing scripts) is present and adapts between Wrangler (:8787) and Express (:3000)
+    const curlLesson = getLessonBySlug("curl-api-testing-scripts");
+    expect(curlLesson?.moduleId).toBe("mod-03");
+    expect(curlLesson?.walkthrough.createdFiles.map((f) => f.path)).toEqual([
+      "backend/scripts/test-auth-profile.sh",
+      "backend/scripts/test-messaging-idor.sh",
+    ]);
+    expect(renderVisibleLessonText("curl-api-testing-scripts", DEFAULT_STACK)).toContain("http://localhost:8787");
+    expect(renderVisibleLessonText("curl-api-testing-scripts", { ...DEFAULT_STACK, backend: "express" })).toContain("http://localhost:3000");
   });
 
   it("keeps displayed prose, code, callouts, quizzes, and visible lessons strictly consistent across all 36 stack combinations", () => {

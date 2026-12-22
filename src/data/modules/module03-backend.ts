@@ -1,11 +1,13 @@
 import type { CurriculumModule } from "../types";
 import routerRaw from "../../../relay/backend/src/server/router.ts?raw";
 import chatRoomRaw from "../../../relay/backend/src/server/chat-room.ts?raw";
-import { codeBlock, file, prose, quiz, table } from "./dsl";
+import testAuthScriptRaw from "../../../relay/backend/scripts/test-auth-profile.sh?raw";
+import testMessagingScriptRaw from "../../../relay/backend/scripts/test-messaging-idor.sh?raw";
+import { codeBlock, file, prose, quiz, steps, table } from "./dsl";
 
 export const module03: CurriculumModule = {
   id: "mod-03", number: 3, title: "Backend Architecture: Zero-Framework vs Express", shortTitle: "Backend API",
-  description: "Expose Relay's database over HTTP with a composable router and middleware pipeline, role-checked REST endpoints for DMs/groups, and real-time Durable Object WebSocket rooms.",
+  description: "Expose Relay's database over HTTP with a composable router and middleware pipeline, role-checked REST endpoints for DMs/groups, real-time Durable Object WebSocket rooms, and automated curl verification scripts.",
   accent: "emerald", icon: "Server",
   lessons: [
     {
@@ -45,23 +47,39 @@ export const module03: CurriculumModule = {
               label: "Express 5", language: "typescript", filename: "backend/src/server/app.express.ts",
               code: `import express, { type Request, type Response, type NextFunction } from "express";
 
+// Create the root Express application instance
 export const app = express();
-app.use(express.json({ limit: "2mb" })); // Cap incoming JSON payload size
+
+// 1) Parse incoming JSON bodies while capping payload size at 2 MB to block memory DoS
+app.use(express.json({ limit: "2mb" }));
+
+// 2) Request-timing middleware: runs before every route, then logs latency once the response finishes
 app.use((req, res, next) => {
   const t0 = performance.now();
-  res.on("finish", () => console.log(\`\${req.method} \${req.originalUrl} -> \${res.statusCode} (\${(performance.now() - t0).toFixed(1)}ms)\`));
+  res.on("finish", () => {
+    console.log(\`\${req.method} \${req.originalUrl} -> \${res.statusCode} (\${(performance.now() - t0).toFixed(1)}ms)\`);
+  });
+  // Hand control down to the next middleware or matched route handler
   next();
 });
 
-// Auth guard: short-circuits with 401 when relay_session cookie is missing
+// 3) Reusable auth guard: short-circuits with 401 when the HttpOnly relay_session cookie is missing
 export function requireAuth(req: Request, res: Response, next: NextFunction) {
   const token = req.headers.cookie?.match(/relay_session=([^;]+)/)?.[1];
-  if (!token) { res.status(401).json({ error: "Authentication required" }); return; }
+  if (!token) {
+    res.status(401).json({ error: "Authentication required" });
+    return; // Do NOT call next() — downstream handlers must not execute
+  }
+  // Attach verified session metadata onto res.locals for downstream route handlers
   res.locals.sessionToken = token;
   next();
 }
-// Express 5 4-arg error middleware catches rejected async handlers automatically
-app.use((err: Error, _req: Request, res: Response, _next: NextFunction) => { console.error(err); res.status(500).json({ error: "Internal server error" }); });`,
+
+// 4) Centralized Express 5 error boundary (4 arguments): catches rejected async handlers automatically
+app.use((err: Error, _req: Request, res: Response, _next: NextFunction) => {
+  console.error("[Relay Express Error]", err);
+  res.status(500).json({ error: "Internal server error" });
+});`,
             },
           },
         },
@@ -107,20 +125,33 @@ app.use((err: Error, _req: Request, res: Response, _next: NextFunction) => { con
               label: "No Framework (Web Standard)", language: "typescript", filename: "backend/src/server/routes/api.ts",
               code: `import { z } from "zod";
 import type { AppContext } from "../router";
+
+// Zod 4 runtime schema: trims whitespace and rejects empty or oversized (>4,000 char) bodies
 const SendMessageSchema = z.object({ body: z.string().trim().min(1).max(4000) });
 
 export async function postMessage(ctx: AppContext): Promise<Response> {
-  if (!ctx.userId) return Response.json({ error: "Unauthorized" }, { status: 401 }); // 1) AuthN
+  // Guard 1 — Authentication (AuthN): reject anonymous callers before touching the DB
+  if (!ctx.userId) return Response.json({ error: "Unauthorized" }, { status: 401 });
   const convId = ctx.params.id;
-  // 2) AuthZ (IDOR guard): verify caller belongs to this DM/group
-  const member = await ctx.env.DB.prepare("SELECT member_role FROM conversation_members WHERE conversation_id = ? AND user_id = ?").bind(convId, ctx.userId).first();
+
+  // Guard 2 — Authorization (IDOR defense): confirm caller is actually a member of this DM/group
+  const member = await ctx.env.DB
+    .prepare("SELECT member_role FROM conversation_members WHERE conversation_id = ? AND user_id = ?")
+    .bind(convId, ctx.userId)
+    .first();
   if (!member) return Response.json({ error: "Forbidden" }, { status: 403 });
-  // 3) Zod 4 validation using top-level z.flattenError()
+
+  // Guard 3 — Runtime validation: parse JSON with Zod 4 and return clean field errors via z.flattenError()
   const parsed = SendMessageSchema.safeParse(await ctx.request.json());
   if (!parsed.success) return Response.json({ error: z.flattenError(parsed.error) }, { status: 400 });
-  // 4) Persist & return 201 Created
-  const id = crypto.randomUUID(), createdAt = Math.floor(Date.now() / 1000);
-  await ctx.env.DB.prepare("INSERT INTO messages (id, conversation_id, sender_id, body, created_at) VALUES (?, ?, ?, ?, ?)").bind(id, convId, ctx.userId, parsed.data.body, createdAt).run();
+
+  // Guard 4 — Parameterized persistence: bind values safely and return 201 Created
+  const id = crypto.randomUUID();
+  const createdAt = Math.floor(Date.now() / 1000);
+  await ctx.env.DB
+    .prepare("INSERT INTO messages (id, conversation_id, sender_id, body, created_at) VALUES (?, ?, ?, ?, ?)")
+    .bind(id, convId, ctx.userId, parsed.data.body, createdAt)
+    .run();
   return Response.json({ id, conversationId: convId, body: parsed.data.body, createdAt }, { status: 201 });
 }`,
             },
@@ -129,19 +160,37 @@ export async function postMessage(ctx: AppContext): Promise<Response> {
               code: `import { Router } from "express";
 import { z } from "zod";
 import { requireAuth } from "../app.express";
+
+// Zod 4 runtime schema shared with our validation layer
 const SendMessageSchema = z.object({ body: z.string().trim().min(1).max(4000) });
 export const messagesRouter = Router();
 
+// Guard 1 — AuthN runs via requireAuth middleware before this handler executes
 messagesRouter.post("/conversations/:id/messages", requireAuth, async (req, res) => {
-  const userId = res.locals.userId as string, convId = req.params.id;
-  // IDOR guard: verify caller belongs to this conversation
-  if (!db.prepare("SELECT 1 FROM conversation_members WHERE conversation_id = ? AND user_id = ?").get(convId, userId)) {
-    res.status(403).json({ error: "Not a member" }); return;
+  const userId = res.locals.userId as string;
+  const convId = req.params.id;
+
+  // Guard 2 — Authorization (IDOR defense): verify membership in conversation_members
+  const member = db
+    .prepare("SELECT 1 FROM conversation_members WHERE conversation_id = ? AND user_id = ?")
+    .get(convId, userId);
+  if (!member) {
+    res.status(403).json({ error: "Not a member" });
+    return;
   }
+
+  // Guard 3 — Validate parsed JSON body with Zod 4; return 400 with flattened error map on failure
   const parsed = SendMessageSchema.safeParse(req.body);
-  if (!parsed.success) { res.status(400).json({ error: z.flattenError(parsed.error) }); return; }
-  const id = crypto.randomUUID(), createdAt = Math.floor(Date.now() / 1000);
-  db.prepare("INSERT INTO messages (id, conversation_id, sender_id, body, created_at) VALUES (?, ?, ?, ?, ?)").run(id, convId, userId, parsed.data.body, createdAt);
+  if (!parsed.success) {
+    res.status(400).json({ error: z.flattenError(parsed.error) });
+    return;
+  }
+
+  // Guard 4 — Persist via parameterized SQL placeholders and respond with 201 Created
+  const id = crypto.randomUUID();
+  const createdAt = Math.floor(Date.now() / 1000);
+  db.prepare("INSERT INTO messages (id, conversation_id, sender_id, body, created_at) VALUES (?, ?, ?, ?, ?)")
+    .run(id, convId, userId, parsed.data.body, createdAt);
   res.status(201).json({ id, conversationId: convId, body: parsed.data.body, createdAt });
 });`,
             },
@@ -159,7 +208,7 @@ messagesRouter.post("/conversations/:id/messages", requireAuth, async (req, res)
       walkthrough: {
         previousRecap: "In Lesson 3.2 we built the HTTP REST endpoint that persists new messages to SQLite.",
         buildGoal: "Create `backend/src/server/chat-room.ts`, a Cloudflare Durable Object that accepts WebSockets and broadcasts live messages and typing events.",
-        milestoneAfter: "Relay supports real-time group fan-out without polling—next, Module 4 secures accounts with OAuth PKCE and Passkeys.",
+        milestoneAfter: "Relay supports real-time group fan-out without polling—next, Lesson 3.4 writes automated curl scripts to test our entire backend.",
         createdFiles: [file("backend/src/server/chat-room.ts", "Cloudflare Durable Object coordinating live WebSocket connections per conversation.")],
       },
       sections: [
@@ -170,6 +219,70 @@ messagesRouter.post("/conversations/:id/messages", requireAuth, async (req, res)
         codeBlock("Step 1: Build Relay's Hibernatable ChatRoom Durable Object", "backend/src/server/chat-room.ts", "typescript", chatRoomRaw.trim()),
       ],
       quiz: [quiz("Why do Cloudflare Durable Objects fit group chat rooms so well?", ["Each room gets a single strongly consistent coordinator anywhere on the edge for fan-out", "They bypass HTTPS encryption", "They store raw MP4 video inside CPU registers", "They eliminate the need for client-side JavaScript"], 0, "Mapping one Durable Object per `conversation_id` provides a single authoritative hub for all connected WebSockets in that thread.")],
+    },
+    {
+      id: "l-3-4", slug: "curl-api-testing-scripts", moduleId: "mod-03", number: "3.4",
+      title: "Testing Your Backend with curl Scripts",
+      subtitle: "Master essential curl flags, cookie jars, and HTTP status assertions—then write reusable shell scripts that test Relay's auth, profile, group chat, and IDOR boundaries end-to-end.",
+      durationMinutes: 14, difficulty: "Beginner",
+      relayFeatures: ["accounts", "profiles", "direct-messages", "group-chats", "user-stats"], stackDimensions: ["backend"],
+      walkthrough: {
+        previousRecap: "In Lessons 3.1–3.3 we built Relay's router, validated REST endpoints, and Durable Object WebSocket room.",
+        buildGoal: "Create `backend/scripts/test-auth-profile.sh` and `backend/scripts/test-messaging-idor.sh` so you can verify your running backend with one repeatable terminal command before writing any frontend code.",
+        milestoneAfter: "You have a fast, repeatable curl smoke-test suite proving Relay's auth cookies, profile upserts, 3+ person groups, Zod 4 validation, and 403 IDOR guards all work—next, Module 4 dives deep into OAuth PKCE and Passkeys.",
+        createdFiles: [
+          file("backend/scripts/test-auth-profile.sh", "Executable curl smoke test verifying 401 blocks, cookie jars (-c/-b), /api/me, PATCH /api/profile, and logout."),
+          file("backend/scripts/test-messaging-idor.sh", "Executable curl script seeding 3 members + 1 outsider to test 3+ groups, 400 Zod validation, and 403 IDOR guards."),
+        ],
+        modifiedFiles: [file("backend/package.json", "Adds npm run test:curl to execute both backend verification scripts.")],
+      },
+      sections: [
+        prose("what-is-curl", "Why Test Your Newly Built Backend with curl Scripts?", [
+          "**`curl`** is a ubiquitous command-line HTTP client preinstalled on macOS, Linux, and Windows. Before writing a single line of frontend UI, testing your REST API directly with `curl` isolates backend bugs immediately: you see exact HTTP status codes (`201`, `400`, `401`, `403`), raw `Set-Cookie` headers, and exact JSON error bodies with zero browser caching or CORS noise.",
+          "Rather than re-typing ad-hoc commands—or clicking manually through a GUI client every time you edit a route—saving your requests into **version-controlled Bash scripts** with **`set -euo pipefail`** turns `curl` into a repeatable end-to-end smoke test suite you can run locally or in CI.",
+        ]),
+        table("Essential curl Flags for Backend API Testing", ["Flag", "What It Does", "Relay Testing Use Case"], [
+          ["`-sS`", "Silent progress bar, but still print network/TLS errors", "Keeps test script output crisp while surfacing real failures"],
+          ["`-i`", "Include raw HTTP response headers above the body", "Inspect `Set-Cookie: relay_session=...; HttpOnly; SameSite=Lax`"],
+          ["`-X <METHOD>`", "Choose HTTP verb (`POST`, `PATCH`, `DELETE`)", "Send `PATCH /api/profile` or `POST /api/conversations`"],
+          ["`-H \"Key: Val\"`", "Attach a custom request header", "Set `-H \"Content-Type: application/json\"` on JSON endpoints"],
+          ["`-d '<json>'`", "Send raw request body bytes", "Transmit JSON payloads for registration, profiles, and messages"],
+          ["`-c <file>`", "Write incoming `Set-Cookie` headers to a cookie jar file", "Save `relay_session` right after `POST /api/auth/dev-register`"],
+          ["`-b <file>`", "Read cookies from a cookie jar and send `Cookie:` header", "Authenticate subsequent calls to `/api/me`, `/api/profile`, and rooms"],
+          ["`-o /dev/null -w \"%{http_code}\"`", "Discard body and print only the 3-digit HTTP status code", "Assert exact `401`, `400`, `403`, or `201` responses in shell scripts"],
+          ["`--fail-with-body`", "Exit non-zero on HTTP 4xx/5xx while printing error JSON", "Fail fast when a setup request breaks and still see Zod errors"],
+        ]),
+        prose("cookie-jars-assertions", "Cookie Jars (`-c` / `-b`), `trap` Cleanup & Portable JSON Parsing", [
+          "Because Relay stores sessions in **`HttpOnly` cookies** (not `localStorage` tokens), `curl` needs two matching flags: **`-c \"$COOKIE_JAR\"`** (*cookie-jar*, saves cookies the server sets) and **`-b \"$COOKIE_JAR\"`** (*cookie*, sends saved cookies back on later requests). Creating jars with **`mktemp`** and registering **`trap 'rm -f ...' EXIT`** guarantees temporary session files are deleted even if a test fails halfway.",
+          "To extract generated IDs like `userId` or `conversation.id` from JSON responses without forcing Windows or Linux readers to install extra binaries, our scripts use a one-line **`node -e`** helper (since Node.js is already installed for Relay). If you already have **`jq`** installed, `jq -r '.conversation.id'` works as a drop-in equivalent.",
+        ]),
+        codeBlock("Step 1: Write the Auth, Cookie Jar & Profile Smoke Test", "backend/scripts/test-auth-profile.sh", "bash", testAuthScriptRaw.trim(), "Tests anonymous 401 protection, session cookie storage (-c), authenticated reads (-b), profile upsert, and logout revocation."),
+        codeBlock("Step 2: Write the 3+ Group, Zod Validation & 403 IDOR Script", "backend/scripts/test-messaging-idor.sh", "bash", testMessagingScriptRaw.trim(), "Creates 4 isolated cookie jars (3 group members + 1 outsider) to prove membership authorization blocks IDOR reads and writes."),
+        steps("Run Your curl Verification Scripts Against Local Wrangler", [
+          { title: "Terminal 1: Start Relay Backend on :8787", detail: "Apply local D1 migrations and boot Wrangler Miniflare.", command: "cd relay/backend && npm run db:migrate:local && npm run dev" },
+          { title: "Terminal 2: Make Scripts Executable & Run Both Tests", detail: "Run the combined `test:curl` script (defaults `BASE_URL` to `http://localhost:8787`).", command: "cd relay/backend && chmod +x scripts/*.sh && npm run test:curl" },
+          { title: "Inspect Raw Headers Manually (Optional)", detail: "Pass `-i` to observe the exact `Set-Cookie` flags returned on sign-in.", command: "curl -i -X POST http://localhost:8787/api/auth/dev-register -H \"Content-Type: application/json\" -d '{\"email\":\"peek@relay.dev\",\"handle\":\"peek\",\"displayName\":\"Peek\"}'" },
+        ], { backend: ["none"] }),
+        steps("Run Your curl Verification Scripts Against Local Express 5", [
+          { title: "Terminal 1: Start Your Local Express 5 Server on :3000", detail: "Boot your Node.js Express server listening on `http://localhost:3000`.", command: "cd relay/backend && node src/server/app.express.ts" },
+          { title: "Terminal 2: Point BASE_URL at :3000 & Run Both Scripts", detail: "Override `BASE_URL` so both curl scripts target your Express server.", command: "cd relay/backend && chmod +x scripts/*.sh && BASE_URL=http://localhost:3000 npm run test:curl" },
+          { title: "Inspect Raw Headers Manually (Optional)", detail: "Pass `-i` to inspect `Set-Cookie` and status headers directly.", command: "curl -i -X POST http://localhost:3000/api/auth/dev-register -H \"Content-Type: application/json\" -d '{\"email\":\"peek@relay.dev\",\"handle\":\"peek\",\"displayName\":\"Peek\"}'" },
+        ], { backend: ["express"] }),
+      ],
+      quiz: [
+        quiz("Which pair of `curl` flags saves Relay's `HttpOnly` session cookie from a login response and replays it on subsequent API calls?", [
+          "`-H` to save and `-X` to replay",
+          "`-c <jar>` to save incoming cookies and `-b <jar>` to send them back",
+          "`-i` to save and `-d` to replay",
+          "`-w` to save and `-o` to replay",
+        ], 1, "`-c` (--cookie-jar) writes `Set-Cookie` headers to a file, and `-b` (--cookie) reads that file to send `Cookie:` headers on later requests."),
+        quiz("Why does `test-messaging-idor.sh` register a 4th authenticated user (`eve`) who is NOT in the group?", [
+          "Because Relay groups require 4 people minimum",
+          "To prove that a valid logged-in session still receives `403 Forbidden` when trying to read or post to a private group it does not belong to",
+          "Because `curl` can only open one cookie jar per script",
+          "To trigger SQLite WAL checkpoints",
+        ], 1, "Testing with an authenticated non-member proves your authorization (IDOR) guard enforces `conversation_members` membership—not just login status."),
+      ],
     },
   ],
 };

@@ -109,21 +109,26 @@ export function ThreadHeader({ title, initialMessages, sendToApi }: {
             svelte: {
               label: "Svelte 5 (Runes)", language: "svelte", filename: "frontend/src/components/ThreadHeader.svelte",
               note: "Svelte 5 compiles components into plain JS functions powered by Runes (`$props`, `$state`, `$derived`).",
-              code: `<!-- Svelte 5 Runes: $props for inputs, $state for reactive state, $derived for computed values -->
+              code: `<!-- Svelte 5 Runes: $props for inputs, $state for deeply reactive state, $derived for cached values -->
 <script lang="ts">
   interface Message { id: string; body: string; pending?: boolean }
   let { initialMessages = [], sendToApi }: { initialMessages: Message[]; sendToApi: (b: string) => Promise<Message> } = $props();
+  // $state proxies array mutations (push/index assignment) directly into fine-grained DOM updates
   let messages = $state<Message[]>([...initialMessages]), draft = $state("");
   let pendingCount = $derived(messages.filter((m) => m.pending).length);
+
   async function handleSend() {
     const text = draft.trim(); if (!text) return; draft = "";
+    // 1) Optimistic insert at 0ms using a temporary client ID
     const tmp = \`tmp-\${Date.now()}\`; messages.push({ id: tmp, body: text, pending: true });
+    // 2) Replace temp row with confirmed DB record on success, or roll back cleanly on error
     try { const saved = await sendToApi(text); const i = messages.findIndex((m) => m.id === tmp); if (i !== -1) messages[i] = saved; }
     catch { messages = messages.filter((m) => m.id !== tmp); }
   }
 </script>
 <section>
   <header>{messages.length} messages {#if pendingCount > 0}(syncing...){/if}</header>
+  <!-- Key each bubble by stable (msg.id) so DOM nodes never scramble on rollback -->
   <ul>{#each messages as msg (msg.id)}<li style:opacity={msg.pending ? 0.6 : 1}>{msg.body}</li>{/each}</ul>
   <input bind:value={draft} /><button onclick={handleSend}>Send</button>
 </section>`,
@@ -131,21 +136,28 @@ export function ThreadHeader({ title, initialMessages, sendToApi }: {
             solid: {
               label: "SolidJS 2", language: "tsx", filename: "frontend/src/components/ThreadHeader.tsx",
               note: "SolidJS 2 brings async-aware `createMemo`, draft-first stores, and fine-grained DOM updates with zero VDOM.",
-              code: `// Solid components run ONCE; call signal getters like messages() to subscribe specific DOM nodes
+              code: `// Solid components run ONCE; calling signal getters like messages() subscribes exact DOM nodes
 import { createSignal, createMemo, For, Show } from "solid-js";
 interface Message { id: string; body: string; pending?: boolean }
+
 export function ThreadHeader(props: { initialMessages: Message[]; sendToApi: (b: string) => Promise<Message> }) {
+  // Fine-grained signals + memoized derived syncing state (zero Virtual DOM diffing)
   const [messages, setMessages] = createSignal<Message[]>(props.initialMessages), [draft, setDraft] = createSignal("");
   const isSyncing = createMemo(() => messages().some((m) => m.pending));
+
   async function handleSend() {
     const text = draft().trim(); if (!text) return; setDraft("");
+    // 1) Append temporary optimistic bubble immediately at 0ms
     const tmp = \`tmp-\${Date.now()}\`; setMessages((p) => [...p, { id: tmp, body: text, pending: true }]);
+    // 2) Swap in the saved server message or filter out the failed optimistic row
     try { const saved = await props.sendToApi(text); setMessages((p) => p.map((m) => (m.id === tmp ? saved : m))); }
     catch { setMessages((p) => p.filter((m) => m.id !== tmp)); }
   }
+
   return (
     <section>
       <header>{messages().length} messages <Show when={isSyncing()}>(syncing...)</Show></header>
+      {/* <For> keys list items by reference so unchanged bubbles never re-render */}
       <ul><For each={messages()}>{(m) => <li style={{ opacity: m.pending ? 0.6 : 1 }}>{m.body}</li>}</For></ul>
       <input value={draft()} onInput={(e) => setDraft(e.currentTarget.value)} /><button onClick={handleSend}>Send</button>
     </section>
@@ -159,12 +171,17 @@ export function ThreadHeader(props: { initialMessages: Message[]; sendToApi: (b:
 <script setup lang="ts">
 import { computed, ref } from "vue";
 interface Message { id: string; body: string; pending?: boolean }
+
 const props = defineProps<{ initialMessages: Message[]; sendToApi: (b: string) => Promise<Message> }>();
+// ref() wraps reactive values (accessed via .value in JS; auto-unwrapped inside <template>)
 const messages = ref<Message[]>([...props.initialMessages]), draft = ref("");
 const isSyncing = computed(() => messages.value.some((m) => m.pending));
+
 async function handleSend() {
   const text = draft.value.trim(); if (!text) return; draft.value = "";
+  // 1) Push an optimistic pending message immediately at 0ms
   const tmp = \`tmp-\${Date.now()}\`; messages.value.push({ id: tmp, body: text, pending: true });
+  // 2) Commit confirmed DB record or remove the temporary bubble if the request throws
   try { const saved = await props.sendToApi(text); const i = messages.value.findIndex((m) => m.id === tmp); if (i !== -1) messages.value[i] = saved; }
   catch { messages.value = messages.value.filter((m) => m.id !== tmp); }
 }
@@ -172,6 +189,7 @@ async function handleSend() {
 <template>
   <section>
     <header>{{ messages.length }} messages <span v-if="isSyncing">(syncing...)</span></header>
+    <!-- Always pair v-for with a stable :key="m.id" -->
     <ul><li v-for="m in messages" :key="m.id" :style="{ opacity: m.pending ? 0.6 : 1 }">{{ m.body }}</li></ul>
     <input v-model="draft" /><button @click="handleSend">Send</button>
   </section>
@@ -187,17 +205,21 @@ interface Message { id: string; body: string; pending?: boolean }
 
 @Component({
   selector: "app-thread-header", imports: [FormField],
+  // Built-in @if / @for control flow with mandatory \`track m.id\` for efficient DOM reconciliation
   template: \`<section><header>{{ messages().length }} messages @if (isSyncing()) { <span>(syncing...)</span> }</header>
     <ul>@for (m of messages(); track m.id) { <li [style.opacity]="m.pending ? 0.6 : 1">{{ m.body }}</li> }</ul>
     <form (submit)="$event.preventDefault(); handleSend()"><input [formField]="composer.draft" /><button type="submit">Send</button></form></section>\`,
 })
 export class ThreadHeaderComponent {
+  // Signal inputs + linkedSignal() that automatically resets whenever parent \`initialMessages\` changes
   initialMessages = input<Message[]>([]); sendToApi = input.required<(body: string) => Promise<Message>>();
   messages = linkedSignal<Message[]>(() => [...this.initialMessages()]);
   composerModel = signal({ draft: "" }); composer = form(this.composerModel);
   isSyncing = computed(() => this.messages().some((m) => m.pending));
+
   async handleSend() {
     const text = this.composerModel().draft.trim(); if (!text) return; this.composerModel.set({ draft: "" });
+    // 1) Append pending optimistic bubble immediately, then swap or roll back cleanly on error
     const tmp = \`tmp-\${Date.now()}\`; this.messages.update((p) => [...p, { id: tmp, body: text, pending: true }]);
     try { const saved = await this.sendToApi()(text); this.messages.update((p) => p.map((m) => (m.id === tmp ? saved : m))); }
     catch { this.messages.update((p) => p.filter((m) => m.id !== tmp)); }
@@ -260,16 +282,19 @@ export function ProfileEditor({ initial, onSave }: { initial: ProfileFormValues;
   const [form, setForm] = useState(initial);
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
-  const valid = form.displayName.trim().length >= 2; // Derived validity—no extra state
+  // Derive validity on render instead of syncing a second \`isValid\` state flag
+  const valid = form.displayName.trim().length >= 2;
 
   async function submit(e: SubmitEvent<HTMLFormElement>) {
     e.preventDefault(); if (!valid) return;
     setSaving(true); setSaved(false);
+    // \`finally\` guarantees the button re-enables even if PATCH /api/profile fails
     try { await onSave(form); setSaved(true); } finally { setSaving(false); }
   }
 
   return (
     <form onSubmit={submit} style={{ display: "grid", gap: 10 }}>
+      {/* Pair every control with a <label> and mark invalid inputs with aria-invalid */}
       <label>Display Name <input value={form.displayName} onChange={(e) => setForm({ ...form, displayName: e.target.value })} aria-invalid={!valid} /></label>
       {!valid && <p role="alert">Display name must be at least 2 characters.</p>}
       <label>Status <input value={form.statusText} onChange={(e) => setForm({ ...form, statusText: e.target.value })} /></label>
@@ -283,12 +308,15 @@ export function ProfileEditor({ initial, onSave }: { initial: ProfileFormValues;
             svelte: {
               label: "Svelte 5", language: "svelte", filename: "frontend/src/components/ProfileEditor.svelte",
               code: `<script lang="ts">
-  // Deeply reactive $state object + $derived validation in Svelte 5
+  // 1) Hydrate deeply reactive $state object from $props + compute validity via $derived
   let { initial, onSave } = $props<{ initial: { displayName: string; bio: string; statusText: string }; onSave: (n: typeof initial) => Promise<void> }>();
   let form = $state({ ...initial }), saving = $state(false);
   let valid = $derived(form.displayName.trim().length >= 2);
+
+  // 2) Guard submission and reset \`saving\` inside \`finally\` even if the network rejects
   async function submit(e: SubmitEvent) { e.preventDefault(); if (!valid) return; saving = true; try { await onSave({ ...form }); } finally { saving = false; } }
 </script>
+<!-- 3) Two-way bind:value keeps inputs synced with reactive form fields & aria-invalid -->
 <form onsubmit={submit} style="display: grid; gap: 10px;">
   <label>Display Name <input bind:value={form.displayName} aria-invalid={!valid} /></label>
   <label>Status <input bind:value={form.statusText} /></label>
@@ -299,12 +327,21 @@ export function ProfileEditor({ initial, onSave }: { initial: ProfileFormValues;
             solid: {
               label: "SolidJS 2", language: "tsx", filename: "frontend/src/components/ProfileEditor.tsx",
               code: `import { createSignal } from "solid-js";
-import { createStore } from "solid-js/store"; // Fine-grained per-property tracking
+import { createStore } from "solid-js/store"; // Fine-grained per-property reactive tracking
+
 export function ProfileEditor(props: { initial: { displayName: string; bio: string; statusText: string }; onSave: (n: typeof props.initial) => Promise<void> }) {
+  // 1) Store tracks each field independently so typing in displayName never touches bio
   const [form, setForm] = createStore({ ...props.initial }), [saving, setSaving] = createSignal(false);
-  async function submit(e: SubmitEvent) { e.preventDefault(); if (form.displayName.trim().length < 2) return; setSaving(true); try { await props.onSave({ ...form }); } finally { setSaving(false); } }
+
+  // 2) Validate before calling PATCH /api/profile and release \`saving\` in \`finally\`
+  async function submit(e: SubmitEvent) {
+    e.preventDefault(); if (form.displayName.trim().length < 2) return;
+    setSaving(true); try { await props.onSave({ ...form }); } finally { setSaving(false); }
+  }
+
   return (
     <form onSubmit={submit} style={{ display: "grid", gap: "10px" }}>
+      {/* Update a single store path cleanly via setForm("field", value) */}
       <label>Display Name <input value={form.displayName} onInput={(e) => setForm("displayName", e.currentTarget.value)} /></label>
       <label>Status <input value={form.statusText} onInput={(e) => setForm("statusText", e.currentTarget.value)} /></label>
       <label>Bio <textarea value={form.bio} onInput={(e) => setForm("bio", e.currentTarget.value)} /></label>
@@ -318,11 +355,15 @@ export function ProfileEditor(props: { initial: { displayName: string; bio: stri
               code: `<script setup lang="ts">
 import { computed, reactive, ref } from "vue";
 const props = defineProps<{ initial: { displayName: string; bio: string; statusText: string }; onSave: (n: { displayName: string; bio: string; statusText: string }) => Promise<void> }>();
-// reactive() proxy tracks nested field mutations automatically
+
+// 1) reactive() proxy tracks nested field mutations; computed() caches derived validity
 const form = reactive({ ...props.initial }), saving = ref(false), valid = computed(() => form.displayName.trim().length >= 2);
+
+// 2) Submit handler guarded by valid.value; \`finally\` resets the loading flag on error
 async function submit() { if (!valid.value) return; saving.value = true; try { await props.onSave({ ...form }); } finally { saving.value = false; } }
 </script>
 <template>
+  <!-- 3) @submit.prevent calls preventDefault() automatically; v-model binds each input -->
   <form @submit.prevent="submit" style="display: grid; gap: 10px;">
     <label>Display Name <input v-model="form.displayName" /></label>
     <label>Status <input v-model="form.statusText" /></label>
@@ -334,7 +375,8 @@ async function submit() { if (!valid.value) return; saving.value = true; try { a
             angular: {
               label: "Angular 22", language: "typescript", filename: "frontend/src/components/profile-editor.component.ts",
               note: "Uses Angular 22's stable Signal Forms (`@angular/forms/signals`) — zero `FormBuilder` boilerplate.",
-              code: `import { Component, input, linkedSignal, signal } from "@angular/core";
+              code: `// Angular 22 Signal Forms: declarative validation schema bound directly to a signal model
+import { Component, input, linkedSignal, signal } from "@angular/core";
 import { form, FormField, minLength, required } from "@angular/forms/signals";
 export interface ProfileModel { displayName: string; statusText: string; bio: string }
 
@@ -353,7 +395,9 @@ export interface ProfileModel { displayName: string; statusText: string; bio: st
 })
 export class ProfileEditorComponent {
   initial = input.required<ProfileModel>(); onSave = input.required<(val: ProfileModel) => Promise<void>>();
+  // linkedSignal re-clones \`initial()\` whenever the upstream profile refreshes
   saving = signal(false); model = linkedSignal<ProfileModel>(() => ({ ...this.initial() }));
+  // Attach field-level required & minLength validators matching backend Zod 4 rules
   profileForm = form(this.model, (p) => { required(p.displayName, { message: "Required." }); minLength(p.displayName, 2, { message: "Min 2 chars." }); });
   async submit() { if (!this.profileForm().valid()) return; this.saving.set(true); try { await this.onSave()(this.model()); } finally { this.saving.set(false); } }
 }`,
@@ -395,11 +439,14 @@ export class ProfileEditorComponent {
               label: "React 19", language: "tsx", filename: "frontend/src/components/ActivityBars.tsx",
               code: `// Accessible proportional bar chart using only minimal inline layout CSS (polished in Module 7)
 export function ActivityBars({ days }: { days: Array<{ label: string; count: number }> }) {
-  const max = Math.max(1, ...days.map((d) => d.count)); // Floor at 1 avoids 0/0 NaN%
+  // Derive scaling denominator directly from props; floor at 1 so all-zero datasets never produce NaN%
+  const max = Math.max(1, ...days.map((d) => d.count));
   return (
+    // role="img" + aria-label describes the chart cleanly to screen readers
     <div style={{ display: "flex", alignItems: "flex-end", gap: 8, height: 140 }} role="img" aria-label="Daily messages chart">
       {days.map((d) => (
         <div key={d.label} style={{ flex: 1, height: "100%", display: "flex", flexDirection: "column", justifyContent: "flex-end", alignItems: "center" }}>
+          {/* Normalize each bar height as a 0..100% fraction of \`max\` */}
           <div style={{ width: "100%", background: "#6366f1", height: \`\${Math.round((d.count / max) * 100)}%\` }} title={\`\${d.count} messages\`} />
           <span>{d.label}</span>
         </div>
@@ -411,12 +458,14 @@ export function ActivityBars({ days }: { days: Array<{ label: string; count: num
             svelte: {
               label: "Svelte 5", language: "svelte", filename: "frontend/src/components/ActivityBars.svelte",
               code: `<script lang="ts">
-  // $derived recalculates max automatically whenever \`days\` updates
+  // 1) $derived recomputes the scaling ceiling automatically whenever \`days\` changes
   let { days = [] } = $props<{ days: Array<{ label: string; count: number }> }>();
-  let max = $derived(Math.max(1, ...days.map((d) => d.count)));
+  let max = $derived(Math.max(1, ...days.map((d) => d.count))); // Floor at 1 avoids 0/0 NaN%
 </script>
+<!-- 2) Accessible chart container scaling each bar via Svelte's style:height directive -->
 <div style="display: flex; align-items: flex-end; gap: 8px; height: 140px;" role="img" aria-label="Daily messages chart">
   {#each days as d (d.label)}
+    <!-- Keyed by day label so bars update in place without rebuilding DOM nodes -->
     <div style="flex: 1; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; align-items: center;">
       <div style="width: 100%; background: #6366f1;" style:height="{Math.round((d.count / max) * 100)}%"></div><span>{d.label}</span>
     </div>
@@ -426,11 +475,13 @@ export function ActivityBars({ days }: { days: Array<{ label: string; count: num
             solid: {
               label: "SolidJS 2", language: "tsx", filename: "frontend/src/components/ActivityBars.tsx",
               code: `import { For, createMemo } from "solid-js";
-// Memoized derived max recomputes only when props.days changes
+// 1) Memoized derived max recomputes ONLY when props.days updates (floor at 1 avoids NaN%)
 export function ActivityBars(props: { days: Array<{ label: string; count: number }> }) {
   const max = createMemo(() => Math.max(1, ...props.days.map((d) => d.count)));
   return (
+    // 2) role="img" + aria-label provides screen-reader context without heavy charting packages
     <div style={{ display: "flex", "align-items": "flex-end", gap: "8px", height: "140px" }} role="img" aria-label="Daily messages chart">
+      {/* 3) Call max() inside <For> so each bar's inline height updates directly on signal change */}
       <For each={props.days}>{(d) => (
         <div style={{ flex: 1, height: "100%", display: "flex", "flex-direction": "column", "justify-content": "flex-end", "align-items": "center" }}>
           <div style={{ width: "100%", background: "#6366f1", height: \`\${Math.round((d.count / max()) * 100)}%\` }} /><span>{d.label}</span>
@@ -444,12 +495,14 @@ export function ActivityBars(props: { days: Array<{ label: string; count: number
               label: "Vue 3.6", language: "html", filename: "frontend/src/components/ActivityBars.vue",
               code: `<script setup lang="ts">
 import { computed } from "vue";
-// Guard with Math.max(1, ...) so empty datasets never divide by zero
+// 1) Guard scaling denominator with Math.max(1, ...) so empty datasets never divide by zero
 const props = defineProps<{ days: Array<{ label: string; count: number }> }>();
 const max = computed(() => Math.max(1, ...props.days.map((d) => d.count)));
 </script>
 <template>
+  <!-- 2) Accessible flex bar chart using dynamic :style height binding -->
   <div style="display: flex; align-items: flex-end; gap: 8px; height: 140px;" role="img" aria-label="Daily messages chart">
+    <!-- 3) Key each bar by day label so Vue patches heights smoothly -->
     <div v-for="d in days" :key="d.label" style="flex: 1; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; align-items: center;">
       <div style="width: 100%; background: #6366f1;" :style="{ height: Math.round((d.count / max) * 100) + '%' }" /><span>{{ d.label }}</span>
     </div>
@@ -466,6 +519,7 @@ interface DayActivity { label: string; count: number }
 
 @Component({
   selector: "app-activity-bars",
+  // Handles loading/error/data states declaratively and computes per-bar percentage with \`@let\`
   template: \`@if (stats.isLoading()) { <p>Loading activity stats...</p> }
     @else if (stats.error()) { <p role="alert">Failed to load stats.</p> }
     @else { <div style="display: flex; align-items: flex-end; gap: 8px; height: 140px;" role="img" aria-label="Daily messages chart">
@@ -477,8 +531,10 @@ interface DayActivity { label: string; count: number }
 })
 export class ActivityBarsComponent {
   conversationId = input.required<string>();
+  // Automatically re-fetches and cancels stale requests whenever conversationId() changes
   stats = httpResource<DayActivity[]>(() => \`/api/conversations/\${this.conversationId()}/stats/daily\`);
   days = computed(() => this.stats.value() ?? []);
+  // Floor at 1 so empty rooms never produce NaN% bar heights
   max = computed(() => Math.max(1, ...this.days().map((d) => d.count)));
 }`,
             },
@@ -532,15 +588,20 @@ export function useConversationMessages(conversationId: string) {
 
   useEffect(() => {
     if (!conversationId) return;
-    const ctrl = new AbortController(); // Cancels stale fetch if room switches mid-flight
+    // 1) Create an AbortController so switching rooms cancels any slower in-flight HTTP response
+    const ctrl = new AbortController();
     setLoading(true);
     apiFetch<{ messages: Message[] }>(\`/api/conversations/\${encodeURIComponent(conversationId)}/messages\`, { signal: ctrl.signal })
       .then((d) => setMessages(d.messages))
-      .catch(() => {})
+      .catch(() => {}) // Ignore expected AbortError on room change
       .finally(() => { if (!ctrl.signal.aborted) setLoading(false); });
+
+    // 2) Subscribe to live Durable Object broadcasts for the active room
     const disconnect = connectRoomSocket(conversationId, (e) => {
       if (e.type === "message") setMessages((p) => [...p, e.payload as Message]);
     });
+
+    // 3) Cleanup runs before the next room's effect or on unmount—preventing leaks & race conditions
     return () => { ctrl.abort(); disconnect(); };
   }, [conversationId]);
 
@@ -558,15 +619,19 @@ export function useConversationMessages(conversationId: string) {
 
   $effect(() => {
     if (!conversationId) return;
-    const ctrl = new AbortController(); // Aborts stale room fetches automatically
+    // 1) AbortController cancels stale fetches whenever conversationId changes
+    const ctrl = new AbortController();
     loading = true;
     apiFetch<{ messages: Message[] }>(\`/api/conversations/\${encodeURIComponent(conversationId)}/messages\`, { signal: ctrl.signal })
       .then((d) => { messages = d.messages; })
       .catch(() => {})
       .finally(() => { if (!ctrl.signal.aborted) loading = false; });
+
+    // 2) Open live WebSocket stream and push incoming room frames into reactive $state
     const disconnect = connectRoomSocket(conversationId, (e) => {
       if (e.type === "message") messages.push(e.payload as Message);
     });
+    // 3) Teardown aborts in-flight HTTP and closes the old room socket cleanly
     return () => { ctrl.abort(); disconnect(); };
   });
 </script>
@@ -584,14 +649,17 @@ export function createConversationMessages(conversationId: () => string) {
   const [loading, setLoading] = createSignal(false);
 
   createEffect(() => {
-    const id = conversationId();
+    const id = conversationId(); // Reading the getter subscribes this effect to room switches
     if (!id) return;
-    const ctrl = new AbortController(); // Cancels stale fetch when id() changes
+    // 1) Cancel stale fetches with AbortController so older rooms never overwrite newer state
+    const ctrl = new AbortController();
     setLoading(true);
     apiFetch<{ messages: Message[] }>(\`/api/conversations/\${encodeURIComponent(id)}/messages\`, { signal: ctrl.signal })
       .then((d) => setMessages(d.messages))
       .catch(() => {})
       .finally(() => { if (!ctrl.signal.aborted) setLoading(false); });
+
+    // 2) Subscribe to Durable Object room events and tear both down in onCleanup()
     const disconnect = connectRoomSocket(id, (e) => {
       if (e.type === "message") setMessages((p) => [...p, e.payload as Message]);
     });
@@ -611,14 +679,18 @@ interface Message { id: string; body: string }
 const props = defineProps<{ conversationId: string }>();
 const messages = ref<Message[]>([]), loading = ref(false);
 
+// Watch conversationId immediately on mount and re-run on every room switch
 watch(() => props.conversationId, (id, _prev, onCleanup) => {
   if (!id) return;
-  const ctrl = new AbortController(); // Cancels previous room fetch automatically
+  // 1) Abort previous fetch if the user clicks another conversation mid-request
+  const ctrl = new AbortController();
   loading.value = true;
   apiFetch<{ messages: Message[] }>(\`/api/conversations/\${encodeURIComponent(id)}/messages\`, { signal: ctrl.signal })
     .then((d) => { messages.value = d.messages; })
     .catch(() => {})
     .finally(() => { if (!ctrl.signal.aborted) loading.value = false; });
+
+  // 2) Open WebSocket room and register cleanup so sockets never leak across switches
   const disconnect = connectRoomSocket(id, (e) => {
     if (e.type === "message") messages.value.push(e.payload as Message);
   });
@@ -638,6 +710,7 @@ interface Message { id: string; body: string }
 
 @Component({
   selector: "app-relay-shell",
+  // aria-live="polite" announces incoming chat messages to assistive tech without interrupting speech
   template: \`<main aria-live="polite">
     @if (history.isLoading()) { <p>Loading thread...</p> }
     @else { @for (m of messages(); track m.id) { <p>{{ m.body }}</p> } }
@@ -645,10 +718,13 @@ interface Message { id: string; body: string }
 })
 export class RelayShellComponent {
   conversationId = input.required<string>();
+  // 1) httpResource fetches thread history and aborts stale requests automatically on room switch
   history = httpResource<{ messages: Message[] }>(() => \`/api/conversations/\${encodeURIComponent(this.conversationId())}/messages\`);
+  // 2) linkedSignal initializes from fetched history while allowing live WebSocket appends
   messages = linkedSignal<Message[]>(() => this.history.value()?.messages ?? []);
 
   constructor() {
+    // 3) Reconnect Durable Object WebSocket whenever conversationId() changes; close old socket in onCleanup
     effect((onCleanup) => {
       const disconnect = connectRoomSocket(this.conversationId(), (e) => {
         if (e.type === "message") this.messages.update((p) => [...p, e.payload as Message]);
@@ -709,8 +785,15 @@ import { svelte } from "@sveltejs/vite-plugin-svelte";
 import tailwindcss from "@tailwindcss/vite";
 
 export default defineConfig({
-  plugins: [svelte(), tailwindcss()],
-  server: { port: 5173, proxy: { "/api": { target: "http://localhost:8787", changeOrigin: true, ws: true }, "/auth": { target: "http://localhost:8787", changeOrigin: true } } },
+  plugins: [svelte(), tailwindcss()], // Enables Svelte 5 HMR + native Tailwind CSS v4
+  server: {
+    port: 5173,
+    // Proxy /api (with ws: true for Durable Objects) and /auth to Wrangler on :8787
+    proxy: {
+      "/api": { target: "http://localhost:8787", changeOrigin: true, ws: true },
+      "/auth": { target: "http://localhost:8787", changeOrigin: true },
+    },
+  },
 });`,
             },
             solid: {
@@ -721,8 +804,15 @@ import solidPlugin from "vite-plugin-solid";
 import tailwindcss from "@tailwindcss/vite";
 
 export default defineConfig({
-  plugins: [solidPlugin(), tailwindcss()],
-  server: { port: 5173, proxy: { "/api": { target: "http://localhost:8787", changeOrigin: true, ws: true }, "/auth": { target: "http://localhost:8787", changeOrigin: true } } },
+  plugins: [solidPlugin(), tailwindcss()], // Compiles Solid JSX signals + native Tailwind CSS v4
+  server: {
+    port: 5173,
+    // Proxy /api (including WebSocket upgrades) and /auth to Wrangler on :8787
+    proxy: {
+      "/api": { target: "http://localhost:8787", changeOrigin: true, ws: true },
+      "/auth": { target: "http://localhost:8787", changeOrigin: true },
+    },
+  },
 });`,
             },
             vue: {
@@ -733,16 +823,24 @@ import vue from "@vitejs/plugin-vue";
 import tailwindcss from "@tailwindcss/vite";
 
 export default defineConfig({
-  plugins: [vue(), tailwindcss()],
-  server: { port: 5173, proxy: { "/api": { target: "http://localhost:8787", changeOrigin: true, ws: true }, "/auth": { target: "http://localhost:8787", changeOrigin: true } } },
+  plugins: [vue(), tailwindcss()], // Compiles Vue SFCs (including Vapor Mode) + Tailwind CSS v4
+  server: {
+    port: 5173,
+    // Keep HttpOnly session cookies same-origin locally by proxying /api & /auth to :8787
+    proxy: {
+      "/api": { target: "http://localhost:8787", changeOrigin: true, ws: true },
+      "/auth": { target: "http://localhost:8787", changeOrigin: true },
+    },
+  },
 });`,
             },
             angular: {
               label: "Angular 22", language: "json", filename: "frontend/proxy.conf.json",
               note: "Start Angular 22 locally with `ng serve --proxy-config proxy.conf.json`.",
               code: `{
-  // Forward /api (including Durable Object WebSockets) and /auth to Wrangler on :8787
+  // Forward /api (with ws: true for Durable Object WebSockets) to local Wrangler on :8787
   "/api": { "target": "http://localhost:8787", "secure": false, "changeOrigin": true, "ws": true },
+  // Forward OAuth/passkey auth routes on the same origin so HttpOnly cookies work without CORS
   "/auth": { "target": "http://localhost:8787", "secure": false, "changeOrigin": true }
 }`,
             },

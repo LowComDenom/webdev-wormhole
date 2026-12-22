@@ -14,7 +14,7 @@ export const module04: CurriculumModule = {
       durationMinutes: 12, difficulty: "Intermediate",
       relayFeatures: ["accounts"], stackDimensions: [],
       walkthrough: {
-        previousRecap: "In Module 3 we built Relay's router, message REST endpoint, and Durable Object WebSocket room.",
+        previousRecap: "In Module 3 we built Relay's router, message REST endpoints, Durable Object WebSocket room, and automated `curl` test scripts.",
         buildGoal: "Create `backend/src/server/auth/sessions.ts` to mint random opaque session tokens, store only their SHA-256 hash in SQLite, and resolve cookies per request.",
         milestoneAfter: "Relay issues, verifies, and revokes 14-day sessions safely without ever storing raw tokens in the database.",
         createdFiles: [file("backend/src/server/auth/sessions.ts", "Creates SHA-256 hashed session rows and parses HttpOnly cookies.")],
@@ -58,19 +58,41 @@ export const module04: CurriculumModule = {
               label: "No Framework (Web Standard)", language: "typescript", filename: "backend/src/server/auth/oauth.ts",
               code: `// Handles GET /api/auth/github/callback?code=...&state=...
 export async function handleGithubCallback(request: Request, env: Env): Promise<Response> {
-  const url = new URL(request.url), code = url.searchParams.get("code"), state = url.searchParams.get("state");
-  const cookies = request.headers.get("Cookie") ?? "";
-  const expectedState = cookies.match(/oauth_state=([^;]+)/)?.[1], codeVerifier = cookies.match(/oauth_verifier=([^;]+)/)?.[1];
-  if (!code || !state || state !== expectedState || !codeVerifier) return Response.json({ error: "Invalid state/PKCE" }, { status: 400 });
+  // 1) Read one-time authorization code & anti-CSRF state returned in the callback URL
+  const url = new URL(request.url);
+  const code = url.searchParams.get("code");
+  const state = url.searchParams.get("state");
 
+  // 2) Read the original state & PKCE code_verifier saved in HttpOnly cookies before redirect
+  const cookies = request.headers.get("Cookie") ?? "";
+  const expectedState = cookies.match(/oauth_state=([^;]+)/)?.[1];
+  const codeVerifier = cookies.match(/oauth_verifier=([^;]+)/)?.[1];
+
+  // Reject login CSRF or tampered redirects immediately if state or verifier does not match
+  if (!code || !state || state !== expectedState || !codeVerifier) {
+    return Response.json({ error: "Invalid state/PKCE" }, { status: 400 });
+  }
+
+  // 3) Server-to-server code exchange: proves we hold both client_secret and PKCE code_verifier
   const tokenJson = (await fetch("https://github.com/login/oauth/access_token", {
-    method: "POST", headers: { Accept: "application/json", "Content-Type": "application/json" },
-    body: JSON.stringify({ client_id: env.GITHUB_CLIENT_ID, client_secret: env.GITHUB_CLIENT_SECRET, code, code_verifier: codeVerifier }),
+    method: "POST",
+    headers: { Accept: "application/json", "Content-Type": "application/json" },
+    body: JSON.stringify({
+      client_id: env.GITHUB_CLIENT_ID,
+      client_secret: env.GITHUB_CLIENT_SECRET,
+      code,
+      code_verifier: codeVerifier,
+    }),
   }).then((r) => r.json())) as { access_token?: string };
   if (!tokenJson.access_token) return Response.json({ error: "Token exchange failed" }, { status: 502 });
 
-  const gh = (await fetch("https://api.github.com/user", { headers: { Authorization: \`Bearer \${tokenJson.access_token}\`, "User-Agent": "RelayApp" } }).then((r) => r.json())) as { id: number; login: string; name?: string };
+  // 4) Fetch the verified GitHub identity and link/upsert it in Relay's oauth_accounts table
+  const gh = (await fetch("https://api.github.com/user", {
+    headers: { Authorization: \`Bearer \${tokenJson.access_token}\`, "User-Agent": "RelayApp" },
+  }).then((r) => r.json())) as { id: number; login: string; name?: string };
   const userId = await upsertOAuthUser(env.DB, "github", String(gh.id), gh.login, gh.name);
+
+  // 5) Mint our hashed Relay session cookie and expire the single-use OAuth handshake cookies
   const headers = new Headers({ Location: "/" });
   headers.append("Set-Cookie", await createSessionCookie(env.DB, userId));
   headers.append("Set-Cookie", "oauth_state=; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=0");
@@ -85,19 +107,42 @@ export const oauthRouter = Router();
 
 // Prerequisite in app.express.ts: mount \`app.use(cookieParser())\` from \`cookie-parser\`
 oauthRouter.get("/auth/github/callback", async (req, res) => {
+  // 1) Extract callback query params and compare state against the HttpOnly cookie (CSRF guard)
   const { code, state } = req.query as { code?: string; state?: string };
   const { oauth_state: expectedState, oauth_verifier: codeVerifier } = req.cookies ?? {};
-  if (!code || !state || state !== expectedState || !codeVerifier) { res.status(400).json({ error: "Invalid state/PKCE" }); return; }
+  if (!code || !state || state !== expectedState || !codeVerifier) {
+    res.status(400).json({ error: "Invalid state/PKCE" });
+    return;
+  }
 
+  // 2) Exchange the short-lived code + PKCE verifier server-to-server for an access token
   const tokenJson = (await fetch("https://github.com/login/oauth/access_token", {
-    method: "POST", headers: { Accept: "application/json", "Content-Type": "application/json" },
-    body: JSON.stringify({ client_id: process.env.GITHUB_CLIENT_ID, client_secret: process.env.GITHUB_CLIENT_SECRET, code, code_verifier: codeVerifier }),
+    method: "POST",
+    headers: { Accept: "application/json", "Content-Type": "application/json" },
+    body: JSON.stringify({
+      client_id: process.env.GITHUB_CLIENT_ID,
+      client_secret: process.env.GITHUB_CLIENT_SECRET,
+      code,
+      code_verifier: codeVerifier,
+    }),
   }).then((r) => r.json())) as { access_token?: string };
-  if (!tokenJson.access_token) { res.status(502).json({ error: "Token exchange failed" }); return; }
+  if (!tokenJson.access_token) {
+    res.status(502).json({ error: "Token exchange failed" });
+    return;
+  }
 
-  const gh = await fetch("https://api.github.com/user", { headers: { Authorization: \`Bearer \${tokenJson.access_token}\`, "User-Agent": "RelayApp" } }).then((r) => r.json());
+  // 3) Fetch the GitHub profile and link/create the corresponding Relay user account
+  const gh = await fetch("https://api.github.com/user", {
+    headers: { Authorization: \`Bearer \${tokenJson.access_token}\`, "User-Agent": "RelayApp" },
+  }).then((r) => r.json());
   const userId = await upsertOAuthUser(db, "github", String(gh.id), gh.login, gh.name);
-  res.clearCookie("oauth_state").clearCookie("oauth_verifier").setHeader("Set-Cookie", await createSessionCookie(db, userId)).redirect(302, "/");
+
+  // 4) Clear temporary handshake cookies, set the hashed Relay session cookie, and redirect home
+  res
+    .clearCookie("oauth_state")
+    .clearCookie("oauth_verifier")
+    .setHeader("Set-Cookie", await createSessionCookie(db, userId))
+    .redirect(302, "/");
 });`,
             },
           },
@@ -125,20 +170,40 @@ oauthRouter.get("/auth/github/callback", async (req, res) => {
         diagram("passkey-flow", "WebAuthn Registration & Assertion Ceremonies", "Try generating real ECDSA P-256 keys and signed assertions in the Auth Ceremony Lab below."),
         codeBlock("Step 1: Verify Passkey Assertions & Update Sign Counters", "backend/src/server/auth/passkeys.ts", "typescript", `import { verifyAuthenticationResponse } from "@simplewebauthn/server";
 
-// Verify signed WebAuthn assertion against stored COSE public key, rpID, origin, and challenge
+// Verify a signed WebAuthn passkey assertion against the stored public key, rpID, origin, and challenge
 export async function verifyPasskeyLogin(
-  db: D1Database, expectedChallenge: string, response: AuthenticationResponseJSON, rpID: string, origin: string
+  db: D1Database,
+  expectedChallenge: string,
+  response: AuthenticationResponseJSON,
+  rpID: string,
+  origin: string
 ) {
-  const pk = await db.prepare("SELECT * FROM passkeys WHERE credential_id = ?").bind(response.id)
+  // 1) Look up the registered passkey record by its unique base64url credential_id
+  const pk = await db
+    .prepare("SELECT * FROM passkeys WHERE credential_id = ?")
+    .bind(response.id)
     .first<{ credential_id: string; user_id: string; public_key_cose: string; sign_counter: number }>();
   if (!pk) throw new Error("Unknown passkey credential");
 
+  // 2) Cryptographically verify the signature, one-time challenge, exact HTTPS origin, and rpID
   const v = await verifyAuthenticationResponse({
-    response, expectedChallenge, expectedOrigin: origin, expectedRPID: rpID,
-    credential: { id: pk.credential_id, publicKey: base64UrlToBytes(pk.public_key_cose), counter: pk.sign_counter },
+    response,
+    expectedChallenge,
+    expectedOrigin: origin, // Defends against phishing lookalike domains (e.g. re1ay.app)
+    expectedRPID: rpID,
+    credential: {
+      id: pk.credential_id,
+      publicKey: base64UrlToBytes(pk.public_key_cose), // Only the public key is ever stored server-side
+      counter: pk.sign_counter,                         // Must stay monotonic to detect cloned hardware keys
+    },
   });
   if (!v.verified) throw new Error("Invalid passkey signature");
-  await db.prepare("UPDATE passkeys SET sign_counter = ? WHERE credential_id = ?").bind(v.authenticationInfo.newCounter, pk.credential_id).run();
+
+  // 3) Persist the incremented hardware sign_counter before minting a Relay session
+  await db
+    .prepare("UPDATE passkeys SET sign_counter = ? WHERE credential_id = ?")
+    .bind(v.authenticationInfo.newCounter, pk.credential_id)
+    .run();
   return pk.user_id;
 }`),
       ],

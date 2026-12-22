@@ -1,7 +1,8 @@
-// Optional Drizzle ORM SQLite schema mirroring migrations/0001_init.sql
+// Drizzle ORM SQLite schema mirroring migrations/0001_init.sql with end-to-end TypeScript inference
 import { sqliteTable, text, integer, real, primaryKey, index } from "drizzle-orm/sqlite-core";
 import { sql } from "drizzle-orm";
 
+// 1) Core user accounts table: `enum` narrows inferred TS union types to "admin" | "member"
 export const users = sqliteTable("users", {
   id: text("id").primaryKey(),
   email: text("email").notNull().unique(),
@@ -10,6 +11,7 @@ export const users = sqliteTable("users", {
   createdAt: text("created_at").notNull().default(sql`(datetime('now'))`),
 });
 
+// 2) 1-to-1 profiles table referencing users.id with automatic cascade deletion
 export const profiles = sqliteTable("profiles", {
   userId: text("user_id").primaryKey().references(() => users.id, { onDelete: "cascade" }),
   displayName: text("display_name").notNull(),
@@ -19,14 +21,16 @@ export const profiles = sqliteTable("profiles", {
   updatedAt: text("updated_at").notNull().default(sql`(datetime('now'))`),
 });
 
+// 3) Unified conversations table storing both 1-on-1 DMs and 3+ person groups
 export const conversations = sqliteTable("conversations", {
   id: text("id").primaryKey(),
   kind: text("kind", { enum: ["dm", "group"] }).notNull(),
-  title: text("title"),
+  title: text("title"), // Nullable because 1-on-1 DMs derive their title from the peer's profile
   createdBy: text("created_by").notNull().references(() => users.id),
   createdAt: text("created_at").notNull().default(sql`(datetime('now'))`),
 });
 
+// 4) Many-to-many junction table using Drizzle's modern array-syntax 3rd argument for composite primary keys
 export const conversationMembers = sqliteTable(
   "conversation_members",
   {
@@ -37,6 +41,7 @@ export const conversationMembers = sqliteTable(
   (table) => [primaryKey({ columns: [table.conversationId, table.userId] })]
 );
 
+// 5) Chat messages table paired with a composite B-Tree index for O(log N) keyset pagination
 export const messages = sqliteTable(
   "messages",
   {
@@ -49,6 +54,7 @@ export const messages = sqliteTable(
   (table) => [index("idx_messages_conv_time").on(table.conversationId, table.createdAt)]
 );
 
+// 6) Image & audio attachment metadata (binary objects live in R2; OCR/transcripts feed group search)
 export const attachments = sqliteTable("attachments", {
   id: text("id").primaryKey(),
   messageId: text("message_id").notNull().references(() => messages.id, { onDelete: "cascade" }),

@@ -1,20 +1,24 @@
 {
-  // Cloudflare Workers config: binds D1 SQLite, R2 media storage, Durable Objects, and static frontend assets
+  // JSON Schema enables autocomplete & validation inside VS Code / editors
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "relay-messaging",
   "main": "src/worker.ts",
+  // Pins Workers runtime behavior & enables Node.js built-in compatibility (e.g., node:crypto)
   "compatibility_date": "2026-12-01",
   "compatibility_flags": ["nodejs_compat"],
-  // Serve the built Vite SPA from ../frontend/dist on the same HTTPS origin (zero CORS)
+  // Serve the built frontend bundle from ../frontend/dist on the same HTTPS origin (zero CORS)
   "assets": { "directory": "../frontend/dist", "binding": "ASSETS" },
+  // Bind serverless D1 SQLite database as `env.DB` (run `wrangler d1 create relay-db` to get ID)
   "d1_databases": [
     { "binding": "DB", "database_name": "relay-db", "database_id": "REPLACE_WITH_YOUR_D1_DATABASE_ID" }
   ],
+  // Bind zero-egress R2 object storage bucket as `env.MEDIA` for images and voice notes
   "r2_buckets": [
     { "binding": "MEDIA", "bucket_name": "relay-media" }
   ],
-  // Durable Object class exported from src/worker.ts for real-time WebSocket chat rooms
+  // Bind ChatRoom Durable Object class as `env.ROOMS` with SQLite-backed DO storage migration
   "durable_objects": { "bindings": [{ "name": "ROOMS", "class_name": "ChatRoom" }] },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["ChatRoom"] }],
+  // Non-secret runtime config (secrets like GITHUB_CLIENT_SECRET go via `wrangler secret put`)
   "vars": { "APP_ORIGIN": "http://localhost:8787", "RP_ID": "localhost" }
 }

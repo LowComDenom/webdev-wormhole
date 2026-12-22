@@ -77,7 +77,7 @@ export function LessonRenderer({ lesson, stackOverride }: { lesson: Lesson; stac
                   <tbody className="divide-y divide-border">
                     {section.rows.map((row, r) => (
                       <tr key={r} className="hover:bg-muted/30 transition-colors">
-                        {row.map((cell, c) => <td key={c} className={`px-4 py-2.5 text-xs sm:text-[13px] ${c === 0 ? "font-semibold text-foreground whitespace-nowrap" : "text-muted-foreground"}`}>{cell}</td>)}
+                        {row.map((cell, c) => <td key={c} className={`px-4 py-2.5 text-xs sm:text-[13px] ${c === 0 ? "font-semibold text-foreground whitespace-nowrap" : "text-muted-foreground"}`}>{renderInlineText(cell)}</td>)}
                       </tr>
                     ))}
                   </tbody>

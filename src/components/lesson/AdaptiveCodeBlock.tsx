@@ -13,7 +13,15 @@ export function AdaptiveCodeBlock({ title, description, dimension, variants, sta
   const stack = stackOverride ?? currentStack;
   const [compareMode, setCompareMode] = useState(false);
   const keys = Object.keys(variants);
-  const activeKey = dimension === "frontend" ? stack.frontend : dimension === "backend" ? stack.backend : dimension === "database" ? stack.database : stack.shell;
+  const activeKey = dimension === "frontend"
+    ? stack.frontend
+    : dimension === "backend"
+      ? stack.backend
+      : dimension === "database"
+        ? stack.database
+        : dimension === "packageManager"
+          ? stack.packageManager
+          : stack.shell;
   const activeVariant = variants[activeKey] ?? variants[keys[0]];
   const secondaryKey = keys.find((k) => k !== activeKey) ?? keys[0];
   const [compareKey, setCompareKey] = useState(secondaryKey);

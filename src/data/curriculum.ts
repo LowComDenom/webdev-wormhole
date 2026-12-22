@@ -27,6 +27,7 @@ export function matchesStack(when: StackFilter | undefined, stack: StackSelectio
   if (when.backend && !when.backend.includes(stack.backend)) return false;
   if (when.database && !when.database.includes(stack.database)) return false;
   if (when.shell && !when.shell.includes(stack.shell)) return false;
+  if (when.packageManager && !when.packageManager.includes(stack.packageManager)) return false;
   return true;
 }
 

@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import type { LabId, Lesson } from "@/data/types";
 import { matchesStack } from "@/data/curriculum";
 import { useStack, type StackSelection } from "@/context/StackContext";
+import { formatPackageCommand } from "@/lib/packageManager";
 import { CodeBlock } from "./CodeBlock";
 import { AdaptiveCodeBlock } from "./AdaptiveCodeBlock";
 import { BeginnerCallout } from "./BeginnerCallout";
@@ -96,7 +97,7 @@ export function LessonRenderer({ lesson, stackOverride }: { lesson: Lesson; stac
                   <div className="space-y-1.5 min-w-0 flex-1">
                     <p className="text-sm font-semibold">{item.title}</p>
                     <p className="text-xs text-muted-foreground leading-relaxed">{renderInlineText(item.detail)}</p>
-                    {item.command && <code className="block overflow-x-auto rounded-md border border-border bg-muted/70 px-3 py-1.5 text-xs font-mono text-foreground">{item.command}</code>}
+                    {item.command && <code className="block overflow-x-auto rounded-md border border-border bg-muted/70 px-3 py-1.5 text-xs font-mono text-foreground">{formatPackageCommand(item.command, stack.packageManager)}</code>}
                   </div>
                 </li>
               ))}
@@ -115,7 +116,7 @@ export function LessonRenderer({ lesson, stackOverride }: { lesson: Lesson; stac
         </section>
       )}
 
-      <QuizCard key={`${lesson.id}-${stack.frontend}-${stack.backend}-${stack.database}-${stack.shell}`} lessonId={lesson.id} questions={visibleQuiz} />
+      <QuizCard key={`${lesson.id}-${stack.frontend}-${stack.backend}-${stack.database}-${stack.packageManager}-${stack.shell}`} lessonId={lesson.id} questions={visibleQuiz} />
     </div>
   );
 }

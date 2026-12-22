@@ -2,7 +2,7 @@ import { useEffect } from "react";
 import { Link, useParams } from "react-router";
 import { ArrowLeft, ArrowRight, CheckCircle2, Clock, Circle, Info } from "lucide-react";
 import { getLessonBySlug, getModuleById, getNextPrevLesson, matchesStack } from "@/data/curriculum";
-import { BACKEND_LABELS, DATABASE_LABELS, FRONTEND_LABELS, SHELL_LABELS, useStack, type StackSelection } from "@/context/StackContext";
+import { BACKEND_LABELS, DATABASE_LABELS, FRONTEND_LABELS, PACKAGE_MANAGER_LABELS, SHELL_LABELS, useStack, type StackSelection } from "@/context/StackContext";
 import { useProgress } from "@/context/ProgressContext";
 import { CurriculumSidebar } from "@/components/layout/CurriculumSidebar";
 import { LessonRenderer } from "@/components/lesson/LessonRenderer";
@@ -15,7 +15,7 @@ import { Button } from "@/components/ui/button";
 export function LessonPage() {
   const { slug = "relay-architecture" } = useParams();
   const lesson = getLessonBySlug(slug);
-  const { stack, setFrontend, setBackend, setDatabase, setShell } = useStack();
+  const { stack, setFrontend, setBackend, setDatabase, setShell, setPackageManager } = useStack();
   const { isCompleted, toggleComplete } = useProgress();
 
   useEffect(() => { window.scrollTo({ top: 0, behavior: "instant" }); }, [slug]);
@@ -39,6 +39,7 @@ export function LessonPage() {
         backend: lesson.when.backend && !lesson.when.backend.includes(stack.backend) ? lesson.when.backend[0] : stack.backend,
         database: lesson.when.database && !lesson.when.database.includes(stack.database) ? lesson.when.database[0] : stack.database,
         shell: lesson.when.shell && !lesson.when.shell.includes(stack.shell) ? lesson.when.shell[0] : stack.shell,
+        packageManager: lesson.when.packageManager && !lesson.when.packageManager.includes(stack.packageManager) ? lesson.when.packageManager[0] : stack.packageManager,
       }
     : stack;
 
@@ -56,6 +57,9 @@ export function LessonPage() {
     if (lesson.when.shell && !lesson.when.shell.includes(stack.shell)) {
       targetTrackLabels.push(SHELL_LABELS[lesson.when.shell[0]]);
     }
+    if (lesson.when.packageManager && !lesson.when.packageManager.includes(stack.packageManager)) {
+      targetTrackLabels.push(PACKAGE_MANAGER_LABELS[lesson.when.packageManager[0]]);
+    }
   }
 
   const handleSwitchStack = () => {
@@ -64,6 +68,7 @@ export function LessonPage() {
     if (lesson.when.backend && !lesson.when.backend.includes(stack.backend)) setBackend(lesson.when.backend[0]);
     if (lesson.when.database && !lesson.when.database.includes(stack.database)) setDatabase(lesson.when.database[0]);
     if (lesson.when.shell && !lesson.when.shell.includes(stack.shell)) setShell(lesson.when.shell[0]);
+    if (lesson.when.packageManager && !lesson.when.packageManager.includes(stack.packageManager)) setPackageManager(lesson.when.packageManager[0]);
   };
 
   const { prev, next } = getNextPrevLesson(lesson.slug, effectiveStack);

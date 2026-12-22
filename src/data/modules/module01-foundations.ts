@@ -1,5 +1,7 @@
 import type { CurriculumModule } from "../types";
-import { WEB_FRONTENDS, callout, codeBlock, diagram, file, prose, quiz, table } from "./dsl";
+import gitignoreRaw from "../../../relay/.gitignore?raw";
+import backendPackageJsonRaw from "../../../relay/backend/package.json?raw";
+import { WEB_FRONTENDS, callout, codeBlock, diagram, file, prose, quiz, steps, table } from "./dsl";
 
 export const module01: CurriculumModule = {
   id: "mod-01", number: 1, title: "Foundations: Architecture, TypeScript & Node.js", shortTitle: "Foundations",
@@ -9,16 +11,15 @@ export const module01: CurriculumModule = {
     {
       id: "l-1-1", slug: "relay-architecture", moduleId: "mod-01", number: "1.1",
       title: "The Relay Fullstack Architecture",
-      subtitle: "Scaffold the `relay/` workspace and map every messaging feature to database tables, edge APIs, media storage, and UI state.",
+      subtitle: "Map every Relay messaging feature to database tables, edge APIs, media storage, and UI state before writing code.",
       durationMinutes: 10, difficulty: "Beginner",
       relayFeatures: ["accounts", "profiles", "direct-messages", "group-chats", "media-upload", "group-search", "user-stats"],
       stackDimensions: ["frontend", "backend", "database"],
       walkthrough: {
-        buildGoal: "Initialize `relay/backend/` with `backend/package.json` and `backend/tsconfig.json`, and map out the deployment-ready project folders we will populate step by step.",
-        milestoneAfter: "You have a strict TypeScript + ESM project scaffold ready for shared domain types in Lesson 1.2.",
+        buildGoal: "Review Relay's fullstack architecture blueprint (`README.md`) and map out the deployment-ready project folders we will populate step by step.",
+        milestoneAfter: "You understand how every Relay feature connects across database, backend, and client layers—ready to initialize Git and `package.json` in Lesson 1.2.",
         createdFiles: [
-          file("backend/package.json", "Declares ESM mode, Wrangler/Vitest scripts, and Relay backend dependencies."),
-          file("backend/tsconfig.json", "Enables strict TypeScript checking and Workers/Node ESM compatibility."),
+          file("README.md", "Project overview mapping Relay's backend, client, and edge deployment architecture."),
         ],
       },
       sections: [
@@ -43,19 +44,6 @@ export const module01: CurriculumModule = {
           "**`backend/src/server/`** — HTTP router, REST routes, Durable Object WebSocket rooms, auth, and media streaming (Modules 3, 4, 6 & 9).",
           "**`gpui/`** — Native 120fps Rust desktop client built with Zed's GPUI crate connecting to your deployed Workers API over HTTPS/WebSockets (Modules 5–9).",
         ], { frontend: ["gpui"] }),
-        codeBlock("Step 1: Initialize Strict backend/tsconfig.json", "backend/tsconfig.json", "json", `{
-  // Strict TypeScript settings shared across Relay's backend, shared logic, and tests
-  "compilerOptions": {
-    "target": "ES2024",                 // Modern JS supported by Node 24/26 and Cloudflare Workers
-    "module": "ESNext",                 // Standard import/export (ES Modules)
-    "moduleResolution": "Bundler",      // Match Vite and Wrangler module resolution
-    "strict": true,                     // Full strict null & type safety checks
-    "erasableSyntaxOnly": true,         // Allow Node 24/26 to run .ts files via native type stripping
-    "noUncheckedIndexedAccess": true,   // Treat array[i] as T | undefined to prevent runtime crashes
-    "noEmit": true                      // Wrangler / Vite bundle our code; tsc only type-checks
-  },
-  "include": ["src"]
-}`, "Every lesson ahead builds inside `src/` under these strict TypeScript guardrails."),
         diagram("fullstack-overview", "Relay End-to-End Request Flow", "Click any node to inspect its role in accounts, messaging, media streaming, and group-wide search."),
         table("Feature-to-Layer Architecture Map", ["Relay Feature", "Database Tables", "Backend Primitive", "Frontend UI"], [
           ["User Accounts", "users, oauth_accounts, passkeys, sessions", "PKCE + WebAuthn + SHA-256 session cookies", "Auth Modal & Passkey Prompt"],
@@ -75,16 +63,139 @@ export const module01: CurriculumModule = {
       )],
     },
     {
-      id: "l-1-2", slug: "typescript-essentials", moduleId: "mod-01", number: "1.2",
+      id: "l-1-2", slug: "getting-started-with-relay", moduleId: "mod-01", number: "1.2",
+      title: "Getting Started with Relay",
+      subtitle: "Initialize your Git repository, write `.gitignore`, scaffold `backend/package.json`, and install Relay's dependencies using your preferred package manager.",
+      durationMinutes: 12, difficulty: "Beginner",
+      relayFeatures: ["accounts", "profiles", "direct-messages", "group-chats"],
+      stackDimensions: ["packageManager", "shell"],
+      walkthrough: {
+        previousRecap: "In Lesson 1.1 we mapped out Relay's fullstack architecture and workspace folders.",
+        buildGoal: "Initialize a clean Git repository with `.gitignore`, create `backend/package.json` in ESM mode, and install Relay's core dependencies.",
+        milestoneAfter: "Your `relay/` workspace is version-controlled in Git with dependencies installed—ready to configure TypeScript in Lesson 1.3.",
+        createdFiles: [
+          file(".gitignore", "Excludes node_modules, build output, and local secrets (.env, .dev.vars) from Git history."),
+          file("backend/package.json", "Declares ESM mode, Wrangler/Vitest scripts, and Relay backend dependencies."),
+        ],
+      },
+      sections: [
+        prose("git-basics", "Git & Why `.gitignore` Comes Before Your First Commit", [
+          "**Git** is a distributed version-control system that records snapshots (**commits**) of your project so you can experiment freely, compare diffs, and roll back mistakes safely.",
+          "Before running your first commit, always create a **`.gitignore`** file at the repository root. Ignoring `node_modules/` (thousands of downloadable files), build output (`dist/`, `.wrangler/`), and local secrets (`.env`, `.dev.vars`) keeps commits fast and prevents accidentally leaking OAuth credentials to GitHub.",
+        ], [
+          "**`git init -b main`** — creates a fresh local Git repository with `main` as the default branch.",
+          "**`git status`** — shows modified, untracked, and staged files before you commit.",
+          "**`git add -A` & `git commit -m \"...\"`** — stages your changes and records a permanent checkpoint in history.",
+        ]),
+        prose("package-json-basics", "What Is `package.json` & a Lockfile?", [
+          "**`package.json`** is your project manifest: it sets **`\"type\": \"module\"`** (enabling standard `import`/`export` ES Modules), defines repeatable CLI shortcuts under **`\"scripts\"`** (`dev`, `typecheck`, `test`, `deploy`), and lists installed libraries.",
+          "Packages split into **`dependencies`** (code Relay needs in production, like `zod` and `@simplewebauthn/server`) and **`devDependencies`** (local tooling like `typescript`, `vitest`, and `wrangler`). Whenever you install packages, your package manager writes a **lockfile** recording exact resolved versions—always commit your lockfile so every machine installs the exact same dependency tree.",
+        ]),
+        prose("pm-npm", "Package Manager Track: npm", [
+          "**npm (Node Package Manager)** ships preinstalled with Node.js—zero extra installs required. It tracks exact dependency versions in **`package-lock.json`**, installs packages via `npm install <pkg>` (or `-D` for dev tooling), runs scripts with `npm run <script>`, and executes local or one-off binaries via **`npx`**.",
+        ], undefined, { packageManager: ["npm"] }),
+        prose("pm-pnpm", "Package Manager Track: pnpm", [
+          "**pnpm (Performant npm)** links packages from a single global content-addressable store, saving gigabytes of disk space and speeding up installs. Its strict `node_modules` layout prevents importing undeclared packages, it records versions in **`pnpm-lock.yaml`**, and it splits `npx` cleanly into **`pnpm exec`** (local workspace CLIs like `wrangler`) and **`pnpm dlx`** (remote one-off scaffolds like `degit`).",
+        ], undefined, { packageManager: ["pnpm"] }),
+        prose("pm-bun", "Package Manager Track: Bun", [
+          "**Bun** is an all-in-one JavaScript/TypeScript runtime and ultra-fast package manager with a native lockfile (**`bun.lock`**). Use `bun add` / `bun add -d` to install packages, **`bunx`** to run CLIs like `wrangler`, and **`bun run test`** (rather than bare `bun test`, which invokes Bun's built-in test runner instead of our Vitest script).",
+        ], undefined, { packageManager: ["bun"] }),
+        codeBlock("Step 1: Create Your Root .gitignore", ".gitignore", "bash", gitignoreRaw.trim(), "Commit `.gitignore` first so `node_modules/` and `.dev.vars` secrets never enter Git history."),
+        {
+          type: "adaptiveCode",
+          title: "Step 2: Initialize backend/package.json & Install Relay Dependencies",
+          description: "Initializes the backend manifest, enables ESM mode, and installs production and dev packages for your active package manager.",
+          dimension: "packageManager",
+          variants: {
+            npm: {
+              label: "npm", language: "bash", filename: "setup-backend-npm.sh",
+              code: `# 1) Create a starter package.json inside relay/backend/
+npm init -y
+
+# 2) Enable ES Modules ("type": "module") so import/export works natively in Node & Workers
+npm pkg set type=module
+
+# 3) Install runtime dependencies (Zod 4 validation + WebAuthn passkey verification)
+npm install zod @simplewebauthn/server
+
+# 4) Install dev tooling (TypeScript compiler, Vitest test runner, Cloudflare Wrangler CLI)
+npm install -D typescript vitest wrangler`,
+            },
+            pnpm: {
+              label: "pnpm", language: "bash", filename: "setup-backend-pnpm.sh",
+              code: `# 1) Create a starter package.json inside relay/backend/ (uses pnpm-lock.yaml)
+pnpm init
+
+# 2) Enable ES Modules ("type": "module") inside package.json before writing .ts files
+node -e "const fs=require('fs'),p=JSON.parse(fs.readFileSync('package.json','utf8'));p.type='module';fs.writeFileSync('package.json',JSON.stringify(p,null,2)+'\\n')"
+
+# 3) Install runtime dependencies (Zod 4 validation + WebAuthn passkey verification)
+pnpm add zod @simplewebauthn/server
+
+# 4) Install dev tooling (TypeScript compiler, Vitest test runner, Cloudflare Wrangler CLI)
+pnpm add -D typescript vitest wrangler`,
+            },
+            bun: {
+              label: "Bun", language: "bash", filename: "setup-backend-bun.sh",
+              code: `# 1) Create a starter package.json inside relay/backend/ (writes bun.lock)
+bun init -y
+
+# 2) Ensure ES Modules ("type": "module") is set in package.json for Node & Workers parity
+bun -e "const f=Bun.file('package.json'),p=await f.json();p.type='module';await Bun.write('package.json',JSON.stringify(p,null,2)+'\\n')"
+
+# 3) Install runtime dependencies (Zod 4 validation + WebAuthn passkey verification)
+bun add zod @simplewebauthn/server
+
+# 4) Install dev tooling (-d = devDependencies: TypeScript, Vitest, Cloudflare Wrangler)
+bun add -d typescript vitest wrangler`,
+            },
+          },
+        },
+        codeBlock("Step 3: Review Relay's Complete backend/package.json", "backend/package.json", "json", backendPackageJsonRaw.trim(), "Add these scripts (`dev`, `typecheck`, `test`, `db:migrate:local`, `deploy`) so every lesson's commands work consistently."),
+        steps("Initialize Your Local Relay Repo & Make Your First Commit", [
+          { title: "Create Workspace Folders & Initialize Git", detail: "Create `relay/backend/` and initialize a local Git repository on the `main` branch.", command: "mkdir -p relay/backend && cd relay && git init -b main" },
+          { title: "Initialize `backend/package.json` & Install Packages", detail: "Bootstrap the backend manifest and install Relay's core dependencies.", command: "cd backend && npm init -y && npm install zod @simplewebauthn/server && npm install -D typescript vitest wrangler" },
+          { title: "Verify `.gitignore` & Record Your First Commit", detail: "Check `git status` (confirming `node_modules/` is ignored) and commit your clean baseline.", command: "cd .. && git status && git add -A && git commit -m \"chore: initialize Relay workspace\"" },
+        ], { shell: ["bash"] }),
+        steps("Initialize Your Local Relay Repo & Make Your First Commit (PowerShell)", [
+          { title: "Create Workspace Folders & Initialize Git", detail: "Create `relay/backend/` and initialize a local Git repository on the `main` branch.", command: "New-Item -ItemType Directory -Force relay/backend | Out-Null; Set-Location relay; git init -b main" },
+          { title: "Initialize `backend/package.json` & Install Packages", detail: "Bootstrap the backend manifest and install Relay's core dependencies.", command: "Set-Location backend; npm init -y; npm install zod @simplewebauthn/server; npm install -D typescript vitest wrangler" },
+          { title: "Verify `.gitignore` & Record Your First Commit", detail: "Check `git status` (confirming `node_modules/` is ignored) and commit your clean baseline.", command: "Set-Location ..; git status; git add -A; git commit -m \"chore: initialize Relay workspace\"" },
+        ], { shell: ["powershell"] }),
+      ],
+      quiz: [
+        quiz("Why should you create `.gitignore` (listing `node_modules/`, `.env`, and `.dev.vars`) BEFORE your first Git commit?", [
+          "Git refuses to run `git init` without a `.gitignore` file",
+          "It keeps thousands of generated files out of Git history and prevents accidentally committing OAuth/database secrets",
+          "It automatically compiles TypeScript into JavaScript",
+          "It replaces `package.json` lockfiles",
+        ], 1, "Once a secret or huge `node_modules/` folder is committed, removing it from Git history requires rewriting commits—ignoring them upfront prevents both problems."),
+        quiz("Why should you commit your package manager's lockfile to Git?", [
+          "Because browsers download the lockfile at runtime",
+          "It pins the exact dependency tree so teammates and CI install identical, reproducible package versions",
+          "It encrypts your database passwords",
+          "It disables devDependencies during local development",
+        ], 1, "Lockfiles guarantee deterministic installs across every developer laptop and CI runner."),
+        quiz("On the Bun track, why run `bun run test` instead of bare `bun test` in Relay?", [
+          "`bun test` deletes `package.json`",
+          "`bun test` invokes Bun's built-in test runner directly, whereas `bun run test` executes the `\"test\": \"vitest run\"` script defined in `package.json`",
+          "Bun does not support running scripts from `package.json`",
+          "`bun run test` installs Cloudflare Wrangler automatically",
+        ], 1, "Calling `bun run test` explicitly runs the `\"test\"` script in `package.json` (Vitest) rather than Bun's built-in test runner.", { packageManager: ["bun"] }),
+      ],
+    },
+    {
+      id: "l-1-3", slug: "typescript-essentials", moduleId: "mod-01", number: "1.3",
       title: "TypeScript Essentials for Fullstack Apps",
-      subtitle: "Create Relay's shared domain contracts while mastering interfaces, discriminated unions, generics, utility types, and Zod 4 runtime validation.",
+      subtitle: "Configure strict `tsconfig.json` and create Relay's shared domain contracts while mastering interfaces, discriminated unions, generics, utility types, and Zod 4 runtime validation.",
       durationMinutes: 18, difficulty: "Beginner",
       relayFeatures: ["accounts", "direct-messages", "media-upload"], stackDimensions: [],
       walkthrough: {
-        previousRecap: "In Lesson 1.1 we initialized `backend/package.json` and strict `backend/tsconfig.json`.",
-        buildGoal: "Write `backend/src/shared/types.ts` (shared domain models for profiles, attachments, and generic API responses) and `backend/src/shared/validators.ts` (Zod 4 runtime schemas).",
-        milestoneAfter: "Relay's backend routes and frontend UI share exact TypeScript contracts and runtime validators—eliminating client/server payload drift.",
+        previousRecap: "In Lesson 1.2 we initialized Git, created `.gitignore`, and set up `backend/package.json` with our package manager.",
+        buildGoal: "Create strict `backend/tsconfig.json`, write `backend/src/shared/types.ts` (shared domain models for profiles, attachments, and generic API responses), and add `backend/src/shared/validators.ts` (Zod 4 runtime schemas).",
+        milestoneAfter: "Relay's backend routes and frontend UI share strict TypeScript compiler settings, exact domain contracts, and runtime validators—eliminating client/server payload drift.",
         createdFiles: [
+          file("backend/tsconfig.json", "Enables strict TypeScript checking, ES2024 target, and Workers/Node ESM compatibility."),
           file("backend/src/shared/types.ts", "Interfaces, discriminated unions, generic ApiResult<T>, and utility types shared across Relay."),
           file("backend/src/shared/validators.ts", "Zod 4 runtime schemas for validating incoming API payloads."),
         ],
@@ -105,6 +216,19 @@ function formatMention(user: User): string {
 }`,
           },
         }),
+        codeBlock("Step 1: Initialize Strict backend/tsconfig.json", "backend/tsconfig.json", "json", `{
+  // Strict TypeScript settings shared across Relay's backend, shared logic, and tests
+  "compilerOptions": {
+    "target": "ES2024",                 // Modern JS supported by Node 24/26 and Cloudflare Workers
+    "module": "ESNext",                 // Standard import/export (ES Modules)
+    "moduleResolution": "Bundler",      // Match Vite and Wrangler module resolution
+    "strict": true,                     // Full strict null & type safety checks
+    "erasableSyntaxOnly": true,         // Allow Node 24/26 to run .ts files via native type stripping
+    "noUncheckedIndexedAccess": true,   // Treat array[i] as T | undefined to prevent runtime crashes
+    "noEmit": true                      // Wrangler / Vite bundle our code; tsc only type-checks
+  },
+  "include": ["src"]
+}`, "Every lesson ahead builds inside `src/` under these strict TypeScript guardrails."),
         prose("ts-interfaces-unions", "Interfaces & Discriminated Unions", [
           "An **interface** defines a structural contract for an object—any object with matching properties satisfies it (*structural typing*), and `extends` builds specialized interfaces cleanly.",
           "Messaging apps handle variants that share base fields but diverge by category—like an **image** (`width`, `height`, `ocrText`) vs. an **audio** clip (`durationSec`, `peaks`, `transcript`). Combining interfaces with `|` and a shared literal tag (`kind: 'image' | 'audio'`) creates a **discriminated union**. Switching on `att.kind` narrows the type automatically, and assigning `default` to `never` guarantees compile-time exhaustiveness.",
@@ -185,13 +309,13 @@ export const createGroupJsonSchema = z.toJSONSchema(CreateGroupSchema);`),
       ],
     },
     {
-      id: "l-1-3", slug: "nodejs-fundamentals", moduleId: "mod-01", number: "1.3",
+      id: "l-1-4", slug: "nodejs-fundamentals", moduleId: "mod-01", number: "1.4",
       title: "Node.js Fundamentals & the Edge Bridge",
       subtitle: "Build Relay's portable runtime utilities while mastering ESM modules, async/await, the Event Loop, Streams, Buffers, and Web Standards.",
       durationMinutes: 15, difficulty: "Beginner",
       relayFeatures: ["media-upload", "direct-messages", "accounts"], stackDimensions: [], embeddedLab: "ts-event-loop",
       walkthrough: {
-        previousRecap: "In Lesson 1.2 we created `backend/src/shared/types.ts` and `backend/src/shared/validators.ts`.",
+        previousRecap: "In Lesson 1.3 we configured `backend/tsconfig.json` and created `backend/src/shared/types.ts` and `backend/src/shared/validators.ts`.",
         buildGoal: "Create `backend/src/server/runtime.ts` with SHA-256 token hashing, UTC timestamps, and streaming byte-counting helpers portable across Node 24/26 and Workers.",
         milestoneAfter: "Relay has portable crypto and binary streaming primitives ready for session hashing (Module 4) and media uploads (Module 6).",
         createdFiles: [file("backend/src/server/runtime.ts", "Portable Web Crypto SHA-256, Temporal timestamps, and ReadableStream utilities.")],

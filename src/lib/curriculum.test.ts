@@ -18,6 +18,7 @@ import {
   type BackendPath,
   type DatabasePath,
   type FrontendPath,
+  type PackageManagerPath,
   type ShellPath,
   type StackSelection,
 } from "@/context/StackContext";
@@ -41,7 +42,9 @@ const renderVisibleLessonText = (slug: string, stack: StackSelection): string =>
             ? s.variants[stack.backend]
             : s.dimension === "shell"
               ? s.variants[stack.shell]
-              : s.variants[stack.database];
+              : s.dimension === "packageManager"
+                ? s.variants[stack.packageManager]
+                : s.variants[stack.database];
         return { title: s.title, description: s.description, variant };
       }
       return s;
@@ -67,6 +70,7 @@ describe("curriculum integrity", () => {
       backend: ["express", "none"],
       database: ["drizzle", "postgres", "sqlite"],
       shell: ["bash", "powershell"],
+      packageManager: ["bun", "npm", "pnpm"],
     };
     for (const lesson of ALL_LESSONS) {
       for (const s of lesson.sections) {
@@ -159,8 +163,10 @@ describe("curriculum integrity", () => {
 
     for (const l of ALL_LESSONS) {
       for (const s of l.sections) {
-        if (s.type === "code") checkComments(s.code, `${l.slug} -> ${s.filename}`);
-        else if (s.type === "adaptiveCode") for (const [k, v] of Object.entries(s.variants)) checkComments(v.code, `${l.slug} -> ${s.title} [${k}]`);
+        if (s.type === "code") {
+          // Strict package.json files cannot contain comments; all other code blocks must meet comment-density thresholds
+          if (!s.filename.endsWith("package.json")) checkComments(s.code, `${l.slug} -> ${s.filename}`);
+        } else if (s.type === "adaptiveCode") for (const [k, v] of Object.entries(s.variants)) checkComments(v.code, `${l.slug} -> ${s.title} [${k}]`);
         else if (s.type === "callout" && s.codeExample) checkComments(s.codeExample.code, `${l.slug} -> callout`);
       }
     }
@@ -196,30 +202,46 @@ describe("curriculum integrity", () => {
     expect(curlPwshExpress).toContain("curl.exe");
   });
 
-  it("keeps displayed prose, code, callouts, quizzes, and visible lessons strictly consistent across all 72 stack combinations", () => {
+  it("keeps displayed prose, code, callouts, quizzes, and visible lessons strictly consistent across all 216 stack combinations", () => {
     const frontends: FrontendPath[] = ["react", "svelte", "solid", "vue", "angular", "gpui"];
     const backends: BackendPath[] = ["none", "express"];
     const databases: DatabasePath[] = ["sqlite", "drizzle", "postgres"];
     const shells: ShellPath[] = ["bash", "powershell"];
+    const packageManagers: PackageManagerPath[] = ["npm", "pnpm", "bun"];
+
+    // Verify exact Module 1 order & file ownership (.gitignore + package.json in 1.2, tsconfig.json in 1.3)
+    expect(MODULES[0].lessons.map((l) => `${l.number} ${l.title}`)).toEqual([
+      "1.1 The Relay Fullstack Architecture",
+      "1.2 Getting Started with Relay",
+      "1.3 TypeScript Essentials for Fullstack Apps",
+      "1.4 Node.js Fundamentals & the Edge Bridge",
+    ]);
+    expect(getLessonBySlug("getting-started-with-relay")?.walkthrough.createdFiles.map((f) => f.path)).toEqual([
+      ".gitignore",
+      "backend/package.json",
+    ]);
+    expect(getLessonBySlug("typescript-essentials")?.walkthrough.createdFiles.map((f) => f.path)).toContain("backend/tsconfig.json");
 
     for (const frontend of frontends) {
       for (const backend of backends) {
         for (const database of databases) {
           for (const shell of shells) {
-            const stack: StackSelection = { ...DEFAULT_STACK, frontend, backend, database, shell };
-            const visible = getVisibleLessons(stack);
-            expect(visible.length).toBeGreaterThanOrEqual(27);
-            for (const mod of MODULES) {
-              expect(getVisibleModuleLessons(mod, stack).length, `${mod.id} on ${frontend}/${backend}/${database}/${shell}`).toBeGreaterThan(0);
-            }
-            for (const l of visible) {
-              const visibleProse = l.sections.filter((s) => s.type === "prose" && matchesStack(s.when, stack));
-              const visibleQuiz = l.quiz.filter((q) => matchesStack(q.when, stack));
-              expect(visibleProse.length, `${l.slug} prose on ${frontend}/${backend}/${database}/${shell}`).toBeGreaterThan(0);
-              expect(visibleQuiz.length, `${l.slug} quiz on ${frontend}/${backend}/${database}/${shell}`).toBeGreaterThan(0);
-              const { prev, next } = getNextPrevLesson(l.slug, stack);
-              if (prev) expect(matchesStack(prev.when, stack)).toBe(true);
-              if (next) expect(matchesStack(next.when, stack)).toBe(true);
+            for (const packageManager of packageManagers) {
+              const stack: StackSelection = { ...DEFAULT_STACK, frontend, backend, database, shell, packageManager };
+              const visible = getVisibleLessons(stack);
+              expect(visible.length).toBeGreaterThanOrEqual(28);
+              for (const mod of MODULES) {
+                expect(getVisibleModuleLessons(mod, stack).length, `${mod.id} on ${frontend}/${backend}/${database}/${shell}/${packageManager}`).toBeGreaterThan(0);
+              }
+              for (const l of visible) {
+                const visibleProse = l.sections.filter((s) => s.type === "prose" && matchesStack(s.when, stack));
+                const visibleQuiz = l.quiz.filter((q) => matchesStack(q.when, stack));
+                expect(visibleProse.length, `${l.slug} prose on ${frontend}/${backend}/${database}/${shell}/${packageManager}`).toBeGreaterThan(0);
+                expect(visibleQuiz.length, `${l.slug} quiz on ${frontend}/${backend}/${database}/${shell}/${packageManager}`).toBeGreaterThan(0);
+                const { prev, next } = getNextPrevLesson(l.slug, stack);
+                if (prev) expect(matchesStack(prev.when, stack)).toBe(true);
+                if (next) expect(matchesStack(next.when, stack)).toBe(true);
+              }
             }
           }
         }
@@ -357,5 +379,22 @@ describe("curriculum integrity", () => {
     for (const fe of ["react", "svelte", "solid", "vue", "angular", "gpui"] as const) {
       expect(renderVisibleLessonText("profiles-dms-groups-ui", { ...DEFAULT_STACK, frontend: fe })).toContain("Hydration");
     }
+
+    // Lesson 1.2 package manager track isolation (npm vs pnpm vs bun)
+    const l12Npm = renderVisibleLessonText("getting-started-with-relay", DEFAULT_STACK);
+    expect(l12Npm).toContain("package-lock.json");
+    expect(l12Npm).not.toContain("pnpm-lock.yaml");
+    expect(l12Npm).not.toContain("bun.lock");
+
+    const l12Pnpm = renderVisibleLessonText("getting-started-with-relay", { ...DEFAULT_STACK, packageManager: "pnpm" });
+    expect(l12Pnpm).toContain("pnpm-lock.yaml");
+    expect(l12Pnpm).toContain("pnpm add zod");
+    expect(l12Pnpm).not.toContain("package-lock.json");
+
+    const l12Bun = renderVisibleLessonText("getting-started-with-relay", { ...DEFAULT_STACK, packageManager: "bun" });
+    expect(l12Bun).toContain("bun.lock");
+    expect(l12Bun).toContain("bun add zod");
+    expect(l12Bun).toContain("bun run test");
+    expect(l12Bun).not.toContain("pnpm-lock.yaml");
   });
 });

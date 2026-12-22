@@ -2,7 +2,7 @@ import { Link } from "react-router";
 import { ArrowRight, AudioWaveform, BarChart3, BookOpen, Clock, Cloud, FlaskConical, MessageSquare, Search, ShieldCheck, Sparkles, UserCircle2, Users } from "lucide-react";
 import { MODULES, RELAY_FEATURES, formatDuration, getCurriculumDurationMinutes, getModuleDurationMinutes, getVisibleLessons, getVisibleModuleLessons } from "@/data/curriculum";
 import { useProgress } from "@/context/ProgressContext";
-import { BACKEND_LABELS, DATABASE_LABELS, FRONTEND_LABELS, SHELL_LABELS, useStack } from "@/context/StackContext";
+import { BACKEND_LABELS, DATABASE_LABELS, FRONTEND_LABELS, PACKAGE_MANAGER_LABELS, SHELL_LABELS, useStack } from "@/context/StackContext";
 import { StackSelectorBar } from "@/components/layout/StackSelectorBar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -49,7 +49,7 @@ export function HomePage() {
             <div>
               <h2 className="text-sm font-semibold">Choose Your Learning Stack</h2>
               <p className="text-xs text-muted-foreground">
-                Every code example adapts automatically across <strong>{FRONTEND_LABELS[stack.frontend]}</strong> · <strong>{BACKEND_LABELS[stack.backend]}</strong> · <strong>{DATABASE_LABELS[stack.database]}</strong> · <strong>{SHELL_LABELS[stack.shell]}</strong>
+                Every code example adapts automatically across <strong>{FRONTEND_LABELS[stack.frontend]}</strong> · <strong>{BACKEND_LABELS[stack.backend]}</strong> · <strong>{DATABASE_LABELS[stack.database]}</strong> · <strong>{PACKAGE_MANAGER_LABELS[stack.packageManager]}</strong> · <strong>{SHELL_LABELS[stack.shell]}</strong>
               </p>
             </div>
             <StackSelectorBar />

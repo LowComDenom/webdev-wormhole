@@ -1,0 +1,16 @@
+# Installed dependencies (reconstructed cleanly from your lockfile on every machine)
+node_modules/
+
+# Build output and local Cloudflare Wrangler Miniflare cache
+dist/
+.wrangler/
+
+# Local environment secrets (NEVER commit OAuth secrets or database URLs to Git!)
+.env
+.env.local
+.env.production
+.dev.vars
+
+# Rust GPUI desktop build artifacts & editor logs
+gpui/target/
+*.log

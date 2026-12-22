@@ -1,5 +1,6 @@
-import { Cloud, FolderGit2, MonitorSmartphone, Terminal } from "lucide-react";
-import { SHELL_LABELS, useStack, type ShellPath } from "@/context/StackContext";
+import { Cloud, FolderGit2, MonitorSmartphone, Package, Terminal } from "lucide-react";
+import { PACKAGE_MANAGER_LABELS, SHELL_LABELS, useStack, type PackageManagerPath, type ShellPath } from "@/context/StackContext";
+import { formatPackageCommand } from "@/lib/packageManager";
 import { GithubIcon } from "@/components/ui/github-icon";
 import { DeployConfigLab } from "@/components/labs/DeployConfigLab";
 import { ArchitectureDiagram } from "@/components/lesson/ArchitectureDiagram";
@@ -98,9 +99,13 @@ cargo run --release`,
 };
 
 export function DeployGuidePage() {
-  const { stack, setShell } = useStack();
+  const { stack, setShell, setPackageManager } = useStack();
   const shell = stack.shell;
-  const cmds = COMMANDS[shell];
+  const pm = stack.packageManager;
+  const rawCmds = COMMANDS[shell];
+  const cmds = Object.fromEntries(
+    Object.entries(rawCmds).map(([k, v]) => [k, formatPackageCommand(v, pm)])
+  ) as Record<keyof typeof rawCmds, string>;
   const ext = shell === "powershell" ? "ps1" : "sh";
 
   return (
@@ -112,20 +117,37 @@ export function DeployGuidePage() {
             Relay runs natively on Cloudflare Workers with <strong>D1 SQLite + R2</strong> or optional <strong>Prisma 7 Postgres</strong>, paired with either the Vite web frontend or native GPUI Rust desktop client.
           </p>
         </div>
-        <div className="inline-flex items-center gap-1 rounded-xl border border-border bg-card/80 p-1">
-          <Terminal className="h-3.5 w-3.5 text-primary ml-1.5 mr-1 shrink-0" />
-          {(["bash", "powershell"] as const).map((s) => (
-            <button
-              key={s}
-              type="button"
-              onClick={() => setShell(s)}
-              className={`rounded-lg px-2.5 py-1 text-xs font-medium cursor-pointer transition-colors ${
-                shell === s ? "bg-primary text-primary-foreground starlight-btn-primary" : "text-muted-foreground hover:text-foreground"
-              }`}
-            >
-              {SHELL_LABELS[s]}
-            </button>
-          ))}
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="inline-flex items-center gap-1 rounded-xl border border-border bg-card/80 p-1">
+            <Package className="h-3.5 w-3.5 text-primary ml-1.5 mr-1 shrink-0" />
+            {(["npm", "pnpm", "bun"] as const satisfies readonly PackageManagerPath[]).map((p) => (
+              <button
+                key={p}
+                type="button"
+                onClick={() => setPackageManager(p)}
+                className={`rounded-lg px-2.5 py-1 text-xs font-medium cursor-pointer transition-colors ${
+                  pm === p ? "bg-primary text-primary-foreground starlight-btn-primary" : "text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                {PACKAGE_MANAGER_LABELS[p]}
+              </button>
+            ))}
+          </div>
+          <div className="inline-flex items-center gap-1 rounded-xl border border-border bg-card/80 p-1">
+            <Terminal className="h-3.5 w-3.5 text-primary ml-1.5 mr-1 shrink-0" />
+            {(["bash", "powershell"] as const).map((s) => (
+              <button
+                key={s}
+                type="button"
+                onClick={() => setShell(s)}
+                className={`rounded-lg px-2.5 py-1 text-xs font-medium cursor-pointer transition-colors ${
+                  shell === s ? "bg-primary text-primary-foreground starlight-btn-primary" : "text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                {SHELL_LABELS[s]}
+              </button>
+            ))}
+          </div>
         </div>
       </header>
 

@@ -24,6 +24,10 @@ const TOOLS: ToolEntry[] = [
   // Languages & Runtimes
   { name: "TypeScript", url: "https://www.typescriptlang.org/", category: "Languages & Runtimes", usedIn: "Both", summary: "Static type system used end-to-end across Relay's backend, frontend, and this interactive guide." },
   { name: "Node.js", url: "https://nodejs.org/", category: "Languages & Runtimes", usedIn: "Both", summary: "Server-side JS/TS runtime powering local tooling, tests, native SQLite, and the Express 5 track." },
+  { name: "npm", url: "https://www.npmjs.com/", category: "Languages & Runtimes", usedIn: "Both", summary: "Default Node.js package manager for initializing package.json, installing libraries, and running scripts." },
+  { name: "pnpm", url: "https://pnpm.io/", category: "Languages & Runtimes", usedIn: "Relay", summary: "Fast, disk-efficient Node.js package manager with strict node_modules isolation and pnpm-lock.yaml." },
+  { name: "Bun", url: "https://bun.sh/", category: "Languages & Runtimes", usedIn: "Relay", summary: "All-in-one fast JavaScript/TypeScript runtime and package manager track (bun add, bunx, bun.lock)." },
+  { name: "Git", url: "https://git-scm.com/", category: "Testing & Deployment", usedIn: "Both", summary: "Distributed version control used to initialize Relay, manage .gitignore, and track commit history." },
   { name: "Rust", url: "https://www.rust-lang.org/", category: "Languages & Runtimes", usedIn: "Relay", summary: "Systems language (Edition 2024) powering the native 120fps GPUI desktop client track." },
   { name: "PowerShell", url: "https://learn.microsoft.com/powershell/", category: "Languages & Runtimes", usedIn: "Relay", summary: "Cross-platform & Windows shell alternative to Bash for Relay's curl verification and deployment scripts." },
   { name: "Zod", url: "https://zod.dev/", category: "Languages & Runtimes", usedIn: "Relay", summary: "TypeScript-first runtime schema validator (v4) securing API inputs and inferring static types." },

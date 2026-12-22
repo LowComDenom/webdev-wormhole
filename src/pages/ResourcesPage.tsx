@@ -25,6 +25,7 @@ const TOOLS: ToolEntry[] = [
   { name: "TypeScript", url: "https://www.typescriptlang.org/", category: "Languages & Runtimes", usedIn: "Both", summary: "Static type system used end-to-end across Relay's backend, frontend, and this interactive guide." },
   { name: "Node.js", url: "https://nodejs.org/", category: "Languages & Runtimes", usedIn: "Both", summary: "Server-side JS/TS runtime powering local tooling, tests, native SQLite, and the Express 5 track." },
   { name: "Rust", url: "https://www.rust-lang.org/", category: "Languages & Runtimes", usedIn: "Relay", summary: "Systems language (Edition 2024) powering the native 120fps GPUI desktop client track." },
+  { name: "PowerShell", url: "https://learn.microsoft.com/powershell/", category: "Languages & Runtimes", usedIn: "Relay", summary: "Cross-platform & Windows shell alternative to Bash for Relay's curl verification and deployment scripts." },
   { name: "Zod", url: "https://zod.dev/", category: "Languages & Runtimes", usedIn: "Relay", summary: "TypeScript-first runtime schema validator (v4) securing API inputs and inferring static types." },
 
   // Frontend & Native UI

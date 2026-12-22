@@ -1,4 +1,4 @@
-import type { BackendPath, DatabasePath, FrontendPath } from "@/context/StackContext";
+import type { BackendPath, DatabasePath, FrontendPath, ShellPath } from "@/context/StackContext";
 
 export type RelayFeatureId = "accounts" | "profiles" | "direct-messages" | "user-stats" | "group-chats" | "media-upload" | "group-search";
 
@@ -18,12 +18,13 @@ export const RELAY_FEATURES: RelayFeatureMeta[] = [
 
 export type LabId = "ts-event-loop" | "sql-workbench" | "middleware-pipeline" | "auth-ceremony" | "framework-comparator" | "media-waveform" | "animation-studio" | "search-algorithm" | "deploy-config";
 export type DiagramId = "fullstack-overview" | "er-schema" | "oauth-pkce" | "passkey-flow" | "edge-topology" | "search-pipeline";
-export type StackDimension = "frontend" | "backend" | "database";
+export type StackDimension = "frontend" | "backend" | "database" | "shell";
 
 export interface StackFilter {
   frontend?: FrontendPath[];
   backend?: BackendPath[];
   database?: DatabasePath[];
+  shell?: ShellPath[];
 }
 
 export interface CodeVariant { label: string; language: string; filename: string; code: string; note?: string; }
@@ -35,6 +36,7 @@ export type LessonSection =
   | { type: "adaptiveCode"; title: string; description?: string; dimension: "frontend"; variants: Record<FrontendPath, CodeVariant>; when?: StackFilter }
   | { type: "adaptiveCode"; title: string; description?: string; dimension: "backend"; variants: Record<BackendPath, CodeVariant>; when?: StackFilter }
   | { type: "adaptiveCode"; title: string; description?: string; dimension: "database"; variants: Record<DatabasePath, CodeVariant>; when?: StackFilter }
+  | { type: "adaptiveCode"; title: string; description?: string; dimension: "shell"; variants: Record<ShellPath, CodeVariant>; when?: StackFilter }
   | { type: "comparisonTable"; title: string; headers: string[]; rows: string[][]; when?: StackFilter }
   | { type: "diagram"; diagramId: DiagramId; title: string; caption: string; when?: StackFilter }
   | { type: "steps"; title: string; items: Array<{ title: string; detail: string; command?: string }>; when?: StackFilter };

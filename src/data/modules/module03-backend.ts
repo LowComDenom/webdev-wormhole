@@ -3,7 +3,9 @@ import routerRaw from "../../../relay/backend/src/server/router.ts?raw";
 import chatRoomRaw from "../../../relay/backend/src/server/chat-room.ts?raw";
 import testAuthScriptRaw from "../../../relay/backend/scripts/test-auth-profile.sh?raw";
 import testMessagingScriptRaw from "../../../relay/backend/scripts/test-messaging-idor.sh?raw";
-import { codeBlock, file, prose, quiz, steps, table } from "./dsl";
+import testAuthPs1Raw from "../../../relay/backend/scripts/test-auth-profile.ps1?raw";
+import testMessagingPs1Raw from "../../../relay/backend/scripts/test-messaging-idor.ps1?raw";
+import { callout, codeBlock, file, prose, quiz, steps, table } from "./dsl";
 
 export const module03: CurriculumModule = {
   id: "mod-03", number: 3, title: "Backend Architecture: Zero-Framework vs Express", shortTitle: "Backend API",
@@ -223,51 +225,99 @@ messagesRouter.post("/conversations/:id/messages", requireAuth, async (req, res)
     {
       id: "l-3-4", slug: "curl-api-testing-scripts", moduleId: "mod-03", number: "3.4",
       title: "Testing Your Backend with curl Scripts",
-      subtitle: "Master essential curl flags, cookie jars, and HTTP status assertions—then write reusable shell scripts that test Relay's auth, profile, group chat, and IDOR boundaries end-to-end.",
+      subtitle: "Master essential curl flags, cookie jars, and HTTP status assertions—then write reusable Bash or PowerShell scripts that test Relay's auth, profile, group chat, and IDOR boundaries end-to-end.",
       durationMinutes: 14, difficulty: "Beginner",
-      relayFeatures: ["accounts", "profiles", "direct-messages", "group-chats", "user-stats"], stackDimensions: ["backend"],
+      relayFeatures: ["accounts", "profiles", "direct-messages", "group-chats", "user-stats"], stackDimensions: ["backend", "shell"],
       walkthrough: {
         previousRecap: "In Lessons 3.1–3.3 we built Relay's router, validated REST endpoints, and Durable Object WebSocket room.",
-        buildGoal: "Create `backend/scripts/test-auth-profile.sh` and `backend/scripts/test-messaging-idor.sh` so you can verify your running backend with one repeatable terminal command before writing any frontend code.",
+        buildGoal: "Create `backend/scripts/test-auth-profile.{shellExt}` and `backend/scripts/test-messaging-idor.{shellExt}` so you can verify your running backend with one repeatable terminal command before writing any frontend code.",
         milestoneAfter: "You have a fast, repeatable curl smoke-test suite proving Relay's auth cookies, profile upserts, 3+ person groups, Zod 4 validation, and 403 IDOR guards all work—next, Module 4 dives deep into OAuth PKCE and Passkeys.",
         createdFiles: [
-          file("backend/scripts/test-auth-profile.sh", "Executable curl smoke test verifying 401 blocks, cookie jars (-c/-b), /api/me, PATCH /api/profile, and logout."),
-          file("backend/scripts/test-messaging-idor.sh", "Executable curl script seeding 3 members + 1 outsider to test 3+ groups, 400 Zod validation, and 403 IDOR guards."),
+          file("backend/scripts/test-auth-profile.{shellExt}", "Executable curl smoke test verifying 401 blocks, cookie jars (-c/-b), /api/me, PATCH /api/profile, and logout."),
+          file("backend/scripts/test-messaging-idor.{shellExt}", "Executable curl script seeding 3 members + 1 outsider to test 3+ groups, 400 Zod validation, and 403 IDOR guards."),
         ],
-        modifiedFiles: [file("backend/package.json", "Adds npm run test:curl to execute both backend verification scripts.")],
+        modifiedFiles: [file("backend/package.json", "Adds npm run test:curl and npm run test:curl:pwsh scripts to run backend verification.")],
       },
       sections: [
         prose("what-is-curl", "Why Test Your Newly Built Backend with curl Scripts?", [
           "**`curl`** is a ubiquitous command-line HTTP client preinstalled on macOS, Linux, and Windows. Before writing a single line of frontend UI, testing your REST API directly with `curl` isolates backend bugs immediately: you see exact HTTP status codes (`201`, `400`, `401`, `403`), raw `Set-Cookie` headers, and exact JSON error bodies with zero browser caching or CORS noise.",
-          "Rather than re-typing ad-hoc commands—or clicking manually through a GUI client every time you edit a route—saving your requests into **version-controlled Bash scripts** with **`set -euo pipefail`** turns `curl` into a repeatable end-to-end smoke test suite you can run locally or in CI.",
+          "Rather than re-typing ad-hoc commands—or clicking manually through a GUI client every time you edit a route—saving your requests into **version-controlled shell scripts** turns `curl` into a repeatable end-to-end smoke test suite you can run locally or in CI.",
         ]),
         table("Essential curl Flags for Backend API Testing", ["Flag", "What It Does", "Relay Testing Use Case"], [
           ["`-sS`", "Silent progress bar, but still print network/TLS errors", "Keeps test script output crisp while surfacing real failures"],
           ["`-i`", "Include raw HTTP response headers above the body", "Inspect `Set-Cookie: relay_session=...; HttpOnly; SameSite=Lax`"],
           ["`-X <METHOD>`", "Choose HTTP verb (`POST`, `PATCH`, `DELETE`)", "Send `PATCH /api/profile` or `POST /api/conversations`"],
           ["`-H \"Key: Val\"`", "Attach a custom request header", "Set `-H \"Content-Type: application/json\"` on JSON endpoints"],
-          ["`-d '<json>'`", "Send raw request body bytes", "Transmit JSON payloads for registration, profiles, and messages"],
+          ["`-d '<json>'` / `--data-binary \"@-\"`", "Send raw request body bytes (inline or piped from stdin)", "Transmit JSON payloads reliably without shell quote-stripping"],
           ["`-c <file>`", "Write incoming `Set-Cookie` headers to a cookie jar file", "Save `relay_session` right after `POST /api/auth/dev-register`"],
           ["`-b <file>`", "Read cookies from a cookie jar and send `Cookie:` header", "Authenticate subsequent calls to `/api/me`, `/api/profile`, and rooms"],
-          ["`-o /dev/null -w \"%{http_code}\"`", "Discard body and print only the 3-digit HTTP status code", "Assert exact `401`, `400`, `403`, or `201` responses in shell scripts"],
+          ["`-o <null> -w \"%{http_code}\"`", "Discard body and print only the 3-digit HTTP status code", "Assert exact `401`, `400`, `403`, or `201` responses in shell scripts"],
           ["`--fail-with-body`", "Exit non-zero on HTTP 4xx/5xx while printing error JSON", "Fail fast when a setup request breaks and still see Zod errors"],
         ]),
         prose("cookie-jars-assertions", "Cookie Jars (`-c` / `-b`), `trap` Cleanup & Portable JSON Parsing", [
-          "Because Relay stores sessions in **`HttpOnly` cookies** (not `localStorage` tokens), `curl` needs two matching flags: **`-c \"$COOKIE_JAR\"`** (*cookie-jar*, saves cookies the server sets) and **`-b \"$COOKIE_JAR\"`** (*cookie*, sends saved cookies back on later requests). Creating jars with **`mktemp`** and registering **`trap 'rm -f ...' EXIT`** guarantees temporary session files are deleted even if a test fails halfway.",
-          "To extract generated IDs like `userId` or `conversation.id` from JSON responses without forcing Windows or Linux readers to install extra binaries, our scripts use a one-line **`node -e`** helper (since Node.js is already installed for Relay). If you already have **`jq`** installed, `jq -r '.conversation.id'` works as a drop-in equivalent.",
-        ]),
-        codeBlock("Step 1: Write the Auth, Cookie Jar & Profile Smoke Test", "backend/scripts/test-auth-profile.sh", "bash", testAuthScriptRaw.trim(), "Tests anonymous 401 protection, session cookie storage (-c), authenticated reads (-b), profile upsert, and logout revocation."),
-        codeBlock("Step 2: Write the 3+ Group, Zod Validation & 403 IDOR Script", "backend/scripts/test-messaging-idor.sh", "bash", testMessagingScriptRaw.trim(), "Creates 4 isolated cookie jars (3 group members + 1 outsider) to prove membership authorization blocks IDOR reads and writes."),
+          "Because Relay stores sessions in **`HttpOnly` cookies** (not `localStorage` tokens), `curl` needs two matching flags: **`-c \"$COOKIE_JAR\"`** (*cookie-jar*, saves cookies the server sets) and **`-b \"$COOKIE_JAR\"`** (*cookie*, sends saved cookies back on later requests). Adding **`set -euo pipefail`**, creating jars with **`mktemp`**, and registering **`trap 'rm -f ...' EXIT`** guarantees scripts fail fast and clean up temporary session files even on error.",
+          "To extract generated IDs like `userId` or `conversation.id` from JSON responses without forcing extra installs, our Bash scripts use a one-line **`node -e`** helper (since Node.js is already installed for Relay). If you already have **`jq`** installed, `jq -r '.conversation.id'` works as a drop-in equivalent.",
+        ], undefined, { shell: ["bash"] }),
+        prose("cookie-jars-powershell", "PowerShell Guardrails: `curl.exe`, JSON Piping & `try / finally` Cleanup", [
+          "In **Windows PowerShell 5.1**, bare `curl` is a built-in alias for `Invoke-WebRequest`—not the real `curl` binary! Always invoke **`curl.exe`** explicitly in `.ps1` scripts so every flag (`-sS`, `-c`, `-b`, `-w`) works identically across Windows PowerShell 5.1 and cross-platform PowerShell 7 (`pwsh`).",
+          "Pair **`$ErrorActionPreference = \"Stop\"`** with **`(New-TemporaryFile).FullName`** inside a **`try { ... } finally { Remove-Item -Force ... }`** block so unhandled failures abort immediately and temp cookie jars are always deleted. Piping `@{ ... } | ConvertTo-Json -Compress` into **`curl.exe ... --data-binary \"@-\"`** avoids Windows command-line quote-escaping bugs completely, while **`ConvertFrom-Json`** parses JSON responses natively with zero external tools.",
+        ], undefined, { shell: ["powershell"] }),
+        callout("tip", "Prefer native PowerShell HTTP cmdlets over curl.exe?", "PowerShell also ships with `Invoke-RestMethod`, which tracks `HttpOnly` cookies in memory via `-SessionVariable` / `-WebSession` and auto-parses JSON with zero temporary files:", {
+          collapsible: true,
+          when: { shell: ["powershell"] },
+          codeExample: {
+            language: "powershell",
+            filename: "native-irm-example.ps1",
+            code: `# 1) Register and capture HttpOnly cookies directly in an in-memory WebRequestSession
+$body = @{ email = "irm@relay.dev"; handle = "irm_user"; displayName = "IRM User" } | ConvertTo-Json
+Invoke-RestMethod -Method Post -Uri "http://localhost:8787/api/auth/dev-register" \`
+  -ContentType "application/json" -Body $body -SessionVariable relaySession | Out-Null
+
+# 2) Replay the session automatically and read parsed JSON properties directly
+$me = Invoke-RestMethod -Uri "http://localhost:8787/api/me" -WebSession $relaySession
+Write-Host "Authenticated via Invoke-RestMethod as @$($me.user.handle)"`,
+          },
+        }),
+        {
+          type: "adaptiveCode",
+          title: "Step 1: Write the Auth, Cookie Jar & Profile Smoke Test",
+          description: "Tests anonymous 401 protection, session cookie storage (-c), authenticated reads (-b), profile upsert, and logout revocation.",
+          dimension: "shell",
+          variants: {
+            bash: { label: "Bash (macOS/Linux)", language: "bash", filename: "backend/scripts/test-auth-profile.sh", code: testAuthScriptRaw.trim() },
+            powershell: { label: "PowerShell (Windows/7+)", language: "powershell", filename: "backend/scripts/test-auth-profile.ps1", code: testAuthPs1Raw.trim() },
+          },
+        },
+        {
+          type: "adaptiveCode",
+          title: "Step 2: Write the 3+ Group, Zod Validation & 403 IDOR Script",
+          description: "Creates 4 isolated cookie jars (3 group members + 1 outsider) to prove membership authorization blocks IDOR reads and writes.",
+          dimension: "shell",
+          variants: {
+            bash: { label: "Bash (macOS/Linux)", language: "bash", filename: "backend/scripts/test-messaging-idor.sh", code: testMessagingScriptRaw.trim() },
+            powershell: { label: "PowerShell (Windows/7+)", language: "powershell", filename: "backend/scripts/test-messaging-idor.ps1", code: testMessagingPs1Raw.trim() },
+          },
+        },
         steps("Run Your curl Verification Scripts Against Local Wrangler", [
           { title: "Terminal 1: Start Relay Backend on :8787", detail: "Apply local D1 migrations and boot Wrangler Miniflare.", command: "cd relay/backend && npm run db:migrate:local && npm run dev" },
           { title: "Terminal 2: Make Scripts Executable & Run Both Tests", detail: "Run the combined `test:curl` script (defaults `BASE_URL` to `http://localhost:8787`).", command: "cd relay/backend && chmod +x scripts/*.sh && npm run test:curl" },
           { title: "Inspect Raw Headers Manually (Optional)", detail: "Pass `-i` to observe the exact `Set-Cookie` flags returned on sign-in.", command: "curl -i -X POST http://localhost:8787/api/auth/dev-register -H \"Content-Type: application/json\" -d '{\"email\":\"peek@relay.dev\",\"handle\":\"peek\",\"displayName\":\"Peek\"}'" },
-        ], { backend: ["none"] }),
+        ], { backend: ["none"], shell: ["bash"] }),
+        steps("Run Your PowerShell Verification Scripts Against Local Wrangler", [
+          { title: "Terminal 1: Start Relay Backend on :8787", detail: "Apply local D1 migrations and boot Wrangler Miniflare.", command: "Set-Location relay/backend; npm run db:migrate:local; npm run dev" },
+          { title: "Terminal 2: Run Both PowerShell Test Scripts", detail: "Execute both `.ps1` scripts directly (or run `npm run test:curl:pwsh` if PowerShell 7 `pwsh` is installed).", command: "Set-Location relay/backend; .\\scripts\\test-auth-profile.ps1; .\\scripts\\test-messaging-idor.ps1" },
+          { title: "Inspect Raw Headers Manually (Optional)", detail: "Pipe JSON into `curl.exe -i` to observe the exact `Set-Cookie` flags returned on sign-in.", command: "'{\"email\":\"peek@relay.dev\",\"handle\":\"peek\",\"displayName\":\"Peek\"}' | curl.exe -i -X POST http://localhost:8787/api/auth/dev-register -H \"Content-Type: application/json\" --data-binary \"@-\"" },
+        ], { backend: ["none"], shell: ["powershell"] }),
         steps("Run Your curl Verification Scripts Against Local Express 5", [
           { title: "Terminal 1: Start Your Local Express 5 Server on :3000", detail: "Boot your Node.js Express server listening on `http://localhost:3000`.", command: "cd relay/backend && node src/server/app.express.ts" },
           { title: "Terminal 2: Point BASE_URL at :3000 & Run Both Scripts", detail: "Override `BASE_URL` so both curl scripts target your Express server.", command: "cd relay/backend && chmod +x scripts/*.sh && BASE_URL=http://localhost:3000 npm run test:curl" },
           { title: "Inspect Raw Headers Manually (Optional)", detail: "Pass `-i` to inspect `Set-Cookie` and status headers directly.", command: "curl -i -X POST http://localhost:3000/api/auth/dev-register -H \"Content-Type: application/json\" -d '{\"email\":\"peek@relay.dev\",\"handle\":\"peek\",\"displayName\":\"Peek\"}'" },
-        ], { backend: ["express"] }),
+        ], { backend: ["express"], shell: ["bash"] }),
+        steps("Run Your PowerShell Verification Scripts Against Local Express 5", [
+          { title: "Terminal 1: Start Your Local Express 5 Server on :3000", detail: "Boot your Node.js Express server listening on `http://localhost:3000`.", command: "Set-Location relay/backend; node src/server/app.express.ts" },
+          { title: "Terminal 2: Pass -BaseUrl http://localhost:3000 to Both Scripts", detail: "Target your local Express server using the `-BaseUrl` script parameter.", command: "Set-Location relay/backend; .\\scripts\\test-auth-profile.ps1 -BaseUrl http://localhost:3000; .\\scripts\\test-messaging-idor.ps1 -BaseUrl http://localhost:3000" },
+          { title: "Inspect Raw Headers Manually (Optional)", detail: "Pipe JSON into `curl.exe -i` to inspect `Set-Cookie` and status headers directly.", command: "'{\"email\":\"peek@relay.dev\",\"handle\":\"peek\",\"displayName\":\"Peek\"}' | curl.exe -i -X POST http://localhost:3000/api/auth/dev-register -H \"Content-Type: application/json\" --data-binary \"@-\"" },
+        ], { backend: ["express"], shell: ["powershell"] }),
       ],
       quiz: [
         quiz("Which pair of `curl` flags saves Relay's `HttpOnly` session cookie from a login response and replays it on subsequent API calls?", [
@@ -276,12 +326,18 @@ messagesRouter.post("/conversations/:id/messages", requireAuth, async (req, res)
           "`-i` to save and `-d` to replay",
           "`-w` to save and `-o` to replay",
         ], 1, "`-c` (--cookie-jar) writes `Set-Cookie` headers to a file, and `-b` (--cookie) reads that file to send `Cookie:` headers on later requests."),
-        quiz("Why does `test-messaging-idor.sh` register a 4th authenticated user (`eve`) who is NOT in the group?", [
+        quiz("Why does `test-messaging-idor` register a 4th authenticated user (`eve`) who is NOT in the group?", [
           "Because Relay groups require 4 people minimum",
           "To prove that a valid logged-in session still receives `403 Forbidden` when trying to read or post to a private group it does not belong to",
           "Because `curl` can only open one cookie jar per script",
           "To trigger SQLite WAL checkpoints",
         ], 1, "Testing with an authenticated non-member proves your authorization (IDOR) guard enforces `conversation_members` membership—not just login status."),
+        quiz("Why do PowerShell scripts on Windows call `curl.exe` instead of bare `curl`?", [
+          "Windows does not include a `curl` binary",
+          "In Windows PowerShell 5.1, bare `curl` is a built-in alias for `Invoke-WebRequest`, which rejects standard curl flags like `-sS`, `-c`, and `-w`",
+          "Bare `curl` disables TLS encryption",
+          "`curl.exe` automatically installs Node.js",
+        ], 1, "Calling `curl.exe` explicitly invokes the real libcurl binary across Windows PowerShell 5.1 and PowerShell 7+, avoiding the legacy `Invoke-WebRequest` alias.", { shell: ["powershell"] }),
       ],
     },
   ],

@@ -1,11 +1,34 @@
 import { useState } from "react";
-import { Highlight, themes } from "prism-react-renderer";
+import { Highlight, Prism, themes } from "prism-react-renderer";
 import { Check, Copy, FileCode2 } from "lucide-react";
 import { useTheme } from "@/context/ThemeContext";
 import { cn } from "@/lib/utils";
 import { renderInlineText } from "./inlineText";
 
-const LANG_MAP: Record<string, string> = { svelte: "markup", vue: "markup", html: "markup", prisma: "graphql", jsonc: "json", toml: "yaml" };
+// Register lightweight Prism grammars for Bash & PowerShell (not bundled in prism-react-renderer's default set)
+if (!Prism.languages.bash) {
+  Prism.languages.bash = {
+    comment: { pattern: /(^|[^"{\\$])#.*/, lookbehind: true },
+    string: [{ pattern: /"(?:\\.|[^"\\])*"/, greedy: true }, { pattern: /'[^']*'/, greedy: true }],
+    variable: /\$(?:\{[^}]+\}|\w+)/,
+    keyword: /\b(?:if|then|else|elif|fi|for|in|do|done|while|local|export|set|trap|exit|return|echo|printf|bash|chmod|cd|cp|mkdir|rm)\b/,
+    operator: /&&|\|\||!=|==|\|/,
+    punctuation: /[{}[\];()]/,
+  };
+}
+if (!Prism.languages.powershell) {
+  Prism.languages.powershell = {
+    comment: [{ pattern: /<#[\s\S]*?#>/, greedy: true }, { pattern: /#.*/, greedy: true }],
+    string: [{ pattern: /"(?:`[\s\S]|[^"`])*"/, greedy: true }, { pattern: /'(?:''|[^'])*'/, greedy: true }],
+    variable: /\$(?:env:)?[a-zA-Z_]\w*/,
+    keyword: /\b(?:param|function|if|else|elseif|foreach|for|while|try|catch|finally|throw|return|exit)\b/i,
+    function: /\b(?:[A-Z][a-z]+-[A-Z][A-Za-z0-9]+|curl\.exe|pwsh|npm|npx|git|cargo|node)\b/,
+    operator: /-(?:eq|ne|gt|lt|ge|le|and|or|not)\b|\|/,
+    punctuation: /[{}[\];()]/,
+  };
+}
+
+const LANG_MAP: Record<string, string> = { svelte: "markup", vue: "markup", html: "markup", prisma: "graphql", jsonc: "json", toml: "yaml", sh: "bash", ps1: "powershell", pwsh: "powershell" };
 
 export function CodeBlock({ code, language, filename, caption, showLineNumbers = true, className }: {
   code: string; language: string; filename?: string; caption?: string; showLineNumbers?: boolean; className?: string;

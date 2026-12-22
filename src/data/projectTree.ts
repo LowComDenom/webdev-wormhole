@@ -25,6 +25,7 @@ export function resolveStackFilePath(templatePath: string, stack: StackSelection
 
   let out = templatePath
     .replaceAll("{uiExt}", uiExt)
+    .replaceAll("{shellExt}", stack.shell === "powershell" ? "ps1" : "sh")
     .replaceAll("{routerFile}", stack.backend === "express" ? "app.express.ts" : "router.ts")
     .replaceAll("{backendSuffix}", stack.backend === "express" ? ".express.ts" : ".ts")
     .replaceAll("{dbInitFile}", dbInit)

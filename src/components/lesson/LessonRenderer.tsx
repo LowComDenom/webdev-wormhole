@@ -115,7 +115,7 @@ export function LessonRenderer({ lesson, stackOverride }: { lesson: Lesson; stac
         </section>
       )}
 
-      <QuizCard key={`${lesson.id}-${stack.frontend}-${stack.backend}-${stack.database}`} lessonId={lesson.id} questions={visibleQuiz} />
+      <QuizCard key={`${lesson.id}-${stack.frontend}-${stack.backend}-${stack.database}-${stack.shell}`} lessonId={lesson.id} questions={visibleQuiz} />
     </div>
   );
 }

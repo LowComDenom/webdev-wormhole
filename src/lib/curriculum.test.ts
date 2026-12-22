@@ -18,6 +18,7 @@ import {
   type BackendPath,
   type DatabasePath,
   type FrontendPath,
+  type ShellPath,
   type StackSelection,
 } from "@/context/StackContext";
 
@@ -38,7 +39,9 @@ const renderVisibleLessonText = (slug: string, stack: StackSelection): string =>
           ? s.variants[stack.frontend]
           : s.dimension === "backend"
             ? s.variants[stack.backend]
-            : s.variants[stack.database];
+            : s.dimension === "shell"
+              ? s.variants[stack.shell]
+              : s.variants[stack.database];
         return { title: s.title, description: s.description, variant };
       }
       return s;
@@ -63,6 +66,7 @@ describe("curriculum integrity", () => {
       frontend: ["angular", "gpui", "react", "solid", "svelte", "vue"],
       backend: ["express", "none"],
       database: ["drizzle", "postgres", "sqlite"],
+      shell: ["bash", "powershell"],
     };
     for (const lesson of ALL_LESSONS) {
       for (const s of lesson.sections) {
@@ -115,7 +119,11 @@ describe("curriculum integrity", () => {
 
     const relayRoot = path.resolve(process.cwd(), "relay");
     const lastSlug = ALL_LESSONS[ALL_LESSONS.length - 1].slug;
-    for (const stack of [DEFAULT_STACK, { ...DEFAULT_STACK, frontend: "gpui" as const }]) {
+    for (const stack of [
+      DEFAULT_STACK,
+      { ...DEFAULT_STACK, frontend: "gpui" as const },
+      { ...DEFAULT_STACK, shell: "powershell" as const },
+    ]) {
       const files = collectPaths(buildRelayTreeForLesson(lastSlug, stack).root);
       if (stack.frontend === "gpui") {
         expect(files.some((p) => p.startsWith("gpui/"))).toBe(true);
@@ -123,6 +131,15 @@ describe("curriculum integrity", () => {
       } else {
         expect(files.some((p) => p.startsWith("frontend/"))).toBe(true);
         expect(files.some((p) => p.startsWith("gpui/"))).toBe(false);
+      }
+      if (stack.shell === "powershell") {
+        expect(files).toContain("backend/scripts/test-auth-profile.ps1");
+        expect(files).toContain("backend/scripts/test-messaging-idor.ps1");
+        expect(files.some((p) => p.endsWith(".sh"))).toBe(false);
+      } else {
+        expect(files).toContain("backend/scripts/test-auth-profile.sh");
+        expect(files).toContain("backend/scripts/test-messaging-idor.sh");
+        expect(files.some((p) => p.endsWith(".ps1"))).toBe(false);
       }
       for (const rel of files) expect(fs.existsSync(path.join(relayRoot, rel)), `Expected relay/${rel}`).toBe(true);
     }
@@ -148,39 +165,62 @@ describe("curriculum integrity", () => {
       }
     }
 
-    // Verify Lesson 3.4 (curl API testing scripts) is present and adapts between Wrangler (:8787) and Express (:3000)
+    // Verify Lesson 3.4 (curl API testing scripts) adapts across backend (:8787 vs :3000) and shell (.sh vs .ps1)
     const curlLesson = getLessonBySlug("curl-api-testing-scripts");
     expect(curlLesson?.moduleId).toBe("mod-03");
     expect(curlLesson?.walkthrough.createdFiles.map((f) => f.path)).toEqual([
-      "backend/scripts/test-auth-profile.sh",
-      "backend/scripts/test-messaging-idor.sh",
+      "backend/scripts/test-auth-profile.{shellExt}",
+      "backend/scripts/test-messaging-idor.{shellExt}",
     ]);
-    expect(renderVisibleLessonText("curl-api-testing-scripts", DEFAULT_STACK)).toContain("http://localhost:8787");
-    expect(renderVisibleLessonText("curl-api-testing-scripts", { ...DEFAULT_STACK, backend: "express" })).toContain("http://localhost:3000");
+    const curlBashNone = renderVisibleLessonText("curl-api-testing-scripts", DEFAULT_STACK);
+    expect(curlBashNone).toContain("http://localhost:8787");
+    expect(curlBashNone).toContain("set -euo pipefail");
+    expect(curlBashNone).toContain("chmod +x");
+    expect(curlBashNone).not.toContain("curl.exe");
+    expect(curlBashNone).not.toContain("ConvertFrom-Json");
+
+    const curlBashExpress = renderVisibleLessonText("curl-api-testing-scripts", { ...DEFAULT_STACK, backend: "express" });
+    expect(curlBashExpress).toContain("http://localhost:3000");
+
+    const curlPwshNone = renderVisibleLessonText("curl-api-testing-scripts", { ...DEFAULT_STACK, shell: "powershell" });
+    expect(curlPwshNone).toContain("curl.exe");
+    expect(curlPwshNone).toContain("ConvertFrom-Json");
+    expect(curlPwshNone).toContain("test-auth-profile.ps1");
+    expect(curlPwshNone).toContain("Invoke-RestMethod");
+    expect(curlPwshNone).not.toContain("chmod +x");
+    expect(curlPwshNone).not.toContain("#!/usr/bin/env bash");
+    expect(curlPwshNone).not.toContain("set -euo pipefail");
+
+    const curlPwshExpress = renderVisibleLessonText("curl-api-testing-scripts", { ...DEFAULT_STACK, backend: "express", shell: "powershell" });
+    expect(curlPwshExpress).toContain("-BaseUrl http://localhost:3000");
+    expect(curlPwshExpress).toContain("curl.exe");
   });
 
-  it("keeps displayed prose, code, callouts, quizzes, and visible lessons strictly consistent across all 36 stack combinations", () => {
+  it("keeps displayed prose, code, callouts, quizzes, and visible lessons strictly consistent across all 72 stack combinations", () => {
     const frontends: FrontendPath[] = ["react", "svelte", "solid", "vue", "angular", "gpui"];
     const backends: BackendPath[] = ["none", "express"];
     const databases: DatabasePath[] = ["sqlite", "drizzle", "postgres"];
+    const shells: ShellPath[] = ["bash", "powershell"];
 
     for (const frontend of frontends) {
       for (const backend of backends) {
         for (const database of databases) {
-          const stack: StackSelection = { ...DEFAULT_STACK, frontend, backend, database };
-          const visible = getVisibleLessons(stack);
-          expect(visible.length).toBeGreaterThanOrEqual(27);
-          for (const mod of MODULES) {
-            expect(getVisibleModuleLessons(mod, stack).length, `${mod.id} on ${frontend}/${backend}/${database}`).toBeGreaterThan(0);
-          }
-          for (const l of visible) {
-            const visibleProse = l.sections.filter((s) => s.type === "prose" && matchesStack(s.when, stack));
-            const visibleQuiz = l.quiz.filter((q) => matchesStack(q.when, stack));
-            expect(visibleProse.length, `${l.slug} prose on ${frontend}/${backend}/${database}`).toBeGreaterThan(0);
-            expect(visibleQuiz.length, `${l.slug} quiz on ${frontend}/${backend}/${database}`).toBeGreaterThan(0);
-            const { prev, next } = getNextPrevLesson(l.slug, stack);
-            if (prev) expect(matchesStack(prev.when, stack)).toBe(true);
-            if (next) expect(matchesStack(next.when, stack)).toBe(true);
+          for (const shell of shells) {
+            const stack: StackSelection = { ...DEFAULT_STACK, frontend, backend, database, shell };
+            const visible = getVisibleLessons(stack);
+            expect(visible.length).toBeGreaterThanOrEqual(27);
+            for (const mod of MODULES) {
+              expect(getVisibleModuleLessons(mod, stack).length, `${mod.id} on ${frontend}/${backend}/${database}/${shell}`).toBeGreaterThan(0);
+            }
+            for (const l of visible) {
+              const visibleProse = l.sections.filter((s) => s.type === "prose" && matchesStack(s.when, stack));
+              const visibleQuiz = l.quiz.filter((q) => matchesStack(q.when, stack));
+              expect(visibleProse.length, `${l.slug} prose on ${frontend}/${backend}/${database}/${shell}`).toBeGreaterThan(0);
+              expect(visibleQuiz.length, `${l.slug} quiz on ${frontend}/${backend}/${database}/${shell}`).toBeGreaterThan(0);
+              const { prev, next } = getNextPrevLesson(l.slug, stack);
+              if (prev) expect(matchesStack(prev.when, stack)).toBe(true);
+              if (next) expect(matchesStack(next.when, stack)).toBe(true);
+            }
           }
         }
       }
@@ -260,5 +300,14 @@ describe("curriculum integrity", () => {
     const l93Gpui = renderVisibleLessonText("deploy-frontend-edge", gpuiStack);
     expect(l93Gpui).toContain("cargo build --release");
     expect(l93Gpui).not.toContain("vite build");
+
+    // PowerShell terminal steps in Modules 5, 9, and 10
+    const pwshStack: StackSelection = { ...DEFAULT_STACK, shell: "powershell" };
+    expect(renderVisibleLessonText("frontend-local-dev", pwshStack)).toContain("Set-Location relay/frontend");
+    expect(renderVisibleLessonText("gpui-rust-client", { ...pwshStack, frontend: "gpui" })).toContain("$env:RELAY_API_URL");
+    expect(renderVisibleLessonText("deploy-cloudflare-d1-guide", pwshStack)).toContain("npx wrangler d1 create relay-db; npx wrangler r2 bucket create relay-media");
+    expect(renderVisibleLessonText("deploy-frontend-edge", pwshStack)).toContain("Set-Location relay/frontend; npm run typecheck; npm run build");
+    expect(renderVisibleLessonText("deploy-frontend-edge", { ...pwshStack, frontend: "gpui" })).toContain("Copy-Item .env.example .env");
+    expect(renderVisibleLessonText("testing-launch-checklist", pwshStack)).toContain("npm run typecheck; if ($LASTEXITCODE -eq 0) { npm test }");
   });
 });

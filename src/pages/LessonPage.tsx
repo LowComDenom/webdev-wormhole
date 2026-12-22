@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import { Link, useParams } from "react-router-dom";
+import { Link, useParams } from "react-router";
 import { ArrowLeft, ArrowRight, CheckCircle2, Clock, Circle, Info } from "lucide-react";
 import { getLessonBySlug, getModuleById, getNextPrevLesson, matchesStack } from "@/data/curriculum";
 import { BACKEND_LABELS, DATABASE_LABELS, FRONTEND_LABELS, useStack, type StackSelection } from "@/context/StackContext";

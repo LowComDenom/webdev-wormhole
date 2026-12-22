@@ -115,7 +115,7 @@ export function executeSql(db: Database, sql: string): SqlExecutionResult {
 export interface TableSchemaInfo { name: string; columns: Array<{ name: string; type: string; pk: boolean; notnull: boolean }>; rowCount: number }
 
 export function getSchemaMetadata(db: Database): TableSchemaInfo[] {
-  const res = db.exec("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' ORDER BY name;");
+  const res = db.exec("SELECT name FROM sqlite_schema WHERE type='table' AND name NOT LIKE 'sqlite_%' ORDER BY name;");
   if (!res.length) return [];
   return res[0].values.map((row) => {
     const name = String(row[0]);

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Link } from "react-router-dom";
+import { Link } from "react-router";
 import { CheckCircle2, Clock } from "lucide-react";
 import { MODULES, RELAY_FEATURES, formatDuration, getCurriculumDurationMinutes, getModuleDurationMinutes, getVisibleLessons, getVisibleModuleLessons } from "@/data/curriculum";
 import type { RelayFeatureId } from "@/data/types";

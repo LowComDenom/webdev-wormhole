@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from "react";
-import { Link, useLocation } from "react-router-dom";
-import { BookOpen, Cloud, ExternalLink, FlaskConical, Github, Layers, Menu, MessageSquare, Moon, Orbit, SlidersHorizontal, Sun } from "lucide-react";
+import { Link, useLocation } from "react-router";
+import { BookOpen, Cloud, ExternalLink, FlaskConical, Layers, Menu, MessageSquare, Moon, Orbit, SlidersHorizontal, Sun } from "lucide-react";
+import { GithubIcon } from "@/components/ui/github-icon";
 import { getVisibleLessons } from "@/data/curriculum";
 import { useProgress } from "@/context/ProgressContext";
 import { useStack } from "@/context/StackContext";
@@ -67,7 +68,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             </Sheet>
 
             <Link to="/" className="flex items-center gap-2.5 text-sm sm:text-base">
-              <span className="flex h-8 w-8 items-center justify-center rounded-full border border-primary/60 bg-gradient-to-br from-violet-500 via-fuchsia-500 to-sky-400 text-white starlight-btn-primary">
+              <span className="flex h-8 w-8 items-center justify-center rounded-full border border-primary/60 bg-linear-to-br from-violet-500 via-fuchsia-500 to-sky-400 text-white starlight-btn-primary">
                 <Orbit className="h-4 w-4" />
               </span>
               <span className="whitespace-nowrap font-display font-bold text-base sm:text-lg tracking-tight">WebDev Wormhole</span>
@@ -128,7 +129,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             rel="noopener noreferrer"
             className="inline-flex items-center gap-1.5 rounded-full border border-border bg-muted/75 nebula-well px-3 py-1 text-xs font-medium text-foreground hover:border-primary/60 hover:text-primary transition-colors"
           >
-            <Github className="h-3.5 w-3.5" /><span>Source Repo</span><ExternalLink className="h-3 w-3 opacity-70" />
+            <GithubIcon className="h-3.5 w-3.5" /><span>Source Repo</span><ExternalLink className="h-3 w-3 opacity-70" />
           </a>
         </div>
       </footer>

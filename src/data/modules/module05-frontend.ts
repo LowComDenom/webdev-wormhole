@@ -66,7 +66,7 @@ export const module05: CurriculumModule = {
               label: "React 19", language: "tsx", filename: "frontend/src/components/ThreadHeader.tsx",
               note: "React 19 Compiler auto-memoizes renders; pair with `<ViewTransition>` and `<Activity>`. Styled with Tailwind v4 & spring motion in Module 7.",
               code: `// React 19 optimistic message thread using plain semantic HTML + minimal basic inline CSS
-import { useOptimistic, useState, useTransition, type FormEvent } from "react";
+import { useOptimistic, useState, useTransition, type SubmitEvent } from "react";
 interface Message { id: string; body: string; pending?: boolean }
 
 export function ThreadHeader({ title, initialMessages, sendToApi }: {
@@ -81,7 +81,7 @@ export function ThreadHeader({ title, initialMessages, sendToApi }: {
     (cur, body: string) => [...cur, { id: \`tmp-\${Date.now()}\`, body, pending: true }]
   );
 
-  function handleSend(e: FormEvent) {
+  function handleSend(e: SubmitEvent<HTMLFormElement>) {
     e.preventDefault();
     const text = draft.trim(); if (!text) return;
     setDraft("");
@@ -253,7 +253,7 @@ export class ThreadHeaderComponent {
             react: {
               label: "React 19", language: "tsx", filename: "frontend/src/components/ProfileEditor.tsx",
               code: `// Controlled accessible profile form (styled with Tailwind CSS v4 in Module 7)
-import { useState, type FormEvent } from "react";
+import { useState, type SubmitEvent } from "react";
 export interface ProfileFormValues { displayName: string; bio: string; statusText: string; }
 
 export function ProfileEditor({ initial, onSave }: { initial: ProfileFormValues; onSave: (next: ProfileFormValues) => Promise<void> }) {
@@ -262,7 +262,7 @@ export function ProfileEditor({ initial, onSave }: { initial: ProfileFormValues;
   const [saved, setSaved] = useState(false);
   const valid = form.displayName.trim().length >= 2; // Derived validity—no extra state
 
-  async function submit(e: FormEvent) {
+  async function submit(e: SubmitEvent<HTMLFormElement>) {
     e.preventDefault(); if (!valid) return;
     setSaving(true); setSaved(false);
     try { await onSave(form); setSaved(true); } finally { setSaving(false); }
@@ -786,7 +786,7 @@ RELAY_API_URL=http://localhost:8787`,
       sections: [
         prose("gpui-architecture", "Packaging & Launching the Native GPUI (Rust) Desktop Client", [
           "Because Relay exposes clean JSON REST endpoints (`/api/*`) and standard WebSockets (`/api/ws/:roomId`), the exact same Cloudflare Worker serves our **native 120fps Rust desktop client** built with **GPUI (`https://gpui.rs/`)**—with zero browser engine or Electron overhead.",
-          "Three crates power the bridge: **`reqwest`** (`rustls-tls` + `cookie_store`) retains Relay's `HttpOnly` `relay_session` cookie across HTTPS calls; **`tokio-tungstenite`** streams `wss://<worker>.workers.dev/api/ws/:roomId` rooms; and **`dotenvy`** reads `RELAY_API_URL` from `gpui/.env` at startup.",
+          "Three crates power the bridge: **`reqwest`** (`rustls` + `cookie_store`) retains Relay's `HttpOnly` `relay_session` cookie across HTTPS calls; **`tokio-tungstenite`** streams `wss://<worker>.workers.dev/api/ws/:roomId` rooms; and **`dotenvy`** reads `RELAY_API_URL` from `gpui/.env` at startup.",
         ]),
         codeBlock("Step 1: Configure the GPUI Crate in gpui/Cargo.toml", "gpui/Cargo.toml", "toml", gpuiCargoRaw.trim()),
         codeBlock("Step 2: Launch the Native GPUI Window in gpui/src/main.rs", "gpui/src/main.rs", "rust", gpuiMainRaw.trim()),

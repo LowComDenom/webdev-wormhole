@@ -1,4 +1,4 @@
-import { Link } from "react-router-dom";
+import { Link } from "react-router";
 import { ArrowUpRight, Sparkles } from "lucide-react";
 import { useStack, FRONTEND_LABELS, DATABASE_LABELS, BACKEND_LABELS } from "@/context/StackContext";
 import { Badge } from "@/components/ui/badge";

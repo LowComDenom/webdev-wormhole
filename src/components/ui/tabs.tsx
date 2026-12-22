@@ -8,10 +8,10 @@ export const TabsList = ({ className, ...props }: ComponentProps<typeof TabsPrim
 );
 export const TabsTrigger = ({ className, ...props }: ComponentProps<typeof TabsPrimitive.Trigger>) => (
   <TabsPrimitive.Trigger
-    className={cn("inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-md px-3 py-1 text-xs font-medium transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring data-[state=active]:bg-background data-[state=active]:text-foreground data-[state=active]:shadow-xs hover:text-foreground disabled:pointer-events-none disabled:opacity-50", className)}
+    className={cn("inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-md px-3 py-1 text-xs font-medium transition-all cursor-pointer focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring data-[state=active]:bg-background data-[state=active]:text-foreground data-[state=active]:shadow-xs hover:text-foreground disabled:pointer-events-none disabled:opacity-50", className)}
     {...props}
   />
 );
 export const TabsContent = ({ className, ...props }: ComponentProps<typeof TabsPrimitive.Content>) => (
-  <TabsPrimitive.Content className={cn("mt-3 focus-visible:outline-none", className)} {...props} />
+  <TabsPrimitive.Content className={cn("mt-3 focus-visible:outline-hidden", className)} {...props} />
 );

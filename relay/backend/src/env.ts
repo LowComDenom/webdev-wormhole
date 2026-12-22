@@ -1,6 +1,4 @@
-/// <reference types="@cloudflare/workers-types" />
-
-// Typed Cloudflare Workers bindings matching relay/wrangler.jsonc
+// Typed Cloudflare Workers bindings matching relay/backend/wrangler.jsonc (global types from `wrangler types`)
 export interface Env {
   DB: D1Database;
   MEDIA: R2Bucket;

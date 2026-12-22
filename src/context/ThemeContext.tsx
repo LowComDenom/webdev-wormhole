@@ -15,9 +15,9 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   }, [theme]);
 
   return (
-    <ThemeContext.Provider value={{ theme, setTheme, toggleTheme: () => setTheme((p) => (p === "dark" ? "light" : "dark")) }}>
+    <ThemeContext value={{ theme, setTheme, toggleTheme: () => setTheme((p) => (p === "dark" ? "light" : "dark")) }}>
       {children}
-    </ThemeContext.Provider>
+    </ThemeContext>
   );
 }
 

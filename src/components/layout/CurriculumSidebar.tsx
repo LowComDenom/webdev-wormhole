@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Link, useParams } from "react-router-dom";
+import { Link, useParams } from "react-router";
 import { CheckCircle2, Circle, Clock, Search } from "lucide-react";
 import { MODULES, formatDuration, getCurriculumDurationMinutes, getVisibleLessons, getVisibleModuleLessons } from "@/data/curriculum";
 import { useProgress } from "@/context/ProgressContext";

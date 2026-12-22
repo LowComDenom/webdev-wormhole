@@ -8,7 +8,7 @@ export function Slider({ className, ...props }: ComponentProps<typeof SliderPrim
       <SliderPrimitive.Track className="relative h-1.5 w-full grow overflow-hidden rounded-full bg-secondary">
         <SliderPrimitive.Range className="absolute h-full bg-primary" />
       </SliderPrimitive.Track>
-      <SliderPrimitive.Thumb className="block h-4 w-4 rounded-full border-2 border-primary bg-background shadow-sm transition-transform focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring hover:scale-110" />
+      <SliderPrimitive.Thumb className="block h-4 w-4 rounded-full border-2 border-primary bg-background shadow-sm transition-transform focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring hover:scale-110" />
     </SliderPrimitive.Root>
   );
 }

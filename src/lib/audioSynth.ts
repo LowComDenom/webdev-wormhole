@@ -45,7 +45,7 @@ export function createAudioBlobUrl(seed = 1, durationSec = 4.2) {
 }
 
 export async function extractWaveformFromBlob(blob: Blob, barCount = 48) {
-  const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+  const AudioCtx = globalThis.AudioContext;
   if (!AudioCtx) return { peaks: Array.from({ length: barCount }, (_, i) => 0.25 + ((i * 19) % 70) / 100), durationSec: 5 };
   const ctx = new AudioCtx();
   try {

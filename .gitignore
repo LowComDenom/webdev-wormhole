@@ -158,3 +158,6 @@ vite.config.ts.timestamp-*
 
 # Generated WASM copied by scripts/copy-wasm.mjs
 public/sql-wasm.wasm
+
+# Generated Cloudflare Workers types (regenerated via `wrangler types`)
+worker-configuration.d.ts

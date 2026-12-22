@@ -77,7 +77,7 @@ export function StyledProfileField({ id, label, value, invalid, onChange }: {
       <label htmlFor={id} className="text-xs font-semibold text-foreground">{label}</label>
       <input
         id={id} value={value} aria-invalid={invalid} onChange={(e) => onChange(e.target.value)}
-        className="w-full rounded-lg border border-border bg-background px-3 py-1.5 text-sm outline-none focus-visible:ring-2 focus-visible:ring-primary aria-[invalid=true]:border-rose-500"
+        className="w-full rounded-lg border border-border bg-background px-3 py-1.5 text-sm outline-hidden focus-visible:ring-2 focus-visible:ring-primary aria-[invalid=true]:border-rose-500"
       />
     </div>
   );
@@ -98,7 +98,7 @@ export function ActivityBarSkeleton() {
   <label for={id} class="text-xs font-semibold text-foreground">{label}</label>
   <input
     {id} bind:value aria-invalid={invalid}
-    class="w-full rounded-lg border border-border bg-background px-3 py-1.5 text-sm outline-none focus-visible:ring-2 focus-visible:ring-primary aria-[invalid=true]:border-rose-500"
+    class="w-full rounded-lg border border-border bg-background px-3 py-1.5 text-sm outline-hidden focus-visible:ring-2 focus-visible:ring-primary aria-[invalid=true]:border-rose-500"
   />
 </div>`,
             },
@@ -113,7 +113,7 @@ export function StyledProfileField(props: {
       <label for={props.id} class="text-xs font-semibold text-foreground">{props.label}</label>
       <input
         id={props.id} value={props.value} aria-invalid={props.invalid} onInput={(e) => props.onChange(e.currentTarget.value)}
-        class="w-full rounded-lg border border-border bg-background px-3 py-1.5 text-sm outline-none focus-visible:ring-2 focus-visible:ring-primary aria-[invalid=true]:border-rose-500"
+        class="w-full rounded-lg border border-border bg-background px-3 py-1.5 text-sm outline-hidden focus-visible:ring-2 focus-visible:ring-primary aria-[invalid=true]:border-rose-500"
       />
     </div>
   );
@@ -131,7 +131,7 @@ const model = defineModel<string>({ default: "" });
     <label :for="id" class="text-xs font-semibold text-foreground">{{ label }}</label>
     <input
       :id="id" v-model="model" :aria-invalid="invalid"
-      class="w-full rounded-lg border border-border bg-background px-3 py-1.5 text-sm outline-none focus-visible:ring-2 focus-visible:ring-primary aria-[invalid=true]:border-rose-500"
+      class="w-full rounded-lg border border-border bg-background px-3 py-1.5 text-sm outline-hidden focus-visible:ring-2 focus-visible:ring-primary aria-[invalid=true]:border-rose-500"
     />
   </div>
 </template>`,
@@ -148,7 +148,7 @@ import { Component, input, output } from "@angular/core";
     <input
       [id]="id()" [value]="value()" [attr.aria-invalid]="invalid()"
       (input)="valueChange.emit($any($event.target).value)"
-      class="w-full rounded-lg border border-border bg-background px-3 py-1.5 text-sm outline-none focus-visible:ring-2 focus-visible:ring-primary aria-[invalid=true]:border-rose-500"
+      class="w-full rounded-lg border border-border bg-background px-3 py-1.5 text-sm outline-hidden focus-visible:ring-2 focus-visible:ring-primary aria-[invalid=true]:border-rose-500"
     />
   </div>\`,
 })

@@ -1,4 +1,5 @@
-import { Cloud, FolderGit2, Github, MonitorSmartphone } from "lucide-react";
+import { Cloud, FolderGit2, MonitorSmartphone } from "lucide-react";
+import { GithubIcon } from "@/components/ui/github-icon";
 import { DeployConfigLab } from "@/components/labs/DeployConfigLab";
 import { ArchitectureDiagram } from "@/components/lesson/ArchitectureDiagram";
 import { CodeBlock } from "@/components/lesson/CodeBlock";
@@ -170,7 +171,7 @@ export function DeployGuidePage() {
       <Card>
         <CardHeader className="pb-2">
           <CardTitle className="flex items-center gap-2 text-base">
-            <Github className="h-4 w-4" />
+            <GithubIcon className="h-4 w-4" />
             Deploying This Teaching Site to GitHub Pages
           </CardTitle>
         </CardHeader>

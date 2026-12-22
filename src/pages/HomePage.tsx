@@ -1,4 +1,4 @@
-import { Link } from "react-router-dom";
+import { Link } from "react-router";
 import { ArrowRight, AudioWaveform, BarChart3, BookOpen, Clock, Cloud, FlaskConical, MessageSquare, Search, ShieldCheck, Sparkles, UserCircle2, Users } from "lucide-react";
 import { MODULES, RELAY_FEATURES, formatDuration, getCurriculumDurationMinutes, getModuleDurationMinutes, getVisibleLessons, getVisibleModuleLessons } from "@/data/curriculum";
 import { useProgress } from "@/context/ProgressContext";
@@ -33,7 +33,7 @@ export function HomePage() {
             </Badge>
             <h1 className="text-4xl sm:text-5xl lg:text-6xl font-bold tracking-tight leading-[1.08]">
               Master Fullstack Web Engineering by Building{" "}
-              <span className="inline-block bg-gradient-to-r from-violet-400 via-fuchsia-400 to-sky-400 bg-clip-text text-transparent">Relay</span>
+              <span className="inline-block bg-linear-to-r from-violet-400 via-fuchsia-400 to-sky-400 bg-clip-text text-transparent">Relay</span>
             </h1>
             <p className="text-base sm:text-lg text-muted-foreground leading-relaxed max-w-2xl">
               An interactive guide from TypeScript and Node.js foundations to deploying a Cloudflare Workers-native messaging app with SQLite/Drizzle/Postgres, OAuth PKCE, Passkeys, Tailwind animations, audio waveforms, BM25 search, and a native GPUI (Rust) desktop client track.

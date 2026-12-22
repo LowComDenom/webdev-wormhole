@@ -63,7 +63,7 @@ const TOOLS: ToolEntry[] = [
   { name: "WebAuthn Guide", url: "https://webauthn.guide/", category: "Auth & Rust Networking", usedIn: "Relay", summary: "Interactive specification guide for hardware-backed passwordless passkey ceremonies." },
   { name: "Tokio", url: "https://tokio.rs/", category: "Auth & Rust Networking", usedIn: "Relay", summary: "Asynchronous Rust runtime driving HTTPS requests and WebSocket streams in the GPUI client." },
   { name: "Serde", url: "https://serde.rs/", category: "Auth & Rust Networking", usedIn: "Relay", summary: "Rust serialization framework mapping JSON DTOs cleanly between Workers and GPUI." },
-  { name: "reqwest", url: "https://docs.rs/reqwest/", category: "Auth & Rust Networking", usedIn: "Relay", summary: "Rust HTTPS client with rustls-tls and persistent cookie jars for Relay session auth." },
+  { name: "reqwest", url: "https://docs.rs/reqwest/", category: "Auth & Rust Networking", usedIn: "Relay", summary: "Rust HTTPS client with rustls and persistent cookie jars for Relay session auth." },
   { name: "tokio-tungstenite", url: "https://docs.rs/tokio-tungstenite/", category: "Auth & Rust Networking", usedIn: "Relay", summary: "Async Rust WebSocket client connecting GPUI to Relay's wss:// Durable Object rooms." },
 
   // Testing & Deployment

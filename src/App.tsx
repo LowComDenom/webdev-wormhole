@@ -1,4 +1,4 @@
-import { HashRouter, Route, Routes } from "react-router-dom";
+import { HashRouter, Route, Routes } from "react-router";
 import { ThemeProvider } from "@/context/ThemeContext";
 import { StackProvider } from "@/context/StackContext";
 import { ProgressProvider } from "@/context/ProgressContext";

@@ -47,7 +47,7 @@ export function StackProvider({ children }: { children: ReactNode }) {
   }, [stack]);
 
   return (
-    <StackContext.Provider
+    <StackContext
       value={{
         stack,
         setFrontend: (frontend) => setStack((s) => ({ ...s, frontend })),
@@ -58,7 +58,7 @@ export function StackProvider({ children }: { children: ReactNode }) {
       }}
     >
       {children}
-    </StackContext.Provider>
+    </StackContext>
   );
 }
 

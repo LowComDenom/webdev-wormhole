@@ -83,7 +83,7 @@ describe("curriculum integrity", () => {
 
   it("stays up to date with Angular 22 and Prisma 7 contemporary standards", () => {
     const serialized = JSON.stringify(ALL_LESSONS);
-    for (const forbidden of ["Angular 19", "ReactiveFormsModule", "prisma-client-js", "parsed.error.flatten()", "await db.transaction("]) {
+    for (const forbidden of ["Angular 19", "ReactiveFormsModule", "prisma-client-js", "parsed.error.flatten()", "await db.transaction(", "FormEvent", "bg-gradient-to-", "react-router-dom"]) {
       expect(serialized).not.toContain(forbidden);
     }
     for (const required of ["@angular/forms/signals", "profileForm().valid()", "z.flattenError(", "await db.batch([", "prisma.config.ts", 'provider = \\"prisma-client\\"']) {

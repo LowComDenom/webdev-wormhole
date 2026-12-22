@@ -48,7 +48,7 @@ export function ProgressProvider({ children }: { children: ReactNode }) {
     getCompletionPercent: (total) => (total <= 0 ? 0 : Math.round((state.completedLessons.length / total) * 100)),
   };
 
-  return <ProgressContext.Provider value={value}>{children}</ProgressContext.Provider>;
+  return <ProgressContext value={value}>{children}</ProgressContext>;
 }
 
 export function useProgress() {

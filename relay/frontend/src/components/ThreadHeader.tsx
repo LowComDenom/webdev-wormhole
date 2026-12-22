@@ -1,5 +1,5 @@
 // React 19 optimistic message thread: instant 0ms UI updates with auto-rollback on error
-import { useOptimistic, useState, useTransition, type FormEvent } from "react";
+import { useOptimistic, useState, useTransition, type SubmitEvent } from "react";
 
 export interface ThreadMessage { id: string; senderName?: string; body: string; pending?: boolean; }
 
@@ -14,7 +14,7 @@ export function ThreadHeader({ title, initialMessages, sendToApi }: {
     ...cur, { id: `tmp-${Date.now()}`, senderName: "You", body, pending: true },
   ]);
 
-  function handleSend(e: FormEvent) {
+  function handleSend(e: SubmitEvent<HTMLFormElement>) {
     e.preventDefault();
     const text = draft.trim();
     if (!text) return;

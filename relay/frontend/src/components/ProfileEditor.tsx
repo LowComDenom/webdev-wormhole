@@ -1,5 +1,5 @@
 // Controlled accessible profile form syncing with Relay's PATCH /api/profile upsert
-import { useState, type FormEvent } from "react";
+import { useState, type SubmitEvent } from "react";
 
 export interface ProfileFormValues { displayName: string; bio: string; statusText: string; }
 
@@ -9,7 +9,7 @@ export function ProfileEditor({ initial, onSave }: { initial: ProfileFormValues;
   const [savedNotice, setSavedNotice] = useState(false);
   const valid = form.displayName.trim().length >= 2;
 
-  async function submit(e: FormEvent) {
+  async function submit(e: SubmitEvent<HTMLFormElement>) {
     e.preventDefault();
     if (!valid) return;
     setSaving(true); setSavedNotice(false);

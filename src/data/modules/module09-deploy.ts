@@ -41,7 +41,11 @@ export const module09: CurriculumModule = {
         diagram("edge-topology", "Cloudflare Workers Production Topology", "Inspect how Workers connect to D1 SQLite, R2 storage, and Durable Objects."),
         codeBlock("Step 1: Wire Relay Together in backend/src/worker.ts", "backend/src/worker.ts", "typescript", workerRaw.trim()),
       ],
-      quiz: [quiz("What is `ctx.waitUntil(promise)` used for in Cloudflare Workers?", ["Blocking the client until analytics finish writing", "Keeping the isolate alive briefly after sending the response to finish non-critical background work", "Opening a raw TCP listener on port 3000", "Disabling CORS checks"], 1, "`ctx.waitUntil()` returns a fast response immediately while finishing logs, telemetry, or index updates in the background.")],
+      quiz: [
+        quiz("What is `ctx.waitUntil(promise)` used for in Cloudflare Workers?", ["Blocking the client until analytics finish writing", "Keeping the isolate alive briefly after sending the response to finish non-critical background work", "Opening a raw TCP listener on port 3000", "Disabling CORS checks"], 1, "`ctx.waitUntil()` returns a fast response immediately while finishing logs, telemetry, or index updates in the background."),
+        quiz("Why do Cloudflare Workers start in under 5ms compared to booting traditional server containers?", ["They execute TypeScript inside lightweight V8 Isolates (sandboxed JS contexts) across 300+ edge PoPs rather than booting a full OS container per cold start", "They skip compiling TypeScript", "They run exclusively inside the user's browser", "They disable HTTPS handshakes"], 0, "V8 Isolates share a warm runtime host with strict memory isolation, eliminating container cold-start overhead."),
+        quiz("How do typed `Env` bindings (`env.DB`, `env.MEDIA`, `env.ROOMS`) simplify backend security in `src/worker.ts`?", ["Workers receive pre-authenticated infrastructure handles per request—checked at compile time via `satisfies ExportedHandler<Env>`—without managing raw TCP passwords", "Bindings expose secrets publicly in HTML", "Bindings replace SQL tables with JSON files", "They disable WebSocket routing"], 0, "Typed bindings keep credentials out of source code while catching missing or mistyped infrastructure names at compile time."),
+      ],
     },
     {
       id: "l-9-2", slug: "deploy-cloudflare-d1-guide", moduleId: "mod-09", number: "9.2",
@@ -80,7 +84,11 @@ export const module09: CurriculumModule = {
         ], { shell: ["powershell"] }),
         codeBlock("Step 1: Configure backend/wrangler.jsonc", "backend/wrangler.jsonc", "json", wranglerRaw.trim()),
       ],
-      quiz: [quiz("Where should `GITHUB_CLIENT_SECRET` be stored for a production Cloudflare Worker?", ["Hardcoded inside src/worker.ts", "Inside wrangler.jsonc committed to GitHub", "In encrypted Worker secrets via `wrangler secret put`", "Inside client `localStorage`"], 2, "Worker secrets are encrypted at rest by Cloudflare and injected exclusively into `env` at runtime.")],
+      quiz: [
+        quiz("Where should `GITHUB_CLIENT_SECRET` be stored for a production Cloudflare Worker?", ["Hardcoded inside src/worker.ts", "Inside wrangler.jsonc committed to GitHub", "In encrypted Worker secrets via `wrangler secret put`", "Inside client `localStorage`"], 2, "Worker secrets are encrypted at rest by Cloudflare and injected exclusively into `env` at runtime."),
+        quiz("Why apply D1 migrations with `--local` (Miniflare) before running `--remote` against production?", ["Miniflare lets you verify SQL syntax, constraints, and FTS5 triggers offline on your laptop before touching live user data", "Production D1 rejects migrations unless run twice", "`--local` deletes your remote database", "Wrangler cannot read `.sql` files on `--remote`"], 0, "Testing migrations against Miniflare catches broken DDL locally with zero risk to production."),
+        quiz("What operational safeguard does Cloudflare D1 **Time Travel** provide in production?", ["Automatic 30-day point-in-time recovery so you can restore your SQLite database to any prior minute if a bad migration or delete occurs", "Compressing PNG avatars into WebP", "Running local Express servers in the cloud", "Rotating GitHub OAuth secrets hourly"], 0, "D1 Time Travel records continuous bookmarks so accidental data loss can be reversed cleanly."),
+      ],
     },
     {
       id: "l-9-3", slug: "deploy-frontend-edge", moduleId: "mod-09", number: "9.3",
@@ -139,6 +147,8 @@ export const module09: CurriculumModule = {
       quiz: [
         quiz("What is the biggest practical advantage of deploying `frontend/dist/` via Cloudflare Workers Static Assets alongside your Relay API?", ["It lets you embed secret API keys in browser JavaScript", "Frontend and `/api` share one HTTPS origin, keeping `SameSite=Lax` cookies and Passkeys simple with zero CORS config", "It removes the need to run `npm run build`", "It replaces SQLite with localStorage"], 1, "Serving the SPA and API from the exact same origin eliminates cross-origin CORS headers and cross-site cookie restrictions.", { frontend: WEB_FRONTENDS }),
         quiz("How does the production GPUI desktop client know which deployed Relay backend to connect to?", ["It hardcodes `localhost:8787` forever", "It reads `RELAY_API_URL` from `gpui/.env` (or process env) at startup and connects over HTTPS + `wss://`", "It scrapes Cloudflare's dashboard", "It embeds a local browser proxy"], 1, "Reading `RELAY_API_URL` via `dotenvy` lets the exact same compiled GPUI binary switch seamlessly between local Wrangler and deployed Workers.", { frontend: ["gpui"] }),
+        quiz("Why must production Relay clients connect over `https://` and `wss://` instead of plain `http://` and `ws://`?", ["Encrypted TLS transport protects `Secure` session cookies, OAuth callbacks, Passkeys, and chat payloads from eavesdropping or tampering in transit", "WebSockets do not work over TLS", "Cloudflare Workers block `https://` traffic", "Browsers disable JSON parsing over `https://`"], 0, "Modern security primitives (`Secure` cookies, WebAuthn Passkeys, and private chat traffic) require end-to-end TLS."),
+        quiz("Why must `APP_ORIGIN` in `backend/wrangler.jsonc` match your deployed client's exact origin?", ["So OAuth redirect URIs, WebAuthn Passkey origin checks, and cookie policies validate cleanly instead of rejecting real logins", "To set the font size of the frontend", "Because SQLite requires `APP_ORIGIN` in every `SELECT`", "To disable R2 caching"], 0, "OAuth callbacks and WebAuthn assertions strictly verify the expected origin to block redirect hijacking and phishing."),
       ],
     },
     {
@@ -171,7 +181,11 @@ export const module09: CurriculumModule = {
           ["Migrations", "`npx prisma migrate deploy`", "Applies versioned SQL migrations cleanly in CI/CD"],
         ]),
       ],
-      quiz: [quiz("Why do edge serverless runtimes use connection pooling (like Prisma Postgres or Hyperdrive) with PostgreSQL?", ["Because Postgres cannot store strings", "To prevent hundreds of ephemeral Worker isolates from exhausting Postgres TCP connection limits", "To disable SQL transactions", "Because Workers only support XML"], 1, "Pooling multiplexes thousands of short-lived serverless requests across a bounded pool of healthy Postgres connections.")],
+      quiz: [
+        quiz("Why do edge serverless runtimes use connection pooling (like Prisma Postgres or Hyperdrive) with PostgreSQL?", ["Because Postgres cannot store strings", "To prevent hundreds of ephemeral Worker isolates from exhausting Postgres TCP connection limits", "To disable SQL transactions", "Because Workers only support XML"], 1, "Pooling multiplexes thousands of short-lived serverless requests across a bounded pool of healthy Postgres connections."),
+        quiz("How does Prisma 7's Rust-free `provider = \"prisma-client\"` improve Cloudflare Workers deployments?", ["It eliminates the legacy native Rust query engine binary, dramatically shrinking bundle size and Worker cold-start latency", "It disables TypeScript type inference", "It converts PostgreSQL into browser `localStorage`", "It removes the need for schema migrations"], 0, "Prisma 7 emits a lean, edge-compatible TypeScript client tailored for V8 Isolates."),
+        quiz("In Prisma 7, where do you centrally configure your schema path, migrations directory, and `DATABASE_URL`?", ["Hardcoded inside `frontend/index.html`", "Inside `backend/prisma.config.ts`", "Inside `.gitignore`", "Inside `package-lock.json`"], 1, "Prisma 7 moves datasource URLs and CLI migration settings cleanly into a typed `prisma.config.ts` file."),
+      ],
     },
   ],
 };

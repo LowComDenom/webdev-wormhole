@@ -86,7 +86,11 @@ app.use((err: Error, _req: Request, res: Response, _next: NextFunction) => {
           },
         },
       ],
-      quiz: [quiz("In the middleware onion model, what happens if an auth middleware returns `401` WITHOUT calling `next()`?", ["The route handler still executes in the background", "Execution short-circuits and the 401 response flows back through upstream middleware", "Node.js crashes with an unhandled rejection", "The database rolls back automatically"], 1, "Skipping `next()` blocks downstream handlers while letting upstream middleware (logging, CORS) finalize the 401 response.")],
+      quiz: [
+        quiz("In the middleware onion model, what happens if an auth middleware returns `401` WITHOUT calling `next()`?", ["The route handler still executes in the background", "Execution short-circuits and the 401 response flows back through upstream middleware", "Node.js crashes with an unhandled rejection", "The database rolls back automatically"], 1, "Skipping `next()` blocks downstream handlers while letting upstream middleware (logging, CORS) finalize the 401 response."),
+        quiz("How does an HTTP router differ from middleware in a backend server?", ["A router matches an incoming method + URL path to one specific handler, while middleware runs shared cross-cutting logic (auth, timing, CORS) around many routes", "Middleware replaces SQL databases", "Routers only handle `GET` requests", "Middleware runs only in the web browser"], 0, "Separating routing from shared middleware keeps cross-cutting concerns out of every individual route handler."),
+        quiz("Why wrap your entire route pipeline in a single centralized error boundary?", ["So unexpected runtime exceptions log safely server-side and return a clean `500` JSON response without crashing the process or leaking internal stack traces", "To convert `404` responses into `200 OK`", "Because TypeScript forbids `try/catch` inside routes", "To disable request body size limits"], 0, "A top-level error boundary guarantees consistent JSON error shapes and prevents sensitive internal details from leaking to clients."),
+      ],
     },
     {
       id: "l-3-2", slug: "rest-apis-dm-groups", moduleId: "mod-03", number: "3.2",
@@ -201,7 +205,11 @@ messagesRouter.post("/conversations/:id/messages", requireAuth, async (req, res)
           },
         },
       ],
-      quiz: [quiz("Which HTTP status code should be returned when a logged-in user tries to read a DM they do not belong to?", ["200 OK", "301 Moved Permanently", "403 Forbidden (or 404 to hide existence)", "500 Internal Server Error"], 2, "401 means unauthenticated; 403 means authenticated but not authorized (or 404 to avoid leaking thread existence).")],
+      quiz: [
+        quiz("Which HTTP status code should be returned when a logged-in user tries to read a DM they do not belong to?", ["200 OK", "301 Moved Permanently", "403 Forbidden (or 404 to hide existence)", "500 Internal Server Error"], 2, "401 means unauthenticated; 403 means authenticated but not authorized (or 404 to avoid leaking thread existence)."),
+        quiz("Which REST HTTP method and success status code pair best represents creating a new message in `/api/conversations/:id/messages`?", ["`GET` returning `204 No Content`", "`POST` returning `201 Created`", "`DELETE` returning `302 Found`", "`PATCH` returning `401 Unauthorized`"], 1, "`POST` creates a new resource on the collection URL and responds with `201 Created`."),
+        quiz("What is the safest execution order for Relay's 4-step guard inside a mutating endpoint like `POST /api/conversations/:id/messages`?", ["Database insert → Zod validation → AuthZ → AuthN", "AuthN (`401`) → AuthZ membership check (`403`) → Zod 4 validation (`400`) → Parameterized DB write (`201`)", "Zod validation → Database insert → AuthN → AuthZ", "AuthZ → Database insert → Zod validation"], 1, "Always verify who is calling and whether they belong to the room before accepting or persisting untrusted payloads."),
+      ],
     },
     {
       id: "l-3-3", slug: "realtime-websockets-durable-objects", moduleId: "mod-03", number: "3.3",
@@ -226,7 +234,11 @@ messagesRouter.post("/conversations/:id/messages", requireAuth, async (req, res)
         ]),
         codeBlock("Step 1: Build Relay's Hibernatable ChatRoom Durable Object", "backend/src/server/chat-room.ts", "typescript", chatRoomRaw.trim()),
       ],
-      quiz: [quiz("Why do Cloudflare Durable Objects fit group chat rooms so well?", ["Each room gets a single strongly consistent coordinator anywhere on the edge for fan-out", "They bypass HTTPS encryption", "They store raw MP4 video inside CPU registers", "They eliminate the need for client-side JavaScript"], 0, "Mapping one Durable Object per `conversation_id` provides a single authoritative hub for all connected WebSockets in that thread.")],
+      quiz: [
+        quiz("Why do Cloudflare Durable Objects fit group chat rooms so well?", ["Each room gets a single strongly consistent coordinator anywhere on the edge for fan-out", "They bypass HTTPS encryption", "They store raw MP4 video inside CPU registers", "They eliminate the need for client-side JavaScript"], 0, "Mapping one Durable Object per `conversation_id` provides a single authoritative hub for all connected WebSockets in that thread."),
+        quiz("How do WebSockets differ from Server-Sent Events (SSE) and short polling?", ["Short polling repeats requests on a timer, SSE is a one-way server-to-client stream, and WebSockets open a persistent two-way (full-duplex) connection", "WebSockets only allow the client to send messages", "SSE cannot run over HTTPS", "Short polling uses less bandwidth than WebSockets in busy chats"], 0, "WebSockets avoid repeated HTTP handshake overhead and support simultaneous bidirectional frames like chat and typing indicators."),
+        quiz("What does Cloudflare's WebSocket Hibernation API (`this.ctx.acceptWebSocket(server)`) save during quiet periods in a chat room?", ["It deletes the room's SQLite message history", "It lets Cloudflare sleep the idle Durable Object isolate in memory while keeping client WebSocket connections open", "It closes all user sockets after 5 seconds", "It switches the client back to short polling"], 1, "Hibernation wakes the isolate only when an actual message or close frame arrives, eliminating idle memory charges for open connections."),
+      ],
     },
     {
       id: "l-3-4", slug: "curl-api-testing-scripts", moduleId: "mod-03", number: "3.4",
@@ -354,6 +366,12 @@ Write-Host "Authenticated via Invoke-RestMethod as @$($me.user.handle)"`,
           "Because `curl` can only open one cookie jar per script",
           "To trigger SQLite WAL checkpoints",
         ], 1, "Testing with an authenticated non-member proves your authorization (IDOR) guard enforces `conversation_members` membership—not just login status."),
+        quiz("In Bash verification scripts, what do `set -euo pipefail` and `trap 'rm -f ...' EXIT` guarantee?", [
+          "They automatically open a browser window after each request",
+          "The script aborts immediately on any failed command/unset variable and always deletes temporary cookie jars and test PNGs on exit",
+          "They disable HTTP status code checks",
+          "They install `jq` globally before running `curl`",
+        ], 1, "Pairing strict mode with an `EXIT` trap prevents silent false-passes and keeps temporary auth cookies from lingering on disk.", { shell: ["bash"] }),
         quiz("Why do PowerShell scripts on Windows call `curl.exe` instead of bare `curl`?", [
           "Windows does not include a `curl` binary",
           "In Windows PowerShell 5.1, bare `curl` is a built-in alias for `Invoke-WebRequest`, which rejects standard curl flags like `-sS`, `-c`, and `-w`",

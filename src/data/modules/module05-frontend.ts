@@ -233,7 +233,11 @@ export class ThreadHeaderComponent {
           },
         },
       ],
-      quiz: [quiz("What UX benefit does optimistic UI provide in a messaging app?", ["It permanently skips writing messages to SQLite", "Messages appear instantly while the network request completes, rolling back automatically on error", "It compresses audio attachments by 90%", "It removes the need for HTTPS"], 1, "Optimistic updates make chat feel instantaneous on slow networks while keeping the server as the source of truth.")],
+      quiz: [
+        quiz("What UX benefit does optimistic UI provide in a messaging app?", ["It permanently skips writing messages to SQLite", "Messages appear instantly while the network request completes, rolling back automatically on error", "It compresses audio attachments by 90%", "It removes the need for HTTPS"], 1, "Optimistic updates make chat feel instantaneous on slow networks while keeping the server as the source of truth."),
+        quiz("In **unidirectional data flow**, how do state and user actions travel between parent and child components?", ["State flows down from parent to child, and user interactions flow back up through callbacks or events", "Child components mutate parent databases directly", "Data travels randomly between siblings", "UI updates require reloading the entire application"], 0, "One-way data flow makes it easy to trace which component owns and updates every piece of state."),
+        quiz("Why should rendered message lists be keyed by each message's stable database `id` rather than array index?", ["Array indices cause syntax errors in TypeScript", "Stable IDs let the UI match existing message items accurately during optimistic inserts, rollbacks, and prepended history pages", "Database IDs automatically sort alphabetically", "Keys encrypt message bodies in memory"], 1, "Keying by stable ID prevents subtle animation glitches or misapplied state when items are inserted, removed, or rolled back."),
+      ],
     },
     {
       id: "l-5-2", slug: "profiles-dms-groups-ui", moduleId: "mod-05", number: "5.2",
@@ -511,12 +515,24 @@ export class ProfileEditorComponent {
       ],
       quiz: [
         quiz("When should you enforce display-name length checks?", ["Only in the client UI", "Only inside SQL CHECK constraints", "On both the client UI (instant UX) AND the backend/database (security & integrity)", "Never—accept arbitrary strings"], 2, "Client validation gives instant UX feedback while backend/database validation protects integrity against direct API calls."),
+        quiz("What does **hydrating** `ProfileEditor` from `GET /api/me` mean?", [
+          "Compressing PNG avatars into ZIP archives",
+          "Populating the form's initial empty state with the signed-in user's saved profile data fetched from the server",
+          "Deleting local browser cookies on page load",
+          "Converting CSS styles into SQL tables",
+        ], 1, "In client apps, hydration populates initial UI/form state with live server data (and in SSR apps, attaches client interactivity onto pre-rendered HTML)."),
         quiz("When uploading a profile picture with `fetch('/api/profile/avatar', { method: 'POST', body: formData })`, why must you NOT manually set `Content-Type: multipart/form-data`?", [
           "Browsers reject POST requests that include headers",
           "The browser automatically generates the required `boundary=...` parameter; setting `Content-Type` manually strips the boundary and breaks server parsing",
           "FormData can only upload plain text",
           "Cloudflare R2 requires `Content-Type: application/json` for binary files",
         ], 1, "Omitting `Content-Type` lets `fetch()` emit `multipart/form-data; boundary=----...` so `request.formData()` on the backend parses the uploaded image cleanly.", { frontend: WEB_FRONTENDS }),
+        quiz("In GPUI's `ProfileEditor`, why are `upload_avatar` and `submit` dispatched on `cx.background_executor()` instead of directly inside `Render::render()`?", [
+          "Rust forbids `reqwest` inside structs",
+          "Running blocking/async HTTP and file reads off the UI thread keeps frame rendering smooth at 120fps, updating state safely back on the view via `this.update` + `cx.notify()`",
+          "Background executors skip TLS encryption",
+          "GPUI cannot serialize JSON on the main thread",
+        ], 1, "Offloading file reads and multipart HTTPS uploads to `cx.background_executor()` guarantees the GPU render loop never stalls.", { frontend: ["gpui"] }),
       ],
     },
     {
@@ -653,7 +669,11 @@ export class ActivityBarsComponent {
           },
         },
       ],
-      quiz: [quiz("Why guard `max(1, ...values)` when scaling bar chart heights?", ["To prevent division by zero (`NaN`) when all counts are 0", "Because layouts reject heights under 1%", "To make every bar equal height", "To satisfy strict null checks on strings"], 0, "If a new user has zero messages across every day, dividing by 0 yields NaN, breaking proportional bar heights.")],
+      quiz: [
+        quiz("Why guard `max(1, ...values)` when scaling bar chart heights?", ["To prevent division by zero (`NaN`) when all counts are 0", "Because layouts reject heights under 1%", "To make every bar equal height", "To satisfy strict null checks on strings"], 0, "If a new user has zero messages across every day, dividing by 0 yields NaN, breaking proportional bar heights."),
+        quiz("Why compute `max` as **derived state** directly from `days` rather than storing a separate mutable `maxCount` variable?", ["Mutable variables cannot store numbers", "Derived values stay guaranteed in sync whenever `days` changes, eliminating stale-state bugs", "Computing `max` avoids reading props", "It forces an extra API call on every render"], 1, "Computing derived values directly from source data removes an entire class of out-of-sync state bugs."),
+        quiz("How does building `ActivityBars` with proportional bars and clear accessibility labels benefit Relay compared to importing a 200 KB charting suite?", ["It disables responsive layouts", "It keeps Relay's client bundle tiny and fast while still conveying chart meaning cleanly to assistive technologies", "It prevents SQL analytics from running", "It requires WebGL shaders"], 1, "Simple proportional bars keep client bundles lean while accessible labels ensure everyone can interpret the metrics."),
+      ],
     },
     {
       id: "l-5-4", slug: "frontend-data-routing-a11y", moduleId: "mod-05", number: "5.4",
@@ -852,6 +872,8 @@ export class RelayShellComponent {
       quiz: [
         quiz("Why pass an `AbortController.signal` into `fetch()` when loading messages for a selected chat room?", ["To encrypt the JSON response body", "To cancel stale requests if the user switches rooms quickly so an older response cannot overwrite the newer room", "Because browsers disallow `fetch()` without a signal", "To disable WebSockets"], 1, "Aborting the previous fetch in cleanup eliminates out-of-order network race conditions and avoids memory leaks.", { frontend: WEB_FRONTENDS }),
         quiz("Why does `RelayApp` pass a `WeakEntity` (`this.update(&mut cx, ...)`) into `cx.spawn` when fetching rooms on a background thread?", ["So the compiler skips type-checking the response", "So if the user closes the window before the HTTP request finishes, updating the entity becomes a safe no-op instead of crashing", "Because `reqwest` cannot parse JSON without weak pointers", "To disable TLS certificate verification"], 1, "`WeakEntity::update` safely checks whether the view entity is still alive on the UI thread before mutating state and calling `cx.notify()`.", { frontend: ["gpui"] }),
+        quiz("Why should dropped WebSocket rooms reconnect with **capped exponential backoff** (`500ms → 1s → 2s → ...`, capped at `10s`) instead of an immediate tight retry loop?", ["Tight retry loops hammer a restarting server with thousands of simultaneous reconnect storms from every client", "WebSockets only allow one reconnect per day", "Exponential backoff increases audio bitrate", "Browsers reject delays under 10 seconds"], 0, "Spreading retries out with capped backoff lets servers recover gracefully while reconnecting users automatically."),
+        quiz("Why must Relay's API client attach its session cookie (`credentials: 'include'` in browsers or a shared `CookieStore` jar in Rust) on every `/api/*` request?", ["To bypass HTTPS encryption", "Because Relay stores sessions in `HttpOnly` cookies, so authenticated routes like `/api/conversations` return `401` unless the cookie is forwarded", "To disable JSON serialization", "So the server skips Zod validation"], 1, "Forwarding the `HttpOnly` `relay_session` cookie lets `resolveSessionUser()` authenticate each stateless API request."),
       ],
     },
     {
@@ -973,7 +995,11 @@ RELAY_API_URL=http://localhost:8787`,
           { title: "Verify Type Safety Locally", detail: "Typecheck `frontend/src/` while iterating (production bundling & deploy live in Module 9).", command: "Set-Location relay/frontend; npm run typecheck" },
         ], { shell: ["powershell"] }),
       ],
-      quiz: [quiz("Why should you NEVER place `GITHUB_CLIENT_SECRET` inside a client-side environment variable?", ["Build tools refuse to compile uppercase names", "Frontend build tools embed public client env values verbatim into browser JavaScript where anyone can read them", "GitHub rejects browser HTTP headers", "Cookies stop working when client env variables exist"], 1, "Any value embedded in the frontend bundle ships to every user's browser. Secrets must remain strictly on the backend.")],
+      quiz: [
+        quiz("Why should you NEVER place `GITHUB_CLIENT_SECRET` inside a client-side environment variable?", ["Build tools refuse to compile uppercase names", "Frontend build tools embed public client env values verbatim into browser JavaScript where anyone can read them", "GitHub rejects browser HTTP headers", "Cookies stop working when client env variables exist"], 1, "Any value embedded in the frontend bundle ships to every user's browser. Secrets must remain strictly on the backend."),
+        quiz("What developer-experience improvement does **HMR (Hot Module Replacement)** provide during local frontend development?", ["It automatically deploys changes to Cloudflare on every keystroke", "It swaps edited modules into your running browser tab instantly without a full page reload or losing in-memory UI state", "It compiles Rust crates inside the browser", "It disables TypeScript typechecking"], 1, "HMR keeps your current room, form inputs, and scroll position intact while applying code and CSS updates in milliseconds."),
+        quiz("Why does Relay configure a local dev proxy forwarding `/api` (with `ws: true`) and `/auth` to `http://localhost:8787`?", ["Because local browsers forbid `localhost`", "It keeps frontend and API requests on the same local origin so `HttpOnly` session cookies and WebSockets work cleanly with zero CORS setup", "It replaces SQLite with IndexedDB", "It disables HTTPS in production"], 1, "Proxying through the dev server mirrors Relay's single-origin production setup locally without cross-origin cookie friction."),
+      ],
     },
     {
       id: "l-5-6", slug: "gpui-rust-client", moduleId: "mod-05", number: "5.6",
@@ -1015,7 +1041,11 @@ RELAY_API_URL=http://localhost:8787`,
           { title: "Connect to Deployed Cloudflare Workers", detail: "Copy `.env.example` to `.env`, set `RELAY_API_URL` to your `workers.dev` origin, and build release.", command: "Set-Location relay/gpui; Copy-Item .env.example .env; cargo run --release" },
         ], { shell: ["powershell"] }),
       ],
-      quiz: [quiz("Why does the GPUI Relay client run `reqwest` calls inside `cx.background_executor()` instead of `Render::render()`?", ["Rust forbids HTTP libraries inside traits", "Keeping network I/O off the UI thread preserves smooth 120fps GPU rendering, updating the view safely via `this.update` and `cx.notify()`", "Cloudflare Workers block requests from UI threads", "Cookies only work on background threads"], 1, "`Render::render()` synchronously emits GPU primitives for the current frame; async work runs on the background executor and redraws via `cx.notify()`.")],
+      quiz: [
+        quiz("Why does the GPUI Relay client run `reqwest` calls inside `cx.background_executor()` instead of `Render::render()`?", ["Rust forbids HTTP libraries inside traits", "Keeping network I/O off the UI thread preserves smooth 120fps GPU rendering, updating the view safely via `this.update` and `cx.notify()`", "Cloudflare Workers block requests from UI threads", "Cookies only work on background threads"], 1, "`Render::render()` synchronously emits GPU primitives for the current frame; async work runs on the background executor and redraws via `cx.notify()`."),
+        quiz("Which pair of Rust crates in `gpui/Cargo.toml` handles Relay's cookie-authenticated REST calls and live `wss://` Durable Object rooms?", ["`serde` and `dotenvy`", "`reqwest` (with `cookies` + `rustls`) and `tokio-tungstenite`", "`gpui` and `std::fs`", "`vitest` and `wrangler`"], 1, "`reqwest` persists the `HttpOnly` `relay_session` cookie across REST requests while `tokio-tungstenite` streams real-time WebSocket room frames."),
+        quiz("How does reading `RELAY_API_URL` from `gpui/.env` via `dotenvy` streamline switching between local Wrangler and deployed Cloudflare Workers?", ["It lets the exact same compiled binary target `http://localhost:8787` or `https://<worker>.workers.dev` without editing source code or recompiling", "It embeds your SQLite database file inside the binary", "It converts Rust into JavaScript", "It disables TLS verification"], 0, "Externalizing the API origin into environment config keeps dev and production workflows clean and reproducible."),
+      ],
     },
   ],
 };

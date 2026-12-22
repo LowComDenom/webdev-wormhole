@@ -88,6 +88,9 @@ CREATE INDEX idx_messages_conv_time ON messages(conversation_id, created_at DESC
       quiz: [
         quiz("Which PRAGMA must you enable in local SQLite so `ON DELETE CASCADE` is enforced?", ["PRAGMA wal_autocheckpoint = 1;", "PRAGMA foreign_keys = ON;", "PRAGMA cache_size = 2000;", "PRAGMA strict_types = ON;"], 1, "Local SQLite defaults `foreign_keys` to OFF per connection for backwards compatibility (Cloudflare D1 enables it by default).", { database: ["sqlite", "drizzle"] }),
         quiz("Why does Relay define `PRIMARY KEY (conversation_id, user_id)` on `conversation_members`?", ["To encrypt message text automatically", "To guarantee a user cannot be inserted into the same conversation twice and index membership lookups", "To disable foreign key checks on PostgreSQL", "To replace `TIMESTAMPTZ` columns"], 1, "A composite primary key enforces uniqueness per `(conversation_id, user_id)` pair at the database level while indexing membership queries.", { database: ["postgres"] }),
+        quiz("What key benefit does Drizzle ORM's TypeScript schema (`sqliteTable(...)`) add on top of SQL?", ["It removes the need for a database engine", "It catches misspelled column names and type mismatches at compile time while staying close to standard SQL", "It disables foreign key constraints", "It automatically deploys your frontend to CDN"], 1, "Drizzle infers end-to-end TypeScript types directly from your table definitions with zero heavy runtime engine.", { database: ["drizzle"] }),
+        quiz("Why does Relay normalize `profiles` into its own 1-to-1 table with `ON DELETE CASCADE` instead of copying `display_name` and `avatar_url` onto every message row?", ["SQL forbids storing text in `messages`", "Updating a user's display name or profile picture in one row immediately reflects across every message without duplicating data, and deleting a user cleans up their profile automatically", "It makes `SELECT` queries skip joins", "Browsers cannot read columns named `display_name`"], 1, "Normalization eliminates redundant data copies so profile edits stay consistent everywhere and `ON DELETE CASCADE` prevents orphaned rows."),
+        quiz("Why is `profiles.avatar_url` nullable (`NULL` allowed) in Relay's schema?", ["Because SQLite cannot index non-null URLs", "So users who have not uploaded a custom profile picture (or who remove theirs) cleanly fall back to colored initials", "To allow arbitrary JavaScript inside the column", "Because foreign keys must always be `NULL`"], 1, "Storing `NULL` represents the absence of a custom photo cleanly without inventing fake placeholder strings."),
       ],
     },
     {
@@ -208,7 +211,11 @@ COMMIT;`,
           },
         },
       ],
-      quiz: [quiz("What problem does parameterized binding (`?` or `$1`) prevent?", ["Network timeouts", "SQL injection attacks where user input alters query syntax", "Missing CSS styles", "Duplicate browser tabs"], 1, "Bound parameters are sent separately from SQL text, so quotes or keywords inside a message body can never execute as SQL.")],
+      quiz: [
+        quiz("What problem does parameterized binding (`?` or `$1`) prevent?", ["Network timeouts", "SQL injection attacks where user input alters query syntax", "Missing CSS styles", "Duplicate browser tabs"], 1, "Bound parameters are sent separately from SQL text, so quotes or keywords inside a message body can never execute as SQL."),
+        quiz("In an ACID transaction creating a 3+ person group, what does **Atomicity** guarantee?", ["That group titles are always lowercase", "Either the `conversations` row AND every `conversation_members` row commit together, or the entire operation rolls back with zero orphaned rows", "That the query runs without an index", "That old messages are deleted automatically"], 1, "Atomicity treats multi-table writes as all-or-nothing so partial failures never leave half-created groups behind."),
+        quiz("What advantage does `INSERT ... ON CONFLICT(user_id) DO UPDATE ... RETURNING *` give Relay's profile editor?", ["It bypasses `CHECK` constraints", "It creates or updates the profile AND hands back the saved row in a single database round-trip", "It converts SQLite rows into PNG images", "It disables transaction isolation"], 1, "Combining an upsert with `RETURNING` eliminates both a pre-check `SELECT` and a follow-up read query."),
+      ],
     },
     {
       id: "l-2-3", slug: "joins-pagination-indexes", moduleId: "mod-02", number: "2.3",
@@ -290,7 +297,11 @@ ORDER BY m.created_at DESC LIMIT 30;`,
           },
         },
       ],
-      quiz: [quiz("Why use `LEFT JOIN attachments` instead of `INNER JOIN attachments`?", ["LEFT JOIN is always faster", "INNER JOIN would drop all text-only messages that have no attachment rows", "SQLite does not support INNER JOIN with 3 tables", "LEFT JOIN automatically compresses images"], 1, "A LEFT JOIN preserves every message even when no matching row exists in `attachments`, returning NULL for attachment columns on text-only messages.")],
+      quiz: [
+        quiz("Why use `LEFT JOIN attachments` instead of `INNER JOIN attachments`?", ["LEFT JOIN is always faster", "INNER JOIN would drop all text-only messages that have no attachment rows", "SQLite does not support INNER JOIN with 3 tables", "LEFT JOIN automatically compresses images"], 1, "A LEFT JOIN preserves every message even when no matching row exists in `attachments`, returning NULL for attachment columns on text-only messages."),
+        quiz("Why does Relay use keyset pagination (`WHERE conversation_id = ? AND created_at < ?`) instead of `OFFSET 9000`?", ["`OFFSET` is deprecated in SQL", "Keyset pagination jumps straight to the cursor via an index in $O(\\log N)$ time and never skips or duplicates rows when new messages arrive", "`OFFSET` cannot sort descending", "Keyset pagination works without a `WHERE` clause"], 1, "`OFFSET` forces the database to scan and discard thousands of earlier rows on every page and shifts whenever new messages insert at the top."),
+        quiz("Why must Relay's composite index put `conversation_id` BEFORE `created_at DESC` (`(conversation_id, created_at DESC)`)?", ["Alphabetical column ordering is required by SQL", "B-Tree indexes follow the leftmost-prefix rule: filtering by `conversation_id = ?` first narrows the tree to one room, then scans timestamps in order", "Because integers cannot be the first column in an index", "To prevent foreign key cascades"], 1, "Placing the equality filter column (`conversation_id`) first lets the B-Tree seek directly to one room's sorted timeline."),
+      ],
     },
     {
       id: "l-2-4", slug: "analytics-ctes-window-functions", moduleId: "mod-02", number: "2.4",
@@ -392,7 +403,11 @@ GROUP BY t.id, t.handle, t.message_count, t.attachment_count ORDER BY activity_r
           },
         },
       ],
-      quiz: [quiz("How does `LAG(created_at) OVER (PARTITION BY conversation_id ORDER BY created_at)` differ from `GROUP BY`?", ["It deletes older rows after reading them", "It lets you inspect the previous message's timestamp inside the same thread without collapsing rows", "It only works on numeric primary keys", "It replaces the need for foreign keys"], 1, "Window functions compute values across neighboring rows in a partition while keeping every original row intact—ideal for reply gaps.")],
+      quiz: [
+        quiz("How does `LAG(created_at) OVER (PARTITION BY conversation_id ORDER BY created_at)` differ from `GROUP BY`?", ["It deletes older rows after reading them", "It lets you inspect the previous message's timestamp inside the same thread without collapsing rows", "It only works on numeric primary keys", "It replaces the need for foreign keys"], 1, "Window functions compute values across neighboring rows in a partition while keeping every original row intact—ideal for reply gaps."),
+        quiz("What is a **CTE (Common Table Expression)** (`WITH name AS (...)`) and why does Relay pre-aggregate `user_totals` inside one before joining `message_gaps`?", ["A temporary named query block that keeps multi-step SQL readable and prevents a Cartesian join (fan-out) from multiplying message counts", "A client-side React hook for sorting tables", "A special column type for storing JSON arrays", "A command that drops unused indexes"], 0, "Pre-aggregating totals in a CTE keeps the query modular and avoids multiplying rows when joining two multi-row sets."),
+        quiz("Why does Relay's average reply-latency calculation check `prev_sender != t.id`?", ["Because SQL cannot subtract timestamps from the same user", "So two back-to-back messages sent by the same person are not mistakenly counted as a reply to someone else", "To ignore messages inside 3+ person groups", "To force `RANK()` to start at zero"], 1, "Filtering out consecutive messages from the same sender ensures `avg_reply_sec` measures real cross-user replies."),
+      ],
     },
     {
       id: "l-2-5", slug: "database-full-text-search", moduleId: "mod-02", number: "2.5",
@@ -471,6 +486,8 @@ ORDER BY rank DESC LIMIT 25;`,
       quiz: [
         quiz("In SQLite FTS5, how are `bm25()` scores ordered to show the best match FIRST?", ["ORDER BY bm25() DESC (highest first)", "ORDER BY bm25() ASC (more negative scores indicate stronger relevance)", "ORDER BY bm25() RANDOM()", "FTS5 always returns alphabetical order"], 1, "SQLite's FTS5 `bm25()` returns negative numbers so default ascending sort puts the strongest matches first.", { database: ["sqlite", "drizzle"] }),
         quiz("Which PostgreSQL index type accelerates `search_vec @@ websearch_to_tsquery(...)` lookups on a `tsvector` column?", ["HASH index", "GIN (Generalized Inverted Index)", "BRIN index", "Unique partial index"], 1, "A GIN index maps every lexeme inside a `tsvector` directly to matching message rows, avoiding sequential table scans.", { database: ["postgres"] }),
+        quiz("Why does Relay use an inverted full-text index with stemming instead of `WHERE body LIKE '%hibernation%'`?", ["`LIKE` cannot search lowercase letters", "Leading-wildcard `LIKE` scans every row without ranking relevance or matching word stems like `hibernating`", "Inverted indexes compress images inside R2", "`LIKE` only works on numeric IDs"], 1, "An inverted index jumps straight to matching message IDs, handles word variations via stemming, and scores relevance."),
+        quiz("Why does Relay weight attachment OCR text and voice-note transcripts higher than raw message bodies in full-text search?", ["Because chat bodies are never indexed", "Attachment captions, diagram OCR, and transcripts often hold dense high-signal keywords that users remember when searching a group", "Databases force the last column to have weight 1.5", "To hide text-only messages from search"], 1, "Boosting curated attachment text ensures a diagram or voice memo about PKCE surfaces right at the top of group search results."),
       ],
     },
   ],

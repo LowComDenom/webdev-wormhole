@@ -72,7 +72,11 @@ export function extractSearchFields(body: string, attachments: Attachment[]) {
           ["Fuzzy Match Bonus", "Damerau-Levenshtein distance ≤ 2", "0.65×", "Rescues typos without outranking exact hits"],
         ]),
       ],
-      quiz: [quiz("Why normalize filenames like `oauth-pkce-diagram.png` by replacing `-`, `_`, and `.` with spaces during tokenization?", ["So users searching `pkce` or `diagram` match the attachment even without typing hyphens", "Because databases forbid hyphens in TEXT columns", "To reduce image file size on R2", "To strip EXIF metadata"], 0, "Splitting on punctuation breaks compound filenames into searchable word tokens so natural queries hit exact tokens.")],
+      quiz: [
+        quiz("Why normalize filenames like `oauth-pkce-diagram.png` by replacing `-`, `_`, and `.` with spaces during tokenization?", ["So users searching `pkce` or `diagram` match the attachment even without typing hyphens", "Because databases forbid hyphens in TEXT columns", "To reduce image file size on R2", "To strip EXIF metadata"], 0, "Splitting on punctuation breaks compound filenames into searchable word tokens so natural queries hit exact tokens."),
+        quiz("Why does `tokenize()` strip **stop words** (`the`, `and`, `is`), yet fall back to `raw` tokens if a query contains ONLY stop words?", ["To eliminate noisy filler words from ranking while ensuring queries like `to be` still return results instead of an empty token array", "Because JavaScript arrays cannot store 2-letter strings", "To disable case-folding on uppercase handles", "To hide image filenames from search"], 0, "Dropping high-frequency filler words sharpens BM25 scoring, and keeping the fallback prevents zero-token queries."),
+        quiz("Why does `extractSearchFields()` keep `body`, `filename`, `imageContent` (OCR/caption), and `audioTranscript` in four separate token arrays instead of one concatenated string?", ["Because TypeScript forbids concatenating more than two strings", "Keeping fields separate lets Relay apply higher relevance weights to OCR/transcripts and report exactly which field matched", "Concatenated strings cannot be lowercased", "To prevent audio attachments from being indexed"], 1, "Separate field arrays enable multi-field relevance weights (e.g., `1.50×` OCR vs `1.00×` body) and explainable match badges."),
+      ],
     },
     {
       id: "l-8-2", slug: "bm25-fuzzy-ranking-algorithms", moduleId: "mod-08", number: "8.2",
@@ -128,7 +132,11 @@ export function damerauLevenshtein(a: string, b: string): number {
   return dp[m][n];
 }`),
       ],
-      quiz: [quiz("In Okapi BM25, what does increasing `b` toward `1.0` do?", ["Applies stronger length normalization, penalizing very long documents relative to short exact matches", "Turns off typo tolerance", "Makes all rare words have zero IDF weight", "Sorts strictly by timestamp oldest-first"], 0, "At `b = 0`, document length is ignored; at `b = 0.75–1.0`, longer documents need proportionally more occurrences to outscore concise ones.")],
+      quiz: [
+        quiz("In Okapi BM25, what does increasing `b` toward `1.0` do?", ["Applies stronger length normalization, penalizing very long documents relative to short exact matches", "Turns off typo tolerance", "Makes all rare words have zero IDF weight", "Sorts strictly by timestamp oldest-first"], 0, "At `b = 0`, document length is ignored; at `b = 0.75–1.0`, longer documents need proportionally more occurrences to outscore concise ones."),
+        quiz("Why is **query-document symmetry** (running the exact same tokenizer at index time and query time) critical for TF-IDF and BM25?", ["If indexed tokens are lowercased and hyphen-split while the user's query is not, valid queries fail to match stored tokens and term frequencies skew", "It reduces database disk size by 90%", "It allows skipping `k1` saturation", "Because `Math.log` requires identical string lengths"], 0, "Matching the exact same normalization rules at both indexing and query time guarantees consistent token hits and length metrics."),
+        quiz("What common typo does **Damerau-Levenshtein** distance score as **1 edit** instead of 2 compared to standard Levenshtein distance?", ["Deleting an entire sentence", "Swapping two adjacent characters (an adjacent transposition like `pkec` → `pkce`)", "Changing uppercase to lowercase", "Adding a file extension"], 1, "Adjacent key transpositions are among the most frequent human typing mistakes, and Damerau-Levenshtein rescues them at cost 1."),
+      ],
     },
     {
       id: "l-8-3", slug: "group-search-bar-ux", moduleId: "mod-08", number: "8.3",
@@ -152,7 +160,11 @@ export function damerauLevenshtein(a: string, b: string): number {
         codeBlock("Step 1: Parse Search Operators & Debounce Queries", "frontend/src/lib/parseSearch.ts", "typescript", parseSearchRaw.trim(), undefined, { frontend: WEB_FRONTENDS }),
         codeBlock("Step 1: Parse Search Operators in Rust", "gpui/src/search.rs", "rust", gpuiSearchRaw.trim(), undefined, { frontend: ["gpui"] }),
       ],
-      quiz: [quiz("Why show a badge like `Matched: Audio Transcript` on search results?", ["Users understand immediately why a message matched even when the keyword isn't in the visible chat text", "Clients require badges to render search snippets", "It disables fuzzy matching", "It speeds up database writes"], 0, "Search explainability builds trust—especially when hits originate inside attachment OCR text or voice-note transcripts.")],
+      quiz: [
+        quiz("Why show a badge like `Matched: Audio Transcript` on search results?", ["Users understand immediately why a message matched even when the keyword isn't in the visible chat text", "Clients require badges to render search snippets", "It disables fuzzy matching", "It speeds up database writes"], 0, "Search explainability builds trust—especially when hits originate inside attachment OCR text or voice-note transcripts."),
+        quiz("Why debounce search input by roughly `180ms` before calling `/api/conversations/:id/search`?", ["To wait briefly after a user pauses typing instead of firing redundant search requests on every individual keystroke", "Because HTTP `GET` requests cannot run faster than once per second", "To disable inline search operators", "So old search responses overwrite newer ones"], 0, "Debouncing cuts unnecessary backend work and keeps the search UI responsive while typing."),
+        quiz("Why does `parseSearchQuery()` strip inline operators (`has:image`, `from:@omar`) into structured filter fields before scoring?", ["So BM25 scores only the actual search keywords while the filter fields cleanly narrow candidate messages first", "Because URLs cannot contain colons", "To prevent users from searching by handle", "To convert image attachments into text"], 0, "Separating filter syntax from free-text terms prevents operators like `has:image` from polluting keyword relevance scores."),
+      ],
     },
   ],
 };

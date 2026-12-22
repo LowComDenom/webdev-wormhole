@@ -119,7 +119,11 @@ mediaRouter.get("/media/:key", (req, res) => {
           },
         },
       ],
-      quiz: [quiz("Which HTTP status code confirms the server returned a requested byte slice for audio scrubbing?", ["200 OK", "206 Partial Content", "304 Not Modified", "413 Payload Too Large"], 1, "`206 Partial Content` paired with `Content-Range: bytes start-end/total` lets audio players seek cleanly without downloading the whole asset.")],
+      quiz: [
+        quiz("Which HTTP status code confirms the server returned a requested byte slice for audio scrubbing?", ["200 OK", "206 Partial Content", "304 Not Modified", "413 Payload Too Large"], 1, "`206 Partial Content` paired with `Content-Range: bytes start-end/total` lets audio players seek cleanly without downloading the whole asset."),
+        quiz("Why inspect the first 12 **magic bytes** of an uploaded file instead of trusting its `.png` filename or client `Content-Type` header?", ["Because browsers strip filename extensions", "Attackers can rename arbitrary scripts or invalid files to `.png` and spoof headers, whereas magic bytes verify the actual binary file format", "Magic bytes reduce file size by 50%", "Cloudflare R2 rejects filenames with dots"], 1, "Sniffing binary file signatures prevents spoofed uploads from entering storage or being served under a misleading MIME type."),
+        quiz("How does `POST /api/profile/avatar` protect storage and security differently from general chat attachments?", ["It skips authentication checks", "It enforces a stricter 2 MB cap, requires `detected.kind === 'image'` (rejecting audio/spoofed files with `415`), and deletes the user's previous R2 avatar blob on replacement", "It stores raw images inside SQLite `TEXT` columns", "It allows any file extension without checking bytes"], 1, "Dedicated avatar rules enforce image-only magic bytes, tighten size limits, and prune superseded avatars so object storage never leaks."),
+      ],
     },
     {
       id: "l-6-2", slug: "waveform-player-voice-notes", moduleId: "mod-06", number: "6.2",
@@ -144,7 +148,11 @@ mediaRouter.get("/media/:key", (req, res) => {
         codeBlock("Step 1: Extract 48 Normalized Waveform Peaks in the Browser", "frontend/src/lib/waveform.ts", "typescript", waveformRaw.trim(), undefined, { frontend: WEB_FRONTENDS }),
         codeBlock("Step 1: Compute 48 Normalized Waveform Peaks in Rust", "gpui/src/waveform.rs", "rust", gpuiWaveformRaw.trim(), undefined, { frontend: ["gpui"] }),
       ],
-      quiz: [quiz("Why precompute 48 waveform peak numbers on upload instead of decoding audio on every render?", ["Audio decoders only allow one clip per session", "Storing ~48 floats lets threads render crisp waveforms instantly without downloading every audio file", "WAV files do not contain amplitude information", "Layouts cannot render more than 48 bars"], 1, "Precomputed peaks keep chat scrolling fast and bandwidth low—audio bytes load only when the user clicks Play.")],
+      quiz: [
+        quiz("Why precompute 48 waveform peak numbers on upload instead of decoding audio on every render?", ["Audio decoders only allow one clip per session", "Storing ~48 floats lets threads render crisp waveforms instantly without downloading every audio file", "WAV files do not contain amplitude information", "Layouts cannot render more than 48 bars"], 1, "Precomputed peaks keep chat scrolling fast and bandwidth low—audio bytes load only when the user clicks Play."),
+        quiz("What is **PCM (Pulse-Code Modulation)** in decoded audio?", ["A CSS animation curve for scrubbing bars", "Raw uncompressed audio represented as an array of numeric amplitude samples between `-1.0` and `+1.0`", "A database index for searching transcripts", "An HTTP header for caching images"], 1, "Bucketing PCM sample amplitudes into 48 normalized peaks gives an accurate visual representation of any voice note."),
+        quiz("Why should you normalize waveform bars with a minimum floor (e.g., `0.14`) and clean up temporary `URL.createObjectURL()` previews once replaced?", ["Silent recordings stay visibly legible instead of vanishing to 0px, and revoking blob URLs frees browser memory cleanly", "Browsers throw syntax errors on values below `0.14`", "It compresses WAV audio into MP3 automatically", "It disables audio scrubbing"], 0, "A visual amplitude floor keeps quiet clips readable while revoking temporary object URLs prevents memory leaks over long chat sessions."),
+      ],
     },
   ],
 };

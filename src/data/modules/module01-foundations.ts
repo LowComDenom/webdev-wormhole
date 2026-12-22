@@ -55,12 +55,26 @@ export const module01: CurriculumModule = {
           ["Group-Wide Search", "Full-text search index + OCR/transcripts", "BM25 + fuzzy edit distance + weights", "Search Bar, Filters & Jump"],
         ]),
       ],
-      quiz: [quiz(
-        "Why does Relay build its core API on Web Standard Request and Response objects?",
-        ["Because browsers cannot parse JSON otherwise", "So the exact same TypeScript handlers run natively on Cloudflare Workers and modern Node.js", "Because SQLite requires Web Standard headers", "To avoid writing TypeScript interfaces"],
-        1,
-        "Cloudflare Workers, Deno, Bun, and modern Node.js all implement the Fetch Standard (Request, Response, Headers, URL), making handlers portable across edge and server runtimes."
-      )],
+      quiz: [
+        quiz(
+          "Why does Relay build its core API on Web Standard Request and Response objects?",
+          ["Because browsers cannot parse JSON otherwise", "So the exact same TypeScript handlers run natively on Cloudflare Workers and modern Node.js", "Because SQLite requires Web Standard headers", "To avoid writing TypeScript interfaces"],
+          1,
+          "Cloudflare Workers, Deno, Bun, and modern Node.js all implement the Fetch Standard (Request, Response, Headers, URL), making handlers portable across edge and server runtimes."
+        ),
+        quiz(
+          "What are the three core layers of a fullstack web application like Relay?",
+          ["HTML, CSS, and PNG images", "Frontend client (UI), backend API server (auth & rules), and persistent database", "Git branches, lockfiles, and terminal shells", "DNS, TLS certificates, and browser cookies"],
+          1,
+          "A fullstack app connects a client UI, a backend API that enforces authentication and validation, and a database that persists data across restarts."
+        ),
+        quiz(
+          "Why does Relay model both 1-on-1 DMs and 3+ person groups inside the same `conversations` + `conversation_members` tables?",
+          ["Because SQL databases only allow two tables total", "So pagination, membership authorization, WebSockets, and search work identically regardless of room size", "To prevent users from creating direct messages", "Because Cloudflare Workers cannot join tables"],
+          1,
+          "Unifying DMs and groups under one normalized schema avoids duplicating routes, pagination queries, and permission checks."
+        ),
+      ],
     },
     {
       id: "l-1-2", slug: "getting-started-with-relay", moduleId: "mod-01", number: "1.2",
@@ -176,6 +190,18 @@ bun add -d typescript vitest wrangler`,
           "It encrypts your database passwords",
           "It disables devDependencies during local development",
         ], 1, "Lockfiles guarantee deterministic installs across every developer laptop and CI runner."),
+        quiz("On the npm track, what is the role of `npx` compared to `npm install -D`?", [
+          "`npx` deletes `node_modules/` before every build",
+          "`npm install -D` saves local dev tooling in `devDependencies`, while `npx` executes local or one-off CLI binaries like `wrangler` without installing them globally",
+          "`npx` only runs Python scripts",
+          "`npm install -D` pushes code directly to GitHub",
+        ], 1, "Recording CLIs in `devDependencies` pins the exact team version while `npx` runs those local binaries cleanly.", { packageManager: ["npm"] }),
+        quiz("On the pnpm track, how do `pnpm exec` and `pnpm dlx` differ?", [
+          "`pnpm exec` runs binaries already installed in your workspace's `devDependencies` (like `wrangler`), whereas `pnpm dlx` fetches and runs a one-off remote tool (like `degit`)",
+          "`pnpm dlx` only works offline",
+          "`pnpm exec` skips reading `package.json`",
+          "They are identical aliases for `git init`",
+        ], 0, "Using `pnpm exec` for project tools avoids re-downloading packages, while `pnpm dlx` keeps one-off scaffolds out of your project dependencies.", { packageManager: ["pnpm"] }),
         quiz("On the Bun track, why run `bun run test` instead of bare `bun test` in Relay?", [
           "`bun test` deletes `package.json`",
           "`bun test` invokes Bun's built-in test runner directly, whereas `bun run test` executes the `\"test\": \"vitest run\"` script defined in `package.json`",
@@ -306,6 +332,12 @@ export const createGroupJsonSchema = z.toJSONSchema(CreateGroupSchema);`),
           "Discriminated unions only work in React",
           "The `any` type enforces the strictest checking",
         ], 1, "TypeScript performs static checking only. Always validate untrusted network inputs at runtime with a schema validator like Zod 4."),
+        quiz("Why does Relay enable `erasableSyntaxOnly` and `noUncheckedIndexedAccess` in `backend/tsconfig.json`?", [
+          "To disable strict null checks on API routes",
+          "`erasableSyntaxOnly` lets Node 24/26 run `.ts` files directly via native type stripping, and `noUncheckedIndexedAccess` treats `arr[i]` as `T | undefined` to prevent out-of-bounds crashes",
+          "To force TypeScript to emit CommonJS `.cjs` bundles",
+          "To convert JSON files into SQL migrations automatically",
+        ], 1, "Together, these compiler flags keep TypeScript directly runnable in modern Node while catching undefined array/record lookups at compile time."),
       ],
     },
     {
@@ -378,12 +410,26 @@ export async function countStreamBytes(stream: ReadableStream<Uint8Array>): Prom
           ["Config / Secrets", "process.loadEnvFile() / process.env", "env.MY_SECRET (passed per request)"],
         ]),
       ],
-      quiz: [quiz(
-        "After synchronous code finishes on the Call Stack, which queue is drained FIRST?",
-        ["setTimeout / Timer queue", "Microtask queue (resolved Promises / await continuations)", "DNS lookup pool", "File system close queue"],
-        1,
-        "The runtime drains all queued microtasks (`Promise.then`, `queueMicrotask`) before advancing to the next macrotask such as `setTimeout`."
-      )],
+      quiz: [
+        quiz(
+          "After synchronous code finishes on the Call Stack, which queue is drained FIRST?",
+          ["setTimeout / Timer queue", "Microtask queue (resolved Promises / await continuations)", "DNS lookup pool", "File system close queue"],
+          1,
+          "The runtime drains all queued microtasks (`Promise.then`, `queueMicrotask`) before advancing to the next macrotask such as `setTimeout`."
+        ),
+        quiz(
+          "Why does Relay process uploaded voice notes and images with `ReadableStream<Uint8Array>` instead of buffering every byte into RAM first?",
+          ["Because `Uint8Array` cannot hold audio data", "Chunk-by-chunk streaming keeps memory usage tiny even when multiple users upload large files concurrently", "Streams automatically convert WAV into PNG", "Node.js forbids `async`/`await` on binary files"],
+          1,
+          "Processing uploads in small chunks prevents large media files from spiking server or edge isolate memory."
+        ),
+        quiz(
+          "Why does `backend/src/server/runtime.ts` hash session tokens with Web Crypto (`crypto.subtle.digest`) instead of a Node-only API?",
+          ["Web Crypto is supported identically in Node 24/26, Cloudflare Workers, and browsers without runtime rewrites", "Node.js has no cryptographic functions", "SHA-256 only exists in browsers", "It skips converting strings into UTF-8 bytes"],
+          0,
+          "Building on Web Standard primitives (`crypto.subtle`, `ReadableStream`, `Request`/`Response`) keeps Relay portable across Node and Cloudflare Workers."
+        ),
+      ],
     },
   ],
 };

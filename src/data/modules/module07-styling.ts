@@ -198,6 +198,18 @@ export class StyledProfileFieldComponent {
           "GPUI refuses to compile without a file named `theme.rs`",
           "It automatically converts Rust structs into CSS stylesheets",
         ], 1, "Centralized semantic tokens keep native GPUI views visually cohesive and trivial to re-theme.", { frontend: ["gpui"] }),
+        quiz("What core problem do **design tokens** solve in a growing multi-view app like Relay?", [
+          "They replace authentication cookies",
+          "They give surfaces, text, borders, and accents a single semantic source of truth so visual hierarchy stays consistent across every screen",
+          "They eliminate the need for semantic HTML or layout sizing",
+          "They speed up SQL full-text queries",
+        ], 1, "Centralizing theme decisions into semantic tokens avoids scattered magic colors and makes visual updates effortless."),
+        quiz("When styling editable profile pictures in Relay, why pair equal square dimensions (`aspect-square` / `object-cover`) with an initials fallback?", [
+          "Non-square portraits stay centered without stretching or squishing, and accounts without an uploaded image still render a crisp circular avatar badge",
+          "Browsers refuse to render rectangular JPEG files",
+          "Initials fallbacks disable dark mode",
+          "It automatically uploads the avatar to R2",
+        ], 0, "Square cropping with `object-cover` prevents distortion on arbitrary user photos while initials guarantee clean fallback framing."),
       ],
     },
     {
@@ -389,12 +401,26 @@ pub fn attachment_card(filename: &str, caption: &str) -> impl IntoElement {
           ["Flex Shrink Guard", "`min-w-0` + `truncate`", "Stopping long URLs, OCR strings, and code blocks from overflowing borders"],
         ]),
       ],
-      quiz: [quiz("Why do flex/grid children containing long filenames or `<pre>` blocks need `min-w-0` to avoid overflowing their bordered container?", [
-        "Because browsers disable `border-radius` without `min-w-0`",
-        "Flex and grid items default to `min-width: auto`, refusing to shrink narrower than their longest unbreakable content unless overridden",
-        "`min-w-0` turns off Tailwind dark mode",
-        "It forces GPU compositing on text nodes",
-      ], 1, "Setting `min-w-0` lets flex/grid children shrink down to fit the container so `truncate` or `overflow-x-auto` can kick in cleanly.")],
+      quiz: [
+        quiz("Why do flex/grid children containing long filenames or `<pre>` blocks need `min-w-0` to avoid overflowing their bordered container?", [
+          "Because browsers disable `border-radius` without `min-w-0`",
+          "Flex and grid items default to `min-width: auto`, refusing to shrink narrower than their longest unbreakable content unless overridden",
+          "`min-w-0` turns off Tailwind dark mode",
+          "It forces GPU compositing on text nodes",
+        ], 1, "Setting `min-w-0` lets flex/grid children shrink down to fit the container so `truncate` or `overflow-x-auto` can kick in cleanly."),
+        quiz("When is a **`@container` query** (`@md:flex-row`) better than a standard viewport breakpoint (`md:flex-row`)?", [
+          "When a reusable card or audio player may be placed inside a narrow sidebar or drawer even on a wide desktop monitor",
+          "Only when targeting printers",
+          "When you want to disable flexbox entirely",
+          "Because viewport breakpoints are removed in Tailwind v4",
+        ], 0, "Container queries respond to the component's own parent box width instead of the entire browser window."),
+        quiz("How do CSS `:has(:checked)` and `color-mix(in oklch, ...)` improve Relay's styling?", [
+          "`:has(:checked)` highlights a member-picker row purely in CSS with zero JS class toggling, and `oklch` mixes translucent surfaces smoothly without muddy RGB grays",
+          "They compile TypeScript automatically inside CSS files",
+          "They replace `fetch()` requests with CSS rules",
+          "They require a heavy third-party JavaScript animation library",
+        ], 0, "Modern CSS selectors eliminate UI boilerplate while perceptual OKLCH mixing keeps glass surfaces vivid across themes."),
+      ],
     },
     {
       id: "l-7-3", slug: "complex-animations-from-scratch", moduleId: "mod-07", number: "7.3",
@@ -440,7 +466,11 @@ pub fn attachment_card(filename: &str, caption: &str) -> impl IntoElement {
   *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
 }`),
       ],
-      quiz: [quiz("Why does CSS `@property` allow smooth animation of a `conic-gradient` angle?", ["It tells the browser the custom property's exact type (`<angle>`), so the engine can interpolate numeric degrees per frame", "It converts CSS gradients into WebGL shaders", "It forces software rendering on the CPU", "It disables Tailwind utility classes"], 0, "Without `@property`, custom properties are untyped strings that snap instantly instead of interpolating smoothly.")],
+      quiz: [
+        quiz("Why does CSS `@property` allow smooth animation of a `conic-gradient` angle?", ["It tells the browser the custom property's exact type (`<angle>`), so the engine can interpolate numeric degrees per frame", "It converts CSS gradients into WebGL shaders", "It forces software rendering on the CPU", "It disables Tailwind utility classes"], 0, "Without `@property`, custom properties are untyped strings that snap instantly instead of interpolating smoothly."),
+        quiz("Why does the **FLIP** animation technique animate `transform` and `opacity` instead of `top`, `left`, or `height`?", ["`transform` and `opacity` are GPU-composited without forcing expensive browser layout recalculations every frame", "Browsers cannot animate `height` in CSS", "`transform` disables reduced-motion preferences", "Layout properties only work in Safari"], 0, "Staying on GPU-composited properties keeps chat bubble pop-ins and transitions locked at silky 60fps."),
+        quiz("Why must production animations include an `@media (prefers-reduced-motion: reduce)` rule?", ["To speed up TypeScript compilation", "To respect users with vestibular sensitivity by replacing continuous or bouncy motion with crisp, minimal transitions", "Because browsers refuse to render keyframes without it", "To disable hover focus rings"], 1, "Respecting the OS reduced-motion preference is an essential accessibility safeguard for animated interfaces."),
+      ],
     },
   ],
 };

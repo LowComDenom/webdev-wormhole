@@ -9,10 +9,12 @@ import { renderInlineText } from "./inlineText";
 export function QuizCard({ lessonId, questions }: { lessonId: string; questions: QuizQuestion[] }) {
   const { quizzes, saveQuizResult, markComplete } = useProgress();
   const saved = quizzes[lessonId];
-  const [selected, setSelected] = useState<Record<number, number>>(saved?.answers ?? {});
-  const [submitted, setSubmitted] = useState(Boolean(saved));
+  const hasMatchingSaved = Boolean(saved && saved.total === questions.length);
+  const [selected, setSelected] = useState<Record<number, number>>(hasMatchingSaved ? (saved?.answers ?? {}) : {});
+  const [submitted, setSubmitted] = useState(hasMatchingSaved);
   if (!questions.length) return null;
 
+  const answeredCount = Object.keys(selected).length;
   const score = questions.reduce((acc, q, i) => (selected[i] === q.correctIndex ? acc + 1 : acc), 0);
   const handleSubmit = () => {
     setSubmitted(true);
@@ -21,17 +23,24 @@ export function QuizCard({ lessonId, questions }: { lessonId: string; questions:
   };
 
   return (
-    <div className="rounded-2xl border border-border bg-card nebula-glass p-5 space-y-4">
+    <div className="rounded-2xl border border-border bg-card nebula-glass p-5 space-y-5">
       <div className="flex items-center justify-between gap-2 flex-wrap">
         <div className="flex items-center gap-2"><HelpCircle className="h-4 w-4 text-primary" /><h3 className="text-base font-semibold">Knowledge Check</h3></div>
-        {submitted && <Badge variant={score === questions.length ? "emerald" : "amber"}>Score: {score} / {questions.length}</Badge>}
+        {submitted ? (
+          <Badge variant={score === questions.length ? "emerald" : "amber"}>Score: {score} / {questions.length}</Badge>
+        ) : (
+          <Badge variant="outline" className="font-mono text-[11px]">{answeredCount} / {questions.length} answered</Badge>
+        )}
       </div>
 
       {questions.map((q, qi) => {
         const picked = selected[qi];
         return (
-          <div key={qi} className="space-y-2.5">
-            <p className="text-sm font-medium leading-relaxed">{renderInlineText(q.question)}</p>
+          <div key={qi} className={`space-y-2.5 ${qi > 0 ? "border-t border-border/60 pt-4" : ""}`}>
+            <p className="text-sm font-medium leading-relaxed">
+              <span className="mr-1.5 font-mono text-xs font-semibold text-primary">{qi + 1}.</span>
+              {renderInlineText(q.question)}
+            </p>
             <div className="grid gap-2">
               {q.options.map((opt, oi) => {
                 const isPicked = picked === oi;
@@ -60,7 +69,7 @@ export function QuizCard({ lessonId, questions }: { lessonId: string; questions:
 
       <div className="flex items-center gap-2 pt-1">
         {!submitted ? (
-          <Button size="sm" onClick={handleSubmit} disabled={Object.keys(selected).length < questions.length}>Check Answer</Button>
+          <Button size="sm" onClick={handleSubmit} disabled={answeredCount < questions.length}>Check Answers</Button>
         ) : (
           <Button size="sm" variant="outline" onClick={() => { setSelected({}); setSubmitted(false); }}><RotateCcw className="h-3.5 w-3.5" />Try Again</Button>
         )}

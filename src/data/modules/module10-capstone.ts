@@ -44,7 +44,11 @@ export const module10: CurriculumModule = {
           { title: "Accessibility & Reduced Motion", detail: "Check keyboard nav, focus rings, contrast, ARIA chart labels, and `prefers-reduced-motion` fallbacks." },
         ], { shell: ["powershell"] }),
       ],
-      quiz: [quiz("Which automated check gives the highest confidence-to-effort ratio against broken private DM access?", ["Testing CSS border radius", "Integration test asserting that User C receives 403 when reading/posting to a DM between User A and User B", "Checking font smoothing in macOS Safari", "Snapshot testing SVG icons"], 1, "Authorization boundary tests directly prevent data leaks across tenants and conversations.")],
+      quiz: [
+        quiz("Which automated check gives the highest confidence-to-effort ratio against broken private DM access?", ["Testing CSS border radius", "Integration test asserting that User C receives 403 when reading/posting to a DM between User A and User B", "Checking font smoothing in macOS Safari", "Snapshot testing SVG icons"], 1, "Authorization boundary tests directly prevent data leaks across tenants and conversations."),
+        quiz("Why does the **testing pyramid** invest most heavily in unit tests, fewer integration tests, and targeted end-to-end (E2E) checks?", ["Unit tests run in milliseconds to catch logic regressions immediately, while focused integration and E2E tests verify real database, auth, and UI wiring without making CI slow and brittle", "Because Vitest cannot run integration tests", "E2E tests cannot test HTTP status codes", "Unit tests replace TypeScript typechecking"], 0, "Balancing fast unit tests with focused integration and E2E checks maximizes feedback speed and confidence."),
+        quiz("Why run strict `typecheck` and automated Vitest suites inside **CI (Continuous Integration)** on every push before deploying?", ["To catch type mismatches, broken search ranking, or auth regressions automatically before broken code reaches production users", "Because GitHub Actions requires deleting `dist/` manually", "To bypass `.gitignore` rules", "Because browsers compile TypeScript at runtime"], 0, "Automated CI gates ensure every production release starts from a verified, type-safe, test-passing commit."),
+      ],
     },
   ],
 };

@@ -32,7 +32,11 @@ export const module04: CurriculumModule = {
         ]),
         codeBlock("Step 1: Implement Hashed Session Creation & Verification", "backend/src/server/auth/sessions.ts", "typescript", sessionsRaw.trim()),
       ],
-      quiz: [quiz("Why store only the SHA-256 hash of a session token in the database?", ["Raw tokens are too large for SQLite TEXT columns", "A read-only leak of the sessions table will not expose usable session cookies", "SHA-256 makes cookies work over HTTP without TLS", "Browsers require hashed cookies for SameSite=Lax"], 1, "Hashing high-entropy opaque tokens prevents anyone with database read access from replaying active user sessions.")],
+      quiz: [
+        quiz("Why store only the SHA-256 hash of a session token in the database?", ["Raw tokens are too large for SQLite TEXT columns", "A read-only leak of the sessions table will not expose usable session cookies", "SHA-256 makes cookies work over HTTP without TLS", "Browsers require hashed cookies for SameSite=Lax"], 1, "Hashing high-entropy opaque tokens prevents anyone with database read access from replaying active user sessions."),
+        quiz("Which pair of cookie attributes defends against JavaScript cookie theft (XSS) and cross-site form submission attacks (CSRF)?", ["`Path=/` and `Max-Age=60`", "`HttpOnly` (hides cookies from `document.cookie`) and `SameSite=Lax` (blocks cross-site mutating cookies)", "`Domain=*` and `Expires=0`", "`Content-Type` and `Accept-Ranges`"], 1, "`HttpOnly` prevents injected scripts from reading the session token, while `SameSite=Lax` stops cross-site POST/DELETE requests from carrying the cookie."),
+        quiz("Why does Relay use opaque database-backed session tokens instead of stateless non-revocable tokens?", ["Because browsers reject stateless cookies", "Deleting one row in the `sessions` table revokes a lost or compromised device immediately", "Opaque tokens do not require HTTPS", "Databases cannot store timestamps"], 1, "Checking a hashed token against `sessions` lets logout and emergency revocation take effect instantaneously."),
+      ],
     },
     {
       id: "l-4-2", slug: "oauth-pkce-flow", moduleId: "mod-04", number: "4.2",
@@ -149,7 +153,11 @@ oauthRouter.get("/auth/github/callback", async (req, res) => {
           },
         },
       ],
-      quiz: [quiz("What attack does comparing the callback `state` parameter against a cookie prevent?", ["Cross-Site Request Forgery (login CSRF)", "DNS spoofing", "Large audio uploads", "Missing database indexes"], 0, "Binding a random `state` nonce to the browser prevents an attacker from tricking a victim into logging into the attacker's OAuth account.")],
+      quiz: [
+        quiz("What attack does comparing the callback `state` parameter against a cookie prevent?", ["Cross-Site Request Forgery (login CSRF)", "DNS spoofing", "Large audio uploads", "Missing database indexes"], 0, "Binding a random `state` nonce to the browser prevents an attacker from tricking a victim into logging into the attacker's OAuth account."),
+        quiz("How does **PKCE (Proof Key for Code Exchange)** protect an intercepted OAuth authorization `code`?", ["It encrypts the user's GitHub password in `localStorage`", "Relay sends only the SHA-256 `code_challenge` on redirect, so an attacker who steals `code` still cannot exchange it without the secret `code_verifier` stored in the caller's `HttpOnly` cookie", "It skips verifying the callback URL", "It disables HTTPS redirects"], 1, "PKCE cryptographically binds the token exchange to the exact client/server session that initiated the OAuth redirect."),
+        quiz("Why store GitHub and Google identities in a dedicated `oauth_accounts` table referencing `users(id)`?", ["So one Relay user can link multiple sign-in providers (GitHub, Google, Passkeys) to the same account cleanly", "Because `users` cannot store email addresses", "To force users to create a new account per provider", "Because OAuth tokens must be public"], 0, "A 1-to-many `oauth_accounts` table decouples external provider IDs from Relay's internal `users.id`."),
+      ],
     },
     {
       id: "l-4-3", slug: "passkeys-webauthn", moduleId: "mod-04", number: "4.3",
@@ -208,7 +216,11 @@ export async function verifyPasskeyLogin(
   return pk.user_id;
 }`),
       ],
-      quiz: [quiz("Which key is stored inside Relay's `passkeys` SQL table?", ["The user's plaintext password", "The device's private signing key", "Only the public key, credential ID, and signature counter", "A screenshot of the user's fingerprint"], 2, "Private keys stay inside the device's secure enclave; the server only stores the public key needed to verify signatures.")],
+      quiz: [
+        quiz("Which key is stored inside Relay's `passkeys` SQL table?", ["The user's plaintext password", "The device's private signing key", "Only the public key, credential ID, and signature counter", "A screenshot of the user's fingerprint"], 2, "Private keys stay inside the device's secure enclave; the server only stores the public key needed to verify signatures."),
+        quiz("Why are WebAuthn passkeys inherently resistant to phishing domains like `re1ay.app`?", ["Browsers block all CSS on lookalike domains", "The authenticator cryptographically signs the exact Relying Party ID (`rpId`) and HTTPS origin, so a credential registered on `relay.app` will never sign for `re1ay.app`", "Passkeys email a 6-digit SMS code every login", "The user manually types the domain name into SQLite"], 1, "Origin-bound asymmetric signatures prevent valid assertions from being generated or replayed on phishing domains."),
+        quiz("Why does Relay check and update `sign_counter` on every hardware passkey authentication?", ["To limit how many messages a user can send per day", "A counter that fails to increase monotonically can indicate that a hardware authenticator was cloned", "To expire all OAuth cookies automatically", "Because SQLite requires an integer column on every table"], 1, "Comparing the incoming signature counter against the stored value helps detect cloned security keys."),
+      ],
     },
   ],
 };

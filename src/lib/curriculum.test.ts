@@ -79,12 +79,14 @@ describe("curriculum integrity", () => {
     }
   });
 
-  it("has valid quiz answer indices on every lesson", () => {
+  it("has at least 3 valid 4-option quiz questions on every lesson", () => {
     for (const l of ALL_LESSONS) {
-      expect(l.quiz.length).toBeGreaterThan(0);
+      expect(l.quiz.length, `${l.slug} raw quiz length`).toBeGreaterThanOrEqual(3);
       for (const q of l.quiz) {
+        expect(q.options.length, `${l.slug} -> "${q.question}" options`).toBe(4);
         expect(q.correctIndex).toBeGreaterThanOrEqual(0);
         expect(q.correctIndex).toBeLessThan(q.options.length);
+        expect(q.explanation.trim().length, `${l.slug} explanation`).toBeGreaterThan(10);
       }
     }
   });
@@ -237,7 +239,7 @@ describe("curriculum integrity", () => {
                 const visibleProse = l.sections.filter((s) => s.type === "prose" && matchesStack(s.when, stack));
                 const visibleQuiz = l.quiz.filter((q) => matchesStack(q.when, stack));
                 expect(visibleProse.length, `${l.slug} prose on ${frontend}/${backend}/${database}/${shell}/${packageManager}`).toBeGreaterThan(0);
-                expect(visibleQuiz.length, `${l.slug} quiz on ${frontend}/${backend}/${database}/${shell}/${packageManager}`).toBeGreaterThan(0);
+                expect(visibleQuiz.length, `${l.slug} quiz on ${frontend}/${backend}/${database}/${shell}/${packageManager}`).toBeGreaterThanOrEqual(3);
                 const { prev, next } = getNextPrevLesson(l.slug, stack);
                 if (prev) expect(matchesStack(prev.when, stack)).toBe(true);
                 if (next) expect(matchesStack(next.when, stack)).toBe(true);

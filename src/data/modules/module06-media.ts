@@ -21,10 +21,10 @@ export const module06: CurriculumModule = {
         createdFiles: [file("backend/src/server/routes/media{backendSuffix}", "Magic-byte MIME validation and HTTP 206 Range streaming endpoint.")],
       },
       sections: [
-        prose("magic-bytes", "Magic Bytes, Profile Avatar Guardrails & HTTP 206 Partial Content", [
-          "Never trust filename extensions (`.png`) or client-supplied `Content-Type` headers. Inspect the first 12 **magic bytes** before persisting (`89 50 4E 47` for PNG, `FF D8 FF` for JPEG, `RIFF...WAVE`/`WEBP`).",
+        prose("magic-bytes", "MIME Types, Magic Bytes, Profile Avatars & HTTP 206 Streaming", [
+          "A **MIME type** (like `image/png` or `audio/wav`) tells browsers how to interpret raw file bytes—but never trust filename extensions or client-supplied `Content-Type` headers. Inspect the first 12 **magic bytes** (the fixed binary signature at the start of a file: `89 50 4E 47` for PNG, `FF D8 FF` for JPEG, `RIFF...WAVE`/`WEBP`) before saving anything.",
           "Relay reuses this exact magic-byte sniffer for **editable profile pictures** (`POST /api/profile/avatar`), tightening the cap to **2 MB**, requiring `detected.kind === 'image'` (rejecting spoofed files or audio with `415`), and deleting the user's previous avatar blob on replacement or `DELETE /api/profile/avatar` so storage never leaks.",
-          "Audio players (especially Safari) send `Range: bytes=0-65535` headers when scrubbing voice notes. Responding with **`206 Partial Content`**, `Accept-Ranges: bytes`, and `Content-Range: bytes start-end/total` (or **`416 Range Not Satisfiable`** if out of bounds) enables instant timeline seeking.",
+          "Audio players (especially Safari) send `Range: bytes=0-65535` headers when scrubbing voice notes. Responding with **`206 Partial Content`**, `Accept-Ranges: bytes`, **`ETag`** (a cache fingerprint letting browsers skip re-downloading unchanged files), and `Content-Range: bytes start-end/total` (or **`416 Range Not Satisfiable`** if out of bounds) enables instant timeline seeking.",
         ]),
         prose("media-storage-r2", "Edge Blob Streaming with Cloudflare R2", [
           "On the **No Framework (Workers + R2)** path, pass `request.headers` straight into `env.MEDIA.get(key, { range: request.headers })`. R2 slices the requested byte range natively at the edge with zero egress fees and supplies `obj.httpEtag` for conditional caching.",
@@ -136,10 +136,10 @@ mediaRouter.get("/media/:key", (req, res) => {
       sections: [
         prose("waveform-extraction-web", "Object URLs, Web Audio PCM Samples & Peak Bucketing", [
           "`URL.createObjectURL(file)` gives instant optimistic previews before upload finishes—call `URL.revokeObjectURL(url)` once the server URL replaces it so memory does not leak.",
-          "Decode audio *once* on upload with **`AudioContext.decodeAudioData()`** into a `Float32Array` of PCM samples (`-1.0..+1.0`), split into 48 buckets, and save those 48 floats in the database so chat waveforms render instantaneously without downloading audio until clicked.",
+          "Raw uncompressed audio is stored as **PCM (Pulse-Code Modulation)**—a long array of numeric amplitude samples between `-1.0` and `+1.0`. The browser's **Web Audio API** (`AudioContext.decodeAudioData()`) decodes an uploaded voice note *once* into a `Float32Array` of PCM samples, splits it into 48 buckets, and saves those 48 floats in the database so chat waveforms render instantaneously without downloading audio until clicked.",
         ], undefined, { frontend: WEB_FRONTENDS }),
         prose("waveform-extraction-gpui", "Bucketing PCM Audio Samples into Waveform Peaks in Rust", [
-          "Mirroring Relay's backend schema, `gpui/src/waveform.rs` folds raw `f32` PCM slices (`-1.0..+1.0`) into 48 peak buckets and normalizes every bar against the global maximum (`max(0.14)` floor) so voice-note bubbles render crisp GPUI rectangles before any audio stream begins.",
+          "Raw uncompressed audio is represented as **PCM (Pulse-Code Modulation)**—a sequence of numeric amplitude samples (`f32` values from `-1.0` to `+1.0`). Mirroring Relay's backend schema, `gpui/src/waveform.rs` folds raw `f32` PCM slices into 48 peak buckets and normalizes every bar against the global maximum (`max(0.14)` floor) so voice-note bubbles render crisp GPUI rectangles before any audio stream begins.",
         ], undefined, { frontend: ["gpui"] }),
         codeBlock("Step 1: Extract 48 Normalized Waveform Peaks in the Browser", "frontend/src/lib/waveform.ts", "typescript", waveformRaw.trim(), undefined, { frontend: WEB_FRONTENDS }),
         codeBlock("Step 1: Compute 48 Normalized Waveform Peaks in Rust", "gpui/src/waveform.rs", "rust", gpuiWaveformRaw.trim(), undefined, { frontend: ["gpui"] }),

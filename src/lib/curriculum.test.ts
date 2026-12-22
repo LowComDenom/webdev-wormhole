@@ -322,5 +322,40 @@ describe("curriculum integrity", () => {
       expect(txt, `Lesson 5.2 avatar upload on ${fe}`).toContain("/api/profile/avatar");
     }
     expect(renderVisibleLessonText("profiles-dms-groups-ui", gpuiStack)).toContain("upload_avatar");
+
+    // Newcomer introductory prose & stack-gated concept definitions
+    const l21Sqlite = renderVisibleLessonText("relational-modeling-ddl", DEFAULT_STACK);
+    expect(l21Sqlite).toContain("Structured Query Language");
+    expect(l21Sqlite).not.toContain("What Is Drizzle ORM?");
+
+    const l21Drizzle = renderVisibleLessonText("relational-modeling-ddl", svelteExpressDrizzle);
+    expect(l21Drizzle).toContain("What Is Drizzle ORM?");
+    expect(l21Drizzle).toContain("Object-Relational Mapper");
+    expect(l21Drizzle).not.toContain("What Is SQL & SQLite?");
+
+    expect(l21Pg).toContain("Structured Query Language");
+    expect(l21Pg).not.toContain("What Is Drizzle ORM?");
+
+    const l22Text = renderVisibleLessonText("crud-upserts-transactions", DEFAULT_STACK);
+    expect(l22Text).toContain("Atomicity");
+    expect(l22Text).toContain("Durability");
+
+    expect(renderVisibleLessonText("analytics-ctes-window-functions", DEFAULT_STACK)).toContain("Common Table Expression");
+
+    const l34Bash = renderVisibleLessonText("curl-api-testing-scripts", DEFAULT_STACK);
+    expect(l34Bash).toContain("Smoke test");
+    expect(l34Bash).toContain("Cookie jar");
+    expect(l34Bash).toContain("Shebang");
+    expect(l34Bash).not.toContain("$ErrorActionPreference");
+
+    const l34Pwsh = renderVisibleLessonText("curl-api-testing-scripts", pwshStack);
+    expect(l34Pwsh).toContain("Smoke test");
+    expect(l34Pwsh).toContain("Cookie jar");
+    expect(l34Pwsh).toContain("$ErrorActionPreference");
+    expect(l34Pwsh).not.toContain("Shebang");
+
+    for (const fe of ["react", "svelte", "solid", "vue", "angular", "gpui"] as const) {
+      expect(renderVisibleLessonText("profiles-dms-groups-ui", { ...DEFAULT_STACK, frontend: fe })).toContain("Hydration");
+    }
   });
 });

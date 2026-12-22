@@ -34,8 +34,9 @@ export const module09: CurriculumModule = {
         ],
       },
       sections: [
-        prose("workers-model", "V8 Isolates, Typed `Env` Bindings & `ctx.waitUntil()`", [
-          "**Cloudflare Workers** run TypeScript inside lightweight **V8 Isolates** across 300+ global edge cities (<5ms startup). Infrastructure bindings (`env.DB`, `env.MEDIA`, `env.ROOMS`, encrypted secrets) are passed per request via typed `env`—checked at compile time with **`satisfies ExportedHandler<Env>`**—while **`ctx.waitUntil(promise)`** runs background telemetry without slowing the response.",
+        prose("workers-model", "Edge Computing, V8 Isolates, Typed `Env` Bindings & `ctx.waitUntil()`", [
+          "**Edge computing** runs backend code in data centers close to each user (300+ global **PoPs — Points of Presence**) instead of one distant server region. **Cloudflare Workers** execute TypeScript inside lightweight **V8 Isolates**—sandboxed JavaScript contexts inside Chrome's V8 engine that start in under 5ms without booting a full container.",
+          "Instead of managing TCP hostnames and passwords, Workers inject pre-authenticated **bindings** (`env.DB`, `env.MEDIA`, `env.ROOMS`, encrypted secrets) on every request—type-checked with **`satisfies ExportedHandler<Env>`**—while **`ctx.waitUntil(promise)`** runs background telemetry without delaying the user's response.",
         ]),
         diagram("edge-topology", "Cloudflare Workers Production Topology", "Inspect how Workers connect to D1 SQLite, R2 storage, and Durable Objects."),
         codeBlock("Step 1: Wire Relay Together in backend/src/worker.ts", "backend/src/worker.ts", "typescript", workerRaw.trim()),
@@ -59,8 +60,9 @@ export const module09: CurriculumModule = {
       },
       sections: [
         callout("tip", "Want the finished deployment-ready code?", "The complete, deployment-ready Relay repository lives in `relay/` at the repo root. Open the **Deploy Guide** tab in the top navigation bar for extraction and run/deploy commands."),
-        prose("d1-prod-concepts", "Miniflare Local Simulation, D1 Read Replication & Worker Secrets", [
-          "`wrangler d1 migrations apply relay-db --local` runs migrations offline against **Miniflare** before applying `--remote` to production. Production D1 supports **Global Read Replication** (Sessions API) and 30-day **Time Travel** point-in-time recovery. Always upload secrets via `wrangler secret put`—never commit them in `wrangler.jsonc`.",
+        prose("d1-prod-concepts", "Database Migrations, Miniflare Simulation, D1 Replication & Secrets", [
+          "A **database migration** is a numbered, version-controlled SQL file (like `0001_init.sql`) applied in order so every laptop and production database shares the exact same schema. Running `wrangler d1 migrations apply relay-db --local` tests migrations offline inside **Miniflare** (Cloudflare's local Workers/D1/R2 simulator) before applying `--remote` to production.",
+          "Production D1 supports **Global Read Replication** (Sessions API) and 30-day **Time Travel** point-in-time recovery. Always upload secrets via `wrangler secret put`—never commit them in `wrangler.jsonc`.",
         ]),
         steps("Deploy Relay to Cloudflare Workers + D1", [
           { title: "Authenticate Wrangler CLI", detail: "Connect your local machine to Cloudflare via OAuth.", command: "npx wrangler login" },
@@ -97,8 +99,8 @@ export const module09: CurriculumModule = {
         ],
       },
       sections: [
-        prose("frontend-deploy-paths-web", "Production Bundling (`vite build`) & Web Deployment Options", [
-          "`npm run build` in `relay/frontend/` compiles TypeScript, tree-shakes unused code, and emits content-hashed bundles into **`frontend/dist/`** for immutable CDN caching. Choose how to ship your web client:",
+        prose("frontend-deploy-paths-web", "Production Bundling, Tree-Shaking & Web Deployment Options", [
+          "`npm run build` in `relay/frontend/` compiles TypeScript, **bundles** modules into optimized browser files while **tree-shaking** (stripping unused exports so downloads stay small), and emits content-hashed assets into **`frontend/dist/`** for fast **CDN (Content Delivery Network)** caching. Choose how to ship your web client:",
         ], [
           "**Option A — Cloudflare Workers Static Assets (Recommended)**: `backend/wrangler.jsonc` points `assets.directory` at `../frontend/dist`. One `wrangler deploy` ships UI + API on one HTTPS origin so `SameSite=Lax` cookies and Passkeys work with zero CORS.",
           "**Option B — Standalone Static Host (Pages / Vercel / GitHub Pages)**: Set `VITE_API_BASE_URL` to your Worker URL, publish `dist/`, and update `APP_ORIGIN` + CORS headers on the Worker.",
@@ -156,8 +158,8 @@ export const module09: CurriculumModule = {
         ],
       },
       sections: [
-        prose("prisma-pg-edge", "Edge Connection Pooling & Prisma 7's Rust-Free Architecture", [
-          "Hundreds of ephemeral Worker isolates can quickly exhaust Postgres's TCP connection cap. **Connection pooling** (built into **Prisma Postgres**, or via **Cloudflare Hyperdrive**) multiplexes serverless requests across a bounded pool of warm connections.",
+        prose("prisma-pg-edge", "Prisma 7, Edge Connection Pooling & Rust-Free Architecture", [
+          "**Prisma** is a popular TypeScript ORM and schema-migration toolkit. In serverless environments, hundreds of short-lived Worker isolates can quickly exhaust Postgres's TCP connection cap; **connection pooling** (built into **Prisma Postgres**, or via **Cloudflare Hyperdrive**) solves this by reusing a bounded pool of warm database connections across thousands of requests.",
           "**Prisma 7** replaces the legacy Rust engine with a **Rust-free TypeScript client** (`provider = 'prisma-client'` with explicit `output`), slashing Worker cold-start times and moving datasource URLs cleanly into **`prisma.config.ts`**.",
         ]),
         codeBlock("Step 1: Create backend/prisma.config.ts (Prisma 7 Configuration)", "backend/prisma.config.ts", "typescript", prismaConfigRaw.trim()),

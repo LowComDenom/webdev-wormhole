@@ -29,16 +29,28 @@ export const module02: CurriculumModule = {
         createdFiles: [file("backend/{dbInitFile}", "Core Relay relational tables, foreign keys, CHECK constraints, and composite message index.")],
       },
       sections: [
+        prose("what-is-sql-sqlite", "What Is SQL & SQLite?", [
+          "**SQL (Structured Query Language)** is the standard declarative language for relational databases—you describe *what* tables to create and *what* rows to fetch or update, and the database engine figures out the fastest execution plan.",
+          "**SQLite** is the world's most widely deployed SQL database: instead of running a separate database server, it stores your entire database inside a single lightweight file (and powers **Cloudflare D1** at the global edge).",
+        ], undefined, { database: ["sqlite"] }),
+        prose("what-is-sql-postgres", "What Is SQL & PostgreSQL?", [
+          "**SQL (Structured Query Language)** is the standard declarative language for relational databases—you describe *what* tables to create and *what* rows to fetch or update, and the database engine figures out the fastest execution plan.",
+          "**PostgreSQL** is a full-featured, open-source client-server relational database prized for strict schema types (like custom `ENUM`s and `TIMESTAMPTZ`), high concurrency, and rich indexing.",
+        ], undefined, { database: ["postgres"] }),
+        prose("what-is-drizzle", "What Is Drizzle ORM?", [
+          "An **ORM (Object-Relational Mapper)** lets you define database tables and run queries in TypeScript instead of writing hand-typed SQL strings—giving you autocomplete and catching misspelled column names at compile time.",
+          "**Drizzle ORM** is a lightweight, SQL-first TypeScript ORM: its schema (`sqliteTable(...)`) and query builders (`db.select().from(...)`) mirror SQL almost 1-to-1 with zero heavy runtime engine, making it ideal for **Cloudflare D1 / SQLite**.",
+        ], undefined, { database: ["drizzle"] }),
         prose("schema-design", "DDL, Normalization & Database Constraints", [
           "**DDL (Data Definition Language)** (`CREATE TABLE`, `CREATE INDEX`) defines your database structure and enforces invariants even if a bug slips past your API.",
-          "Relay **normalizes** 1-on-1 DMs and 3+ person groups into one `conversations` table plus a many-to-many **junction table** (`conversation_members`), so pagination, authz, and search work identically for 2 people or 200.",
+          "**Normalization** means splitting repeated data into linked tables instead of duplicating it—for example, keeping a user's `display_name` in one `profiles` row rather than copying it onto every message. Relay normalizes 1-on-1 DMs and 3+ person groups into one `conversations` table plus a many-to-many **junction table** (`conversation_members`), so pagination, authz, and search work identically for 2 people or 200.",
         ], [
           "**`PRIMARY KEY`** — uniquely identifies every row (composite `(conversation_id, user_id)` prevents duplicate membership).",
           "**`FOREIGN KEY ... ON DELETE CASCADE`** — links child rows to a parent and removes orphans automatically.",
           "**`UNIQUE` & `CHECK`** — enforce unique `@handle`s, `byte_size > 0`, and valid values (`kind IN ('dm', 'group')`).",
         ]),
         prose("sqlite-pragma-wal", "SQLite Foreign Keys, WAL Mode & Cloudflare D1", [
-          "In local SQLite (`node:sqlite` or CLI), foreign keys default to OFF per connection—always run `PRAGMA foreign_keys = ON;` and enable **WAL** (`PRAGMA journal_mode = WAL;`) for concurrent reads. **Cloudflare D1 enforces foreign keys globally by default** and manages journaling automatically.",
+          "In local SQLite (`node:sqlite` or CLI), foreign keys default to OFF per connection—always run `PRAGMA foreign_keys = ON;` and enable **WAL (Write-Ahead Logging)** (`PRAGMA journal_mode = WAL;`), which appends writes to a separate log file so readers never block writers. **Cloudflare D1 enforces foreign keys globally by default** and manages journaling automatically.",
         ], undefined, { database: ["sqlite", "drizzle"] }),
         prose("postgres-enums-types", "PostgreSQL ENUMs, TIMESTAMPTZ & Strict Foreign Keys", [
           "PostgreSQL enforces foreign keys by default and gives you strong schema-level types: named **`CREATE TYPE ... AS ENUM`** locks roles and conversation kinds at the storage layer, while **`TIMESTAMPTZ`** stores timezone-aware UTC timestamps natively.",
@@ -94,6 +106,12 @@ CREATE INDEX idx_messages_conv_time ON messages(conversation_id, created_at DESC
         prose("crud-upserts-acid", "CRUD, Upserts, Parameterized Queries & ACID Transactions", [
           "**CRUD** covers Create (`INSERT`), Read (`SELECT`), Update (`UPDATE`), and Delete (`DELETE`). Always pass values through bound placeholders (`?` or `$1`)—never string interpolation—to block **SQL injection**.",
           "An **Upsert** (`INSERT ... ON CONFLICT(user_id) DO UPDATE`) creates or updates atomically (`excluded.<col>` references incoming values), and **`RETURNING *`** hands back the saved row in one round-trip.",
+          "A **transaction** groups multiple SQL statements into one indivisible unit of work. Relational databases back transactions with **ACID** guarantees:",
+        ], [
+          "**Atomicity** — all-or-nothing: if inserting the 3rd group member fails, the new `conversations` row rolls back too so no empty room is left behind.",
+          "**Consistency** — every constraint (`FOREIGN KEY`, `UNIQUE`, `CHECK`) remains valid before and after the transaction.",
+          "**Isolation** — concurrent users cannot observe half-finished writes mid-transaction.",
+          "**Durability** — once committed, changes are safely persisted and survive power loss or crashes.",
         ]),
         prose("d1-batch-transactions", "Atomic Group Creation with Cloudflare D1 `db.batch()`", [
           "Creating a 3+ person group writes to two tables (`conversations` + `conversation_members`) inside an **ACID transaction**. Because Cloudflare D1 rejects manual `BEGIN`/`COMMIT` statements over RPC, you pass all statements to **`db.batch([...])`**, which executes them inside one atomic SQLite transaction.",
@@ -206,9 +224,10 @@ COMMIT;`,
         modifiedFiles: [file("backend/{dbQueriesFile}", "Adds keyset-paginated chat history query joining sender profiles and optional attachments.")],
       },
       sections: [
-        prose("joins-and-indexes", "INNER JOIN vs. LEFT JOIN & Keyset Cursors", [
-          "An **`INNER JOIN`** keeps only rows matching in both tables (ideal for `messages → users → profiles`), whereas **`LEFT JOIN attachments`** keeps text-only messages with `NULL` attachment columns.",
-          "`OFFSET 9000` scans and discards 9,000 rows on every scroll and shifts when new messages arrive. **Keyset pagination** filters `WHERE conversation_id = ? AND created_at < ? ORDER BY created_at DESC LIMIT 30`.",
+        prose("joins-and-indexes", "SQL Joins, Keyset Pagination & B-Tree Indexes", [
+          "A **SQL Join** combines rows from separate tables using a shared key (like `messages.sender_id = users.id`). An **`INNER JOIN`** keeps only rows matching in both tables (ideal for `messages → users → profiles`), whereas **`LEFT JOIN attachments`** keeps text-only messages with `NULL` attachment columns.",
+          "`OFFSET 9000` scans and discards 9,000 rows on every scroll and shifts when new messages arrive. **Keyset (cursor) pagination** avoids scanning past pages by filtering strictly on the last seen timestamp: `WHERE conversation_id = ? AND created_at < ? ORDER BY created_at DESC LIMIT 30`.",
+          "A **B-Tree index** is a sorted lookup tree maintained by the database—just like a book's index, it lets SQL jump straight to matching rows in $O(\\log N)$ time instead of reading the entire table.",
         ]),
         prose("sqlite-index-plan", "Composite B-Tree Indexes & `EXPLAIN QUERY PLAN`", [
           "Our composite B-Tree index `idx_messages_conv_time(conversation_id, created_at DESC)` follows the **leftmost-prefix rule** so SQLite seeks directly to the cursor in $O(\\log N)$ time—verified by seeing `SEARCH messages USING INDEX` in `EXPLAIN QUERY PLAN`.",
@@ -287,9 +306,9 @@ ORDER BY m.created_at DESC LIMIT 30;`,
         modifiedFiles: [file("backend/{dbQueriesFile}", "Adds CTE + Window Function analytics query powering Relay's User Statistics dashboard.")],
       },
       sections: [
-        prose("sql-analytics", "CTEs (`WITH`) & Window Functions (`OVER`, `LAG`, `RANK`)", [
-          "Computing analytics inside SQL avoids downloading thousands of rows into a Worker. A **CTE** (`WITH name AS (...)`) breaks multi-step analytics into named temporary result sets (and pre-aggregating `user_totals` before joining `message_gaps` avoids a wasteful Cartesian join).",
-          "A **Window Function** (`FUNC() OVER (PARTITION BY ... ORDER BY ...)`) computes values across neighboring rows *without collapsing them*: `LAG(created_at)` peeks at the previous message in the same thread to calculate reply latency, and `RANK()` assigns leaderboard positions.",
+        prose("sql-analytics", "Common Table Expressions (CTEs) & Window Functions", [
+          "Computing analytics inside SQL avoids downloading thousands of rows into a Worker. A **CTE (Common Table Expression)** (`WITH name AS (...)`) defines a temporary, named query block at the top of a `SELECT` statement so multi-step SQL reads top-to-bottom instead of nesting subqueries. Pre-aggregating `user_totals` in a CTE before joining `message_gaps` also prevents a **Cartesian join (fan-out)**—where joining two multi-row tables multiplies rows together and inflates counts.",
+          "A **Window Function** (`FUNC() OVER (PARTITION BY ... ORDER BY ...)`) computes values across neighboring rows *without collapsing them* (unlike `GROUP BY`): `LAG(created_at)` peeks at the previous message in the same thread to calculate reply latency, and `RANK()` assigns leaderboard positions.",
         ]),
         {
           type: "adaptiveCode", title: "Step 1: Compute User Leaderboard & Average Reply Time", dimension: "database",
@@ -388,14 +407,14 @@ GROUP BY t.id, t.handle, t.message_count, t.attachment_count ORDER BY activity_r
         createdFiles: [file("backend/{dbFtsFile}", "Full-text search virtual table / tsvector index covering message text and attachment metadata.")],
       },
       sections: [
-        prose("db-fts", "Inverted Indexes & Weighted Relevance", [
-          "`LIKE '%hibernation%'` scans every row and cannot rank relevance or match stems (`hibernating` vs `hibernation`). Full-text search uses an **inverted index** mapping each stemmed token straight to matching message IDs.",
+        prose("db-fts", "Inverted Indexes, Stemming & Weighted Relevance", [
+          "`LIKE '%hibernation%'` scans every row and cannot rank relevance or match word variations. Full-text search uses an **inverted index** (mapping each word straight to matching message IDs) paired with **stemming**—reducing variations like `hibernating` and `hibernated` to a shared root so natural queries still match.",
         ]),
         prose("sqlite-fts5", "SQLite FTS5 Virtual Tables, Sync Triggers & BM25", [
-          "SQLite **`FTS5`** scores hits with **Okapi BM25** (where more-negative scores mean stronger relevance, so you sort `ORDER BY rank ASC`), extracts highlighted previews with `snippet()`, and stays in sync automatically via `AFTER INSERT`/`AFTER DELETE` triggers.",
+          "SQLite's built-in **`FTS5` (Full-Text Search 5)** engine scores hits with **Okapi BM25** (where more-negative scores mean stronger relevance, so you sort `ORDER BY rank ASC`), extracts highlighted previews with `snippet()`, and stays in sync automatically via **database triggers**—SQL rules that fire automatically after every `INSERT` or `DELETE`.",
         ], undefined, { database: ["sqlite", "drizzle"] }),
         prose("postgres-tsvector", "PostgreSQL `tsvector`, GIN Indexes & `ts_rank_cd()`", [
-          "PostgreSQL **`tsvector`** combines `setweight(..., 'A'|'B'|'C')` across OCR/transcripts (`A`), filenames (`B`), and message bodies (`C`), accelerates queries with a **`GIN` index**, and ranks matches with `ts_rank_cd(...)` (`ORDER BY rank DESC`).",
+          "PostgreSQL's **`tsvector`** stores a pre-tokenized, sorted list of searchable words (`lexemes`) per row. Combining `setweight(..., 'A'|'B'|'C')` prioritizes OCR/transcripts (`A`) and filenames (`B`) over message bodies (`C`), a **`GIN` (Generalized Inverted Index)** makes lookups instant, and `ts_rank_cd(...)` ranks strongest hits first (`ORDER BY rank DESC`).",
         ], undefined, { database: ["postgres"] }),
         {
           type: "adaptiveCode", title: "Step 1: Index Message Bodies & Attachment Metadata", dimension: "database",

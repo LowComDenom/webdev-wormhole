@@ -23,12 +23,12 @@ export const module01: CurriculumModule = {
       },
       sections: [
         prose("what-we-build", "What You Will Build: Relay (Step by Step)", [
-          "Every lesson in WebDev Wormhole adds concrete files to one cohesive, production-shaped messaging app called **Relay**. Watch the **Relay Project Tree** grow from two config files here to a complete, tested, edge-deployed app by Lesson 10.1.",
+          "A **fullstack web application** connects three layers: a **frontend client** (the interface users see and click), a **backend API server** (code that enforces auth, business rules, and data validation), and a **database** (persistent storage that remembers users and messages after a restart). Every lesson in WebDev Wormhole adds concrete files to one cohesive, production-shaped messaging app called **Relay**—watch the **Relay Project Tree** grow from two config files here to a tested, edge-deployed app by Lesson 10.1.",
           "Relay supports all seven core messaging features: user accounts (OAuth PKCE & Passkeys), customizable profiles with editable profile pictures, 1-on-1 direct messages, group chats for three or more people, image and audio uploads with waveform playback, live user statistics, and group-wide search across both message text and attachment content.",
           "Every code sample, walkthrough file path, and lesson in this course adapts automatically to your active **Stack Path** in the top navigation bar.",
         ]),
         prose("workspace-layout-web", "Your Workspace Layout", [
-          "On your selected web stack, Relay splits cleanly into a backend API (`backend/`) and a browser client (`frontend/`):",
+          "On your selected web stack, Relay splits cleanly into a backend API (`backend/`) and a browser **SPA (Single-Page Application)** (`frontend/`—a web app that loads one HTML shell and swaps views dynamically in JavaScript without full-page reloads):",
         ], [
           "**`backend/migrations/` & `backend/src/db/`** — SQL schema migrations, queries, and database adapters (Module 2).",
           "**`backend/src/shared/`** — Shared TypeScript types, Zod 4 validators, and search/tokenization logic (Modules 1, 8 & 10).",
@@ -211,7 +211,8 @@ export const createGroupJsonSchema = z.toJSONSchema(CreateGroupSchema);`),
           "**`async`/`await`** pauses only the awaiting function while the Event Loop keeps serving other chat messages. For binary media, `Uint8Array` holds raw bytes in memory, while **`ReadableStream<Uint8Array>`** processes uploads chunk-by-chunk so a 25 MB voice note never spikes server RAM.",
         ]),
         prose("event-loop-phases", "The Event Loop: Call Stack, Microtasks & Macrotasks", [
-          "Whenever synchronous code clears the Call Stack, the runtime drains the entire **Microtask Queue** (`Promise.then`, `await` continuations, `queueMicrotask`) *before* executing the next Timer or I/O callback from the **Macrotask Queue**—meaning resolved Promises always outrun `setTimeout(..., 0)`. Step through a live Relay trace below!",
+          "Because JavaScript executes on a single thread, Node's **Event Loop** coordinates async work by running synchronous code on the **Call Stack**, then draining finished callbacks from two priority queues without ever blocking other users.",
+          "Whenever the Call Stack clears, the runtime drains the entire **Microtask Queue** (`Promise.then`, `await` continuations, `queueMicrotask`) *before* executing the next Timer or I/O callback from the **Macrotask Queue**—meaning resolved Promises always outrun `setTimeout(..., 0)`. Step through a live Relay trace below!",
         ]),
         codeBlock("Step 1: Build Portable Crypto, Time & Stream Utilities", "backend/src/server/runtime.ts", "typescript", `// Web-Standard-first helpers that run identically on Node 24/26 and Cloudflare Workers
 

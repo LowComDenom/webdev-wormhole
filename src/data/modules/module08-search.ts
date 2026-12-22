@@ -21,8 +21,8 @@ export const module08: CurriculumModule = {
         createdFiles: [file("backend/src/shared/search.ts", "Text tokenizer, stop-word filter, 4-field extractor, and BM25/fuzzy search engine.")],
       },
       sections: [
-        prose("attachment-pipeline", "Tokenization, Case-Folding, Stop Words & Multi-Field Extraction", [
-          "Relay extracts **four searchable fields** per message: `body`, `filename`, `imageContent` (caption + OCR), and `audioTranscript`. Raw text is normalized via **case-folding** (lowercase), **punctuation splitting** (`oauth-pkce-diagram.png` → `['oauth', 'pkce', 'diagram', 'png']`), and **stop-word filtering** (`the`, `and`, `is`, `to`).",
+        prose("attachment-pipeline", "Tokenization, OCR, Stop Words & Multi-Field Extraction", [
+          "Relay extracts **four searchable fields** per message: `body`, `filename`, `imageContent` (caption + **OCR — Optical Character Recognition**, text extracted from screenshots and diagrams), and `audioTranscript`. Raw text is normalized via **case-folding** (lowercase), **punctuation splitting** (`oauth-pkce-diagram.png` → `['oauth', 'pkce', 'diagram', 'png']`), and stripping **stop words**—ultra-common filler words (`the`, `and`, `is`, `to`) that add noise to rankings.",
         ]),
         codeBlock("Step 1: Build Relay's Tokenizer & Attachment Field Extractor", "backend/src/shared/search.ts", "typescript", `import type { Attachment } from "./types";
 
@@ -94,7 +94,7 @@ export function extractSearchFields(body: string, attachments: Attachment[]) {
         ]),
         prose("bm25-math", "Substring vs. TF-IDF vs. Okapi BM25 & Fuzzy Edit Distance", [
           "**Substring search** gives unranked booleans. **TF-IDF** multiplies **Term Frequency (TF)** by **Inverse Document Frequency (IDF)** so rare words (`passkey`) outrank common words (`deploy`), but lets keyword stuffing score linearly higher.",
-          "**Okapi BM25** fixes that with **`k1`** (`1.2`, term-frequency saturation) and **`b`** (`0.75`, length normalization so concise answers aren't buried under long transcripts). Pairing BM25 with **Damerau-Levenshtein distance** (insert, delete, substitute, or adjacent swap like `pkec` → `pkce`) and exponential **recency decay** gives forgiving, accurate chat search.",
+          "**Okapi BM25** fixes that with **`k1`** (`1.2`, term-frequency saturation) and **`b`** (`0.75`, length normalization so concise answers aren't buried under long transcripts). Pairing BM25 with **edit distance** via **Damerau-Levenshtein** (the minimum insertions, deletions, substitutions, or adjacent swaps needed to turn `pkec` into `pkce`) and exponential **recency decay** (gently favoring newer messages over older ones with equal keyword scores) gives forgiving, accurate chat search.",
         ]),
         codeBlock("Step 1: Implement Okapi BM25 & Damerau-Levenshtein Distance", "backend/src/shared/search.ts", "typescript", `// 1) Okapi BM25 relevance for one query token in one field:
 //    tf = term frequency in this doc, df = docs containing term, k1 = saturation, b = length normalization
@@ -143,8 +143,8 @@ export function damerauLevenshtein(a: string, b: string): number {
         createdFiles: [file("frontend/src/lib/parseSearch.ts", "Parses has:image, has:audio, and from:@handle search operators cleanly.")],
       },
       sections: [
-        prose("search-ux-web", "Debouncing, Operator Parsing & Search Explainability", [
-          "**Debouncing** (`~180ms`) avoids firing wasted queries on every keystroke. Extracting inline operators (`has:image from:@omar pkce`) leaves clean terms for BM25 while passing structured filters to the backend. Always show **match badges** (`Image OCR`, `Audio Transcript`, `Fuzzy`) so users understand *why* each hit ranked.",
+        prose("search-ux-web", "Debouncing, Search Operators & Explainability", [
+          "**Debouncing** (`~180ms`) waits briefly after the user stops typing so we don't fire a wasted query on every keystroke. **Search operators** are inline filter prefixes (`has:image`, `has:audio`, `from:@omar`) stripped out of the query before BM25 scores the remaining keywords. Always show **match badges** (`Image OCR`, `Audio Transcript`, `Fuzzy`) so users understand *why* each hit ranked.",
         ], undefined, { frontend: WEB_FRONTENDS }),
         prose("search-ux-gpui", "Operator Parsing & Search Explainability in Rust", [
           "`gpui/src/search.rs` mirrors Relay's query syntax using zero-regex `split_whitespace()` and `strip_prefix(...)`, extracting `has:image`, `has:audio`, and `from:@handle` into a typed `ParsedSearchQuery` struct before dispatching `/api/conversations/:id/search` on `cx.background_executor()`. Show **match badges** (`Image OCR`, `Audio Transcript`, `Fuzzy`) on every GPUI result row so hits are immediately explainable.",

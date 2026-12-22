@@ -20,9 +20,13 @@ export const module10: CurriculumModule = {
         createdFiles: [file("backend/src/shared/search.test.ts", "Automated Vitest suite verifying search ranking, OCR matching, and core Relay logic.")],
       },
       sections: [
-        prose("testing-pyramid", "The Testing Pyramid & How Vitest Works", [
-          "Invest most tests in fast **unit tests** (BM25 ranking, fuzzy matching, query parsing), add focused **integration tests** (database cascades, 3+ group transactions, `403` IDOR guards), and finish with key end-to-end checks.",
-          "In **Vitest**, `describe()` groups related cases, `it()` defines one test, and `expect(actual).toBe(expected)` asserts outcomes in CI. Your finalized **Relay Project Tree** now matches the deployment-ready `relay/` directory 1-to-1—head to **Live Relay App** to test all 7 features with **X-Ray Mode**.",
+        prose("testing-pyramid", "The Testing Pyramid, Vitest & Continuous Integration", [
+          "A balanced test suite follows the **testing pyramid**—many fast tests at the base, fewer slower tests at the top:",
+        ], [
+          "**Unit tests** — verify one isolated function (BM25 ranking, fuzzy matching, Zod validators) in milliseconds.",
+          "**Integration tests** — verify multiple layers working together (database cascades, 3+ group transactions, `403` IDOR guards).",
+          "**End-to-End (E2E) tests** — drive the running app like a real user (our `curl` smoke scripts and browser QA).",
+          "**Vitest & CI (Continuous Integration)** — in Vitest, `describe()` groups related cases, `it()` defines one test, and `expect(actual).toBe(expected)` asserts outcomes automatically in **CI** on every push. Your finalized **Relay Project Tree** now matches the deployment-ready `relay/` directory 1-to-1—head to **Live Relay App** to test all 7 features with **X-Ray Mode**.",
         ]),
         codeBlock("Step 1: Write Relay's Automated Vitest Suite", "backend/src/shared/search.test.ts", "typescript", searchTestRaw.trim()),
         steps("Pre-Launch Security & Quality Checklist", [

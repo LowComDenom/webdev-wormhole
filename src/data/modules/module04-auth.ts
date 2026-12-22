@@ -21,9 +21,10 @@ export const module04: CurriculumModule = {
         modifiedFiles: [file("backend/src/server/{routerFile}", "Wires resolveSessionUser() into the request pipeline.")],
       },
       sections: [
-        prose("hashed-sessions", "Opaque Tokens, Cookie Security Flags & XSS vs. CSRF", [
-          "Relay uses **opaque session tokens** (32 random bytes) so revoking a compromised device takes effect immediately by deleting one SQLite row. Send the raw token *only* in a cookie and store *only* its **`SHA-256` hash** in `sessions` so a DB leak cannot hijack active users.",
-          "**XSS** injects JS to steal readable tokens, while **CSRF** tricks a browser into submitting a cross-site request with cookies attached. Three cookie flags neutralize both:",
+        prose("hashed-sessions", "Sessions, Cookies, Hashing & XSS vs. CSRF", [
+          "Because HTTP is stateless (every request arrives independently), web apps use a **session**—a random identifier stored in a **cookie** (a small header the browser saves and automatically attaches to future requests)—to remember who is logged in.",
+          "Relay mints **opaque session tokens** (32 random bytes) so revoking a compromised device takes effect immediately by deleting one SQLite row. We send the raw token *only* in the cookie and store *only* its **`SHA-256` cryptographic hash** (a one-way fingerprint that cannot be reversed back to the token) in `sessions` so a database leak cannot hijack active users.",
+          "Two classic browser attacks target cookies and tokens: **XSS (Cross-Site Scripting)** injects malicious JavaScript into your page to steal readable secrets, while **CSRF (Cross-Site Request Forgery)** tricks a victim's browser into sending an authenticated cross-site request. Three cookie flags neutralize both:",
         ], [
           "**`HttpOnly`** — hides the cookie from `document.cookie` (XSS protection).",
           "**`Secure`** — transmits the cookie strictly over encrypted HTTPS.",
@@ -47,8 +48,8 @@ export const module04: CurriculumModule = {
       },
       sections: [
         prose("pkce-overview", "How OAuth 2.0 + PKCE & Account Linking Work", [
-          "The **Authorization Code Flow** returns a short-lived one-time `code` that Relay's backend exchanges server-to-server. **PKCE** binds that code cryptographically: Relay stores a random **`code_verifier`** in an `HttpOnly` cookie and sends only its SHA-256 **`code_challenge`** (`S256`) on redirect, then proves possession of `code_verifier` during token exchange.",
-          "Storing provider IDs in a dedicated **`oauth_accounts`** table lets one person link GitHub, Google, and a Passkey to the same Relay account.",
+          "**OAuth 2.0 (Open Authorization)** lets users sign in via a trusted identity provider (GitHub or Google) without ever handing Relay their password. In the **Authorization Code Flow**, the provider redirects back with a short-lived one-time `code` that Relay's backend exchanges server-to-server for user identity.",
+          "**PKCE (Proof Key for Code Exchange)** prevents stolen authorization codes from being misused: Relay saves a random **`code_verifier`** in an `HttpOnly` cookie, sends only its SHA-256 **`code_challenge`** (`S256`) on redirect, and proves possession of `code_verifier` during token exchange. Storing provider IDs in a dedicated **`oauth_accounts`** table lets one person link GitHub, Google, and a Passkey to the same Relay account.",
         ]),
         diagram("oauth-pkce", "OAuth 2.0 + PKCE Redirect & Token Exchange", "Click any step to inspect the security invariant enforced during the handshake."),
         {
@@ -163,9 +164,9 @@ oauthRouter.get("/auth/github/callback", async (req, res) => {
         createdFiles: [file("backend/src/server/auth/passkeys.ts", "Verifies WebAuthn ECDSA P-256 passkey assertions and monotonic sign counters.")],
       },
       sections: [
-        prose("passkeys-intro", "Public-Key Cryptography, Two Ceremonies & Origin Binding", [
-          "Passkeys use **asymmetric cryptography**: the **private key** stays locked in Touch ID / Face ID / Windows Hello / YubiKey, while only the **public key** lives in Relay's `passkeys` SQL table. **Registration** (`navigator.credentials.create()`) stores the public key; **Authentication** (`navigator.credentials.get()`) signs a one-time server challenge.",
-          "Every assertion binds the exact **Relying Party ID (`rpId`)** and HTTPS **origin** (blocking phishing domains like `re1ay.app`), and hardware keys increment a monotonic **`sign_counter`** to detect cloned devices.",
+        prose("passkeys-intro", "WebAuthn, Public-Key Cryptography & Origin Binding", [
+          "**Passkeys** are passwordless logins built on **WebAuthn (Web Authentication API)** and **FIDO2**. They use **asymmetric (public-key) cryptography**: your device generates a linked key pair where the **private key** stays locked inside hardware (Touch ID, Face ID, Windows Hello, or YubiKey) to sign logins, while Relay stores *only* the **public key** in its `passkeys` SQL table to verify signatures.",
+          "Sign-in uses a **challenge-response** ceremony so captured requests cannot be replayed: **Registration** (`navigator.credentials.create()`) stores the public key, and **Authentication** (`navigator.credentials.get()`) signs a random one-time server challenge. Every signature binds the exact **Relying Party ID (`rpId`)** and HTTPS **origin** (blocking phishing domains like `re1ay.app`), and hardware keys increment a monotonic **`sign_counter`** to flag cloned devices.",
         ]),
         diagram("passkey-flow", "WebAuthn Registration & Assertion Ceremonies", "Try generating real ECDSA P-256 keys and signed assertions in the Auth Ceremony Lab below."),
         codeBlock("Step 1: Verify Passkey Assertions & Update Sign Counters", "backend/src/server/auth/passkeys.ts", "typescript", `import { verifyAuthenticationResponse } from "@simplewebauthn/server";

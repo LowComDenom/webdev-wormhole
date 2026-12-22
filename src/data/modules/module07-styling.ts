@@ -30,7 +30,7 @@ export const module07: CurriculumModule = {
           "Tailwind runs strictly at **build time** (zero runtime JavaScript overhead) and automatically tree-shakes every unused class so production bundles stay tiny (~10 KB gzipped). In **Tailwind CSS v4**, the old `tailwind.config.js` file is gone: everything lives natively in CSS via `@import \"tailwindcss\";` and `@theme inline`.",
         ], undefined, { frontend: WEB_FRONTENDS }),
         prose("tailwind-v4-tokens", "Semantic Design Tokens, Responsive Grids & Accessible Form States", [
-          "Define **semantic CSS variables** (`--background`, `--card`, `--border`, `--primary`, `--muted-foreground`) in `:root` and `.dark`, then register them inside `@theme inline`. Now `bg-card` and `border-border` flip automatically when `.dark` toggles on `<html>`.",
+          "**Design tokens** are centralized, named theme variables (like `--background`, `--card`, `--border`, `--primary`, `--muted-foreground`) that encode visual decisions once instead of repeating raw hex codes across dozens of files. Define them in `:root` and `.dark`, then register them inside `@theme inline` so `bg-card` and `border-border` flip automatically when `.dark` toggles on `<html>`.",
           "With Tailwind v4 active, we replace the bare inline styles from Module 5 across Relay: responsive split panes (`grid gap-4 md:grid-cols-[240px_1fr]`), circular avatars (`aspect-square rounded-full object-cover ring-2 ring-border`), keyboard focus outlines (`focus-visible:ring-2`), validation states (`aria-[invalid=true]:border-rose-500`), screen-reader-only labels (`sr-only`), and `animate-pulse` loading skeletons.",
         ], undefined, { frontend: WEB_FRONTENDS }),
         prose("gpui-design-tokens", "Design Tokens & Tailwind-Inspired Flexbox Styling in GPUI (Rust)", [
@@ -219,12 +219,12 @@ export class StyledProfileFieldComponent {
       },
       sections: [
         prose("modern-css-selectors", "Container Queries (`@container`), `:has()`, `group`/`peer` & Overflow Guards", [
-          "Viewport breakpoints (`md:flex-row`) measure the entire browser window—breaking whenever an attachment card or audio player sits inside a narrow drawer on a wide desktop monitor. **`@container` queries** (`@container` on the parent, `@md:flex-row` on the child) adapt strictly to the component's *own* parent width.",
+          "Standard responsive breakpoints (`md:flex-row`) measure the entire browser **viewport** (the whole window)—breaking whenever an attachment card or audio player sits inside a narrow drawer on a wide desktop monitor. **`@container` queries** (`@container` on the parent, `@md:flex-row` on the child) adapt strictly to the component's *own* parent box width.",
           "Modern CSS selectors also replace boilerplate UI state with zero-JS styles: **`group-hover:`** reveals message reply/copy buttons when hovering a row, **`peer-focus:`** highlights a sibling label or icon when its input is focused, and the parent selector **`:has()`** (`has-[:checked]:border-primary has-[:checked]:bg-primary/10`) highlights a member-picker row whenever its nested checkbox is checked.",
           "Two subtle CSS layout rules prevent elements from ever popping out of bordered cards: always put **`min-w-0`** on flex/grid children containing long filenames or `<pre>` code blocks (flex items default to `min-width: auto`, refusing to shrink below content width!), and use **`overflow-x-clip`** on page wrappers so `position: sticky` headers stay working while blocking stray horizontal scrollbars.",
         ]),
         prose("oklch-glass", "Perceptual `oklch` Color Mixing & Glassmorphism", [
-          "Blending colors in legacy RGB produces muddy grays in the middle. Modern CSS **`color-mix(in oklch, var(--card) 78%, transparent)`** mixes in perceptual OKLCH space so translucent surfaces stay vivid in both light and dark modes. Pairing it with **`backdrop-filter: blur(14px)`** creates crisp frosted-glass headers and drawers.",
+          "**OKLCH** (Lightness, Chroma, Hue) is a perceptually uniform CSS color space—unlike legacy RGB, blending two OKLCH colors never turns muddy gray in the middle. Combining **`color-mix(in oklch, var(--card) 78%, transparent)`** with **`backdrop-filter: blur(14px)`** creates crisp frosted-glass headers and drawers across light and dark themes.",
         ]),
         {
           type: "adaptiveCode", title: "Step 1: Add Zero-JS @container, group-hover & :has() Patterns",
@@ -412,7 +412,7 @@ pub fn attachment_card(filename: &str, caption: &str) -> impl IntoElement {
       },
       sections: [
         prose("motion-physics", "Spring Cubic-Beziers, FLIP, CSS Houdini `@property` & Accessibility", [
-          "Pushing `y1 > 1.0` in `cubic-bezier(0.34, 1.56, 0.64, 1)` creates a tactile **spring overshoot** for incoming `ThreadHeader` message bubbles. The **FLIP** technique (**F**irst, **L**ast, **I**nvert, **P**lay) animates layout changes strictly on GPU-composited `transform` and `opacity`—avoiding expensive layout thrashing (`top`, `height`, `margin`).",
+          "A **cubic-bezier easing curve** controls how an animation accelerates and decelerates over time; pushing `y1 > 1.0` in `cubic-bezier(0.34, 1.56, 0.64, 1)` creates a tactile **spring overshoot** for incoming `ThreadHeader` bubbles. The **FLIP** technique (**F**irst, **L**ast, **I**nvert, **P**lay) animates layout changes strictly with **GPU-composited** `transform` and `opacity`—moving layers on the graphics chip without forcing the browser to recalculate page layout (`top`, `height`, `margin`).",
           "Registering **`@property --wormhole-angle`** with `syntax: '<angle>'` lets the browser compositor smoothly interpolate rotating `conic-gradient` borders at 60fps with zero JavaScript. Always include **`@media (prefers-reduced-motion: reduce)`** so users with vestibular sensitivity get crisp, instant transitions.",
         ]),
         codeBlock("Step 1: Hand-Craft Relay's Motion System", "frontend/src/styles/motion.css", "css", `/* 1) Typed Houdini @property lets the compositor smoothly interpolate gradient angles */

@@ -33,13 +33,13 @@ export const module03: CurriculumModule = {
           "**Express** is the most widely used minimalist web framework for Node.js. Rather than imposing a rigid MVC folder hierarchy, Express gives you two clean primitives: an **`app` / `Router`** for mapping HTTP methods and URL paths (`/conversations/:id/messages`) to handler functions, and composable **`(req, res, next)` middleware** functions for parsing JSON, checking auth cookies, logging, and error handling.",
           "**Express 5** modernizes the classic API with automatic forwarding of rejected `async` route promises straight to your 4-argument error middleware—eliminating repetitive `try/catch` wrappers on every handler.",
         ], undefined, { backend: ["express"] }),
-        prose("middleware-pattern", "The Middleware Onion Model", [
-          "Cross-cutting concerns—CORS, request timing, session auth, and error catching—wrap your route handlers like an **onion**: code *before* `await next()` runs on the way in, and code *after* `await next()` finalizes the outgoing `Response`.",
-          "Because `URLPattern` handles `:id` parameter extraction natively, our `Router` composes middleware layers in order and wraps the entire chain in one top-level `try/catch` error boundary.",
+        prose("middleware-pattern", "Routers, Middleware & the Onion Model", [
+          "An **HTTP router** inspects an incoming method and URL path (e.g., `POST /api/conversations/42/messages`) and dispatches it to the matching handler. **Middleware** are reusable functions wrapped around routes for cross-cutting concerns like **CORS (Cross-Origin Resource Sharing—browser rules governing cross-domain requests)**, request timing, session auth, and error catching.",
+          "Middleware layers run like an **onion**: code *before* `await next()` executes on the way in, and code *after* `await next()` finalizes the outgoing `Response`. Because `URLPattern` handles `:id` parameter extraction natively, our `Router` composes layers in order inside one top-level `try/catch` error boundary.",
         ], undefined, { backend: ["none"] }),
-        prose("middleware-pattern-express", "The Middleware Onion Model in Express 5", [
-          "Cross-cutting concerns—JSON body limits, request timing, session auth, and error handling—wrap your route handlers like an **onion**: `app.use(...)` layers run top-to-bottom until a middleware either calls `next()` or short-circuits by sending a response.",
-          "In **Express 5**, any rejected promise inside an `async` route handler forwards automatically to your 4-argument `(err, req, res, next)` error middleware.",
+        prose("middleware-pattern-express", "Routers, Middleware & the Onion Model in Express 5", [
+          "An **HTTP router** matches an incoming method and URL path to its handler, while **middleware** (`app.use(...)`) are reusable `(req, res, next)` functions layered around routes for JSON body limits, **CORS (Cross-Origin Resource Sharing)**, request timing, session auth, and error handling.",
+          "Layers run top-to-bottom like an **onion** until a middleware either calls `next()` or short-circuits by sending a response. In **Express 5**, any rejected promise inside an `async` route handler forwards automatically to your 4-argument `(err, req, res, next)` error middleware.",
         ], undefined, { backend: ["express"] }),
         {
           type: "adaptiveCode", title: "Step 1: Build Relay's Router & Middleware Runner", dimension: "backend",
@@ -217,8 +217,12 @@ messagesRouter.post("/conversations/:id/messages", requireAuth, async (req, res)
       },
       sections: [
         prose("realtime-options", "Polling vs. SSE vs. WebSockets & Durable Objects", [
-          "**Short polling** wastes requests and adds lag; **SSE** gives one-way server push; **WebSockets** (`101 Switching Protocols`) open a full-duplex pipe ideal for chat messages and typing indicators.",
-          "A **Cloudflare Durable Object** assigns one strongly consistent coordinator per `conversation_id`. Using the **Hibernation API** (`this.ctx.acceptWebSocket(server)`), Cloudflare sleeps idle isolates between frames so open sockets cost zero idle memory.",
+          "Standard HTTP requests only respond when the client asks first. Real-time chat chooses among three push patterns:",
+        ], [
+          "**Short polling** — the client asks the server for new messages on a fixed timer (simple, but wastes requests and adds lag).",
+          "**SSE (Server-Sent Events)** — a one-way HTTP stream where the server pushes updates down to the browser.",
+          "**WebSockets (`101 Switching Protocols`)** — upgrades HTTP into a single persistent, two-way pipe ideal for instant chat and typing indicators.",
+          "**Cloudflare Durable Objects** — assigns one strongly consistent coordinator per `conversation_id`. With the **Hibernation API** (`this.ctx.acceptWebSocket(server)`), Cloudflare sleeps idle isolates between frames so open sockets cost zero idle memory.",
         ]),
         codeBlock("Step 1: Build Relay's Hibernatable ChatRoom Durable Object", "backend/src/server/chat-room.ts", "typescript", chatRoomRaw.trim()),
       ],
@@ -242,8 +246,14 @@ messagesRouter.post("/conversations/:id/messages", requireAuth, async (req, res)
       },
       sections: [
         prose("what-is-curl", "Why Test Your Newly Built Backend with curl Scripts?", [
-          "**`curl`** is a ubiquitous command-line HTTP client preinstalled on macOS, Linux, and Windows. Before writing a single line of frontend UI, testing your REST API directly with `curl` isolates backend bugs immediately: you see exact HTTP status codes (`201`, `400`, `401`, `403`), raw `Set-Cookie` headers, and exact JSON error bodies with zero browser caching or CORS noise.",
-          "Rather than re-typing ad-hoc commands—or clicking manually through a GUI client every time you edit a route—saving your requests into **version-controlled shell scripts** turns `curl` into a repeatable end-to-end smoke test suite you can run locally or in CI.",
+          "**`curl`** is a command-line HTTP client preinstalled on macOS, Linux, and Windows. Before writing any frontend UI, testing your REST API directly with `curl` isolates backend bugs immediately—showing exact HTTP status codes, raw cookies, and JSON error bodies with zero browser caching noise.",
+          "Saving those calls into version-controlled scripts gives you a repeatable test suite you can run locally or in CI. Here are the key concepts used in the scripts below:",
+        ], [
+          "**Smoke test** — a fast automated check that exercises critical routes end-to-end to catch obvious breakage before deeper testing.",
+          "**HTTP headers & status codes** — key-value metadata sent with requests/responses (`Content-Type`, `Set-Cookie`) and 3-digit outcome codes (`200/201` success, `400` invalid input, `401` unauthenticated, `403` forbidden, `415` wrong file format).",
+          "**Cookie jar** — a small temporary text file where `curl` saves incoming `Set-Cookie` headers (`-c`) and replays them (`-b`) on later calls to simulate a logged-in browser.",
+          "**Multipart form-data (`-F`)** — the HTTP body format used to upload binary files (like PNG profile pictures) alongside form fields.",
+          "**Magic-byte check** — inspecting the first raw bytes of an uploaded file on the server so a renamed text file (`fake.png`) is rejected with `415`.",
         ]),
         table("Essential curl Flags for Backend API Testing", ["Flag", "What It Does", "Relay Testing Use Case"], [
           ["`-sS`", "Silent progress bar, but still print network/TLS errors", "Keeps test script output crisp while surfacing real failures"],
@@ -256,14 +266,24 @@ messagesRouter.post("/conversations/:id/messages", requireAuth, async (req, res)
           ["`-o <null> -w \"%{http_code}\"`", "Discard body and print only the 3-digit HTTP status code", "Assert exact `401`, `400`, `403`, or `201` responses in shell scripts"],
           ["`--fail-with-body`", "Exit non-zero on HTTP 4xx/5xx while printing error JSON", "Fail fast when a setup request breaks and still see Zod errors"],
         ]),
-        prose("cookie-jars-assertions", "Cookie Jars (`-c` / `-b`), `trap` Cleanup & Portable JSON Parsing", [
-          "Because Relay stores sessions in **`HttpOnly` cookies** (not `localStorage` tokens), `curl` needs two matching flags: **`-c \"$COOKIE_JAR\"`** (*cookie-jar*, saves cookies the server sets) and **`-b \"$COOKIE_JAR\"`** (*cookie*, sends saved cookies back on later requests). Adding **`set -euo pipefail`**, creating jars with **`mktemp`**, and registering **`trap 'rm -f ...' EXIT`** guarantees scripts fail fast and clean up temporary session files even on error.",
-          "To extract generated IDs like `userId` or `conversation.id` from JSON responses without forcing extra installs, our Bash scripts use a one-line **`node -e`** helper (since Node.js is already installed for Relay). If you already have **`jq`** installed, `jq -r '.conversation.id'` works as a drop-in equivalent.",
-        ], undefined, { shell: ["bash"] }),
-        prose("cookie-jars-powershell", "PowerShell Guardrails: `curl.exe`, JSON Piping & `try / finally` Cleanup", [
-          "In **Windows PowerShell 5.1**, bare `curl` is a built-in alias for `Invoke-WebRequest`—not the real `curl` binary! Always invoke **`curl.exe`** explicitly in `.ps1` scripts so every flag (`-sS`, `-c`, `-b`, `-w`) works identically across Windows PowerShell 5.1 and cross-platform PowerShell 7 (`pwsh`).",
-          "Pair **`$ErrorActionPreference = \"Stop\"`** with **`(New-TemporaryFile).FullName`** inside a **`try { ... } finally { Remove-Item -Force ... }`** block so unhandled failures abort immediately and temp cookie jars are always deleted. Piping `@{ ... } | ConvertTo-Json -Compress` into **`curl.exe ... --data-binary \"@-\"`** avoids Windows command-line quote-escaping bugs completely, while **`ConvertFrom-Json`** parses JSON responses natively with zero external tools.",
-        ], undefined, { shell: ["powershell"] }),
+        prose("cookie-jars-assertions", "Bash Scripting Essentials: Strict Mode, Cookie Jars & Cleanup", [
+          "Because Relay stores sessions in **`HttpOnly` cookies** (not `localStorage`), `curl` uses **`-c \"$COOKIE_JAR\"`** (*cookie-jar*, save incoming cookies) and **`-b \"$COOKIE_JAR\"`** (*cookie*, send saved cookies back). To keep shell scripts safe and portable without requiring extra installs like `jq`, our Bash scripts rely on five core primitives:",
+        ], [
+          "**Shebang (`#!/usr/bin/env bash`)** — tells the OS to execute the file with Bash when invoked directly.",
+          "**Strict mode (`set -euo pipefail`)** — aborts immediately on any failing command (`-e`), unset variable (`-u`), or failed pipe (`-o pipefail`).",
+          "**`/dev/null`** — the Unix 'black hole' file; passing `-o /dev/null` discards response bodies when we only want the `-w \"%{http_code}\"` status code.",
+          "**`mktemp` & `trap ... EXIT`** — creates safe temporary files (cookie jars & test PNGs) and guarantees they are deleted even if an assertion fails mid-script.",
+          "**Portable JSON parsing (`node -e`)** — pipes JSON into Node (already installed for Relay) to extract IDs like `conversation.id` (if you have `jq`, `jq -r '.conversation.id'` is a drop-in equivalent).",
+        ], { shell: ["bash"] }),
+        prose("cookie-jars-powershell", "PowerShell Essentials: `curl.exe`, Pipelines & `try / finally` Cleanup", [
+          "Because Relay stores sessions in **`HttpOnly` cookies**, `curl.exe` uses `-c $CookieJar` (save) and `-b $CookieJar` (replay). Five PowerShell concepts make `.ps1` API scripts rock-solid on both Windows PowerShell 5.1 and cross-platform PowerShell 7 (`pwsh`):",
+        ], [
+          "**`curl.exe` vs. bare `curl` alias** — in Windows PowerShell 5.1, bare `curl` is an alias for `Invoke-WebRequest` (which rejects standard curl flags); calling `curl.exe` explicitly invokes the real libcurl binary everywhere.",
+          "**`$ErrorActionPreference = \"Stop\"`** — turns cmdlet errors into terminating exceptions so scripts fail fast instead of continuing past broken steps.",
+          "**Pipeline & stdin (`|` + `--data-binary \"@-\"`)** — piping `@{ ... } | ConvertTo-Json -Compress` into `curl.exe`'s standard input avoids Windows command-line quote-escaping bugs completely.",
+          "**`NUL` / `/dev/null` & `ConvertFrom-Json`** — `$NullDevice` discards response bodies when checking status codes (`-w \"%{http_code}\"`), while `ConvertFrom-Json` parses JSON natively with zero external tools.",
+          "**`New-TemporaryFile` & `try / finally`** — allocates temporary cookie jars and PNG fixtures and guarantees `Remove-Item -Force` cleans them up even when an assertion throws.",
+        ], { shell: ["powershell"] }),
         callout("tip", "Prefer native PowerShell HTTP cmdlets over curl.exe?", "PowerShell also ships with `Invoke-RestMethod`, which tracks `HttpOnly` cookies in memory via `-SessionVariable` / `-WebSession` and auto-parses JSON with zero temporary files:", {
           collapsible: true,
           when: { shell: ["powershell"] },

@@ -5,7 +5,8 @@ import type { ReactNode } from "react";
  * markers from curriculum text into semantic React elements without dangerouslySetInnerHTML.
  */
 export function renderInlineText(text: string): ReactNode[] {
-  const pattern = /(\*\*[^*]+\*\*|`[^`]+`|\*[^*]+\*)/g;
+  // Match bold code spans (**`...`**) first so '*' inside code like **`RETURNING *`** or **`VITE_*`** never breaks bold parsing
+  const pattern = /(\*\*`[^`]+`\*\*|\*\*[^*]+\*\*|`[^`]+`|\*[^*]+\*)/g;
   const parts = text.split(pattern);
   return parts.map((part, idx) => {
     if (part.startsWith("**") && part.endsWith("**") && part.length > 4) {

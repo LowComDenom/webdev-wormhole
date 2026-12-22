@@ -28,10 +28,13 @@ export const module05: CurriculumModule = {
         createdFiles: [file("frontend/src/components/ThreadHeader.{uiExt}", "Chat message list, syncing indicator, and optimistic message composer.")],
       },
       sections: [
-        prose("reactivity-overview", "Unidirectional Data Flow & Optimistic UI", [
-          "Modern UIs rely on **unidirectional data flow**: state flows *down* from parent to child, and user interactions flow *up* through callbacks or events so you can always trace which component owns a piece of data.",
+        prose("reactivity-overview", "Components, Reactivity, Unidirectional Data Flow & Optimistic UI", [
+          "Modern UIs split screens into reusable **components** (self-contained units combining markup, state, and event handlers) powered by **reactivity**—the framework watches your state and automatically updates the screen whenever values change. With **unidirectional data flow**, state flows *down* from parent to child and user actions flow *up* via callbacks so you always know who owns each piece of data.",
           "**Optimistic UI** renders a sent message bubble immediately at 0ms while the `POST` request runs in the background, swapping in the confirmed database record on success or rolling back cleanly on failure. Always key list items with a stable database `id` rather than array index.",
         ]),
+        prose("reactivity-dom-note", "What Is the DOM?", [
+          "The **DOM (Document Object Model)** is the live tree of HTML elements inside your browser tab (`<section>`, `<ul>`, `<li>`). Modern web frameworks differ mainly in *how* they keep that DOM in sync with state—either diffing a lightweight **Virtual DOM** (React) or updating exact text/attribute nodes directly with fine-grained **Signals / Runes** (Svelte, Solid, Vue Vapor, Angular).",
+        ], undefined, { frontend: WEB_FRONTENDS }),
         prose("reactivity-react", "Reactivity in React 19: Compiler, Transitions & `useOptimistic`", [
           "**React 19** pairs its Fiber Virtual DOM with the **React Compiler** (automatic memoization without manual `useMemo`/`useCallback` clutter), **`useTransition`** for non-blocking async actions, and **`useOptimistic`** to layer temporary pending messages over confirmed state with automatic rollback.",
           "Notice we intentionally stick to **plain semantic HTML and minimal inline CSS** across Module 5 so you can focus purely on React state and reactivity—in **Module 7** we will style every Relay component with Tailwind CSS v4, dark/light tokens, and custom animations.",
@@ -245,6 +248,16 @@ export class ThreadHeaderComponent {
         createdFiles: [file("frontend/src/components/ProfileEditor.{uiExt}", "Validated profile & editable avatar editor synced to /api/profile and /api/profile/avatar.")],
       },
       sections: [
+        prose("what-is-hydration", "Key Concepts: Hydration, Controlled Forms & Local Previews", [
+          "Before writing `ProfileEditor`, three terms come up repeatedly in modern frontend forms:",
+        ], [
+          "**Hydration** — populating empty client-side UI or form state with live data fetched from the server (here, loading your saved profile from `GET /api/me`). In server-rendered (SSR) frameworks, *hydration* also refers to attaching client JavaScript event listeners and reactive state onto pre-rendered HTML.",
+          "**Controlled form** — form inputs whose current value is driven directly by component state rather than living unmanaged in the DOM, keeping validation and resets predictable.",
+          "**Client + server validation** — checking `displayName.length >= 2` in the UI gives instant feedback, while backend Zod 4 schemas protect integrity against direct API calls.",
+        ]),
+        prose("avatar-browser-apis", "Browser APIs for Profile Pictures: `FormData` & Object URLs", [
+          "Two built-in browser APIs power smooth avatar uploads without third-party libraries: **`FormData`** packages a picked `File` into an HTTP `multipart/form-data` request body, and **`URL.createObjectURL(file)`** creates a temporary local `blob:` URL pointing to that file in memory so users see an instant circular preview before the upload finishes.",
+        ], undefined, { frontend: WEB_FRONTENDS }),
         prose("profile-sync-react", "Controlled Forms, Multipart Avatar Uploads & Preview Cleanup in React 19", [
           "Hydrate the form from `/api/me`, keep text fields controlled (`value` + `onChange`), compute `valid` directly on render, and wire `<input type='file' accept='image/png,image/jpeg,image/webp' />` to **`POST /api/profile/avatar`** via `FormData`—**never** manually set a `Content-Type` header on `FormData` so `fetch()` automatically attaches the multipart boundary.",
           "Calling **`URL.createObjectURL(file)`** gives an instant circular preview while the upload runs; revoke old blob URLs with **`URL.revokeObjectURL()`** in a `useEffect` cleanup so repeated photo picks never leak memory. When `avatarUrl` is `null`, fall back cleanly to uppercase initials.",
@@ -519,13 +532,13 @@ export class ProfileEditorComponent {
         createdFiles: [file("frontend/src/components/ActivityBars.{uiExt}", "Accessible bar chart visualizing Relay's SQL activity analytics.")],
       },
       sections: [
-        prose("stats-ui-web", "Derived State & Zero-Bloat Accessible Bar Charts", [
-          "**Never duplicate derived values in mutable state**: compute `max = Math.max(1, ...days.map(d => d.count))` directly from props/signals so empty datasets never divide by zero (`NaN%`).",
-          "Normalized percentage bar heights with `role='img'` and `aria-label` beat heavy 200 KB charting packages. Here we use only minimal inline flex/height CSS—Module 7 adds responsive cards, transitions, and animated loading skeletons.",
+        prose("stats-ui-web", "Derived State, ARIA & Zero-Bloat Accessible Bar Charts", [
+          "**Derived state** is any value computed directly from existing props or signals rather than stored in a second variable that can drift out of sync: compute `max = Math.max(1, ...days.map(d => d.count))` on the fly so empty datasets never divide by zero (`NaN%`).",
+          "Using **ARIA (Accessible Rich Internet Applications)** attributes like `role='img'` and `aria-label` lets screen readers describe visual bar charts cleanly without installing a 200 KB charting package. Here we use only minimal inline flex/height CSS—Module 7 adds responsive cards, transitions, and animated loading skeletons.",
         ], undefined, { frontend: ["react", "svelte", "solid", "vue"] }),
-        prose("stats-ui-angular", "Derived State, `httpResource()` & Zero-Bloat Charts in Angular 22", [
-          "**Never duplicate derived values in mutable state**: compute `max = computed(() => Math.max(1, ...this.days().map(d => d.count)))` directly from signals so empty datasets never divide by zero (`NaN%`).",
-          "Angular 22's stable **`httpResource()`** fetches `/api/conversations/:id/stats/daily` declaratively with built-in `isLoading()` and `error()` signals and automatic cancellation whenever `conversationId()` changes. Pairing normalized bar heights with `@let` and `role='img'` beats heavy 200 KB charting packages—Module 7 polishes the styling with Tailwind CSS v4.",
+        prose("stats-ui-angular", "Derived State, `httpResource()`, ARIA & Zero-Bloat Charts in Angular 22", [
+          "**Derived state** is any value computed directly from existing signals rather than duplicated in mutable state: compute `max = computed(() => Math.max(1, ...this.days().map(d => d.count)))` so empty datasets never divide by zero (`NaN%`).",
+          "Angular 22's stable **`httpResource()`** fetches `/api/conversations/:id/stats/daily` declaratively with built-in `isLoading()` and `error()` signals and automatic cancellation whenever `conversationId()` changes. Pairing normalized bar heights with `@let` and **ARIA (Accessible Rich Internet Applications)** attributes (`role='img'`, `aria-label`) beats heavy 200 KB charting packages—Module 7 polishes the styling with Tailwind CSS v4.",
         ], undefined, { frontend: ["angular"] }),
         prose("stats-ui-gpui", "Derived Scaling & Proportional GPU Bar Rectangles in GPUI", [
           "Compute `max_count = self.days.iter().map(|d| d.count).max().unwrap_or(1).max(1)` directly inside `Render::render()` so empty datasets never divide by zero, then size each bar rectangle proportionally in pixels (`px(pct * 120.0)`) on the GPU with zero third-party charting dependencies.",
@@ -658,9 +671,9 @@ export class ActivityBarsComponent {
         ],
       },
       sections: [
-        prose("fetching-lifecycle-web", "Async State, `AbortController`, WebSocket Backoff & Accessibility", [
-          "Model four explicit UI states (**loading**, **error**, **empty**, **data**) and pass **`credentials: 'include'`** on `fetch()` so browsers send Relay's `HttpOnly` session cookie. Pass **`AbortController.signal`** and abort inside effect cleanup to eliminate out-of-order race conditions when switching rooms quickly.",
-          "Reconnect dropped WebSockets with **exponential backoff** (`500ms → 1s → 2s → ...`, capped at `10s`) rather than tight retry loops. Wrap chat feeds in **`aria-live='polite'`** and use semantic `<header>`, `<aside>`, and `<main>` landmarks.",
+        prose("fetching-lifecycle-web", "Async State, Race Conditions, `AbortController` & WebSocket Backoff", [
+          "Model four explicit UI states (**loading**, **error**, **empty**, **data**) and pass **`credentials: 'include'`** on `fetch()` so browsers send Relay's `HttpOnly` session cookie. Switching rooms quickly can trigger a **race condition**—where a slower request for Room A finishes *after* Room B and overwrites the screen with stale messages. Passing **`AbortController.signal`** and calling `ctrl.abort()` in effect cleanup cancels outdated requests cleanly.",
+          "When a WebSocket disconnects, reconnect using **exponential backoff** (doubling the wait delay after each failure: `500ms → 1s → 2s → ...`, capped at `10s`) so a restarting server isn't hammered by tight retry loops. Wrap chat feeds in **`aria-live='polite'`** and use semantic `<header>`, `<aside>`, and `<main>` landmarks.",
         ], undefined, { frontend: WEB_FRONTENDS }),
         prose("fetching-lifecycle-gpui", "Async REST, Cookie Jar & `cx.spawn` Room Switching in GPUI", [
           "In GPUI, **`RelayClient`** wraps **`reqwest`** with `.cookie_store(true)` so Relay's `HttpOnly` `relay_session` cookie persists across HTTPS requests, and pairs with **`tokio-tungstenite`** for `wss://` Durable Object rooms.",
@@ -862,11 +875,11 @@ export class RelayShellComponent {
       },
       sections: [
         prose("vite-dev-proxy", "Running Locally: Vite HMR, Dev Proxying & `VITE_*` Env Vars", [
-          "Run Wrangler in Terminal 1 (`:8787`) and **Vite** in Terminal 2 (`:5173`) for instant **HMR**. Configuring `server.proxy` in `frontend/vite.config.ts` forwards `/api` (with `ws: true`) and `/auth` to `:8787` so session cookies stay same-origin locally with zero CORS setup.",
-          "**Security rule**: Vite embeds `import.meta.env.VITE_*` directly into public browser JS—use it strictly for public config like `VITE_API_BASE_URL`, **never** secrets.",
+          "Run Wrangler in Terminal 1 (`:8787`) and **Vite** in Terminal 2 (`:5173`) for instant **HMR (Hot Module Replacement)**—swapping edited code straight into your running browser tab without a full reload or losing form state.",
+          "Because `:5173` and `:8787` are different browser origins, calling `:8787` directly triggers **CORS (Cross-Origin Resource Sharing)** restrictions. Configuring a **dev proxy** (`server.proxy` in `frontend/vite.config.ts`) forwards `/api` (with `ws: true`) and `/auth` through `:5173` to `:8787` so cookies stay same-origin locally. **Security rule**: Vite embeds `import.meta.env.VITE_*` into public browser JS—use it strictly for public config like `VITE_API_BASE_URL`, **never** secrets.",
         ], undefined, { frontend: ["react", "svelte", "solid", "vue"] }),
         prose("angular-dev-proxy", "Running Locally: Angular CLI Dev Server & `proxy.conf.json`", [
-          "Run Wrangler in Terminal 1 (`:8787`) and **`ng serve --proxy-config proxy.conf.json`** in Terminal 2 (`:4200`). Proxying `/api` (with `\"ws\": true`) and `/auth` to `http://localhost:8787` keeps Relay's `HttpOnly` session cookies same-origin locally with zero CORS setup.",
+          "Run Wrangler in Terminal 1 (`:8787`) and **`ng serve --proxy-config proxy.conf.json`** in Terminal 2 (`:4200`) for instant **HMR (Hot Module Replacement)**. A **dev proxy** forwards `/api` (with `\"ws\": true`) and `/auth` through `:4200` to `:8787` so Relay's `HttpOnly` session cookies stay same-origin locally with zero **CORS (Cross-Origin Resource Sharing)** friction.",
           "**Security rule**: Anything bundled into Angular environment files ships to every user's browser—keep OAuth client secrets strictly on the backend Worker.",
         ], undefined, { frontend: ["angular"] }),
         {
@@ -987,7 +1000,7 @@ RELAY_API_URL=http://localhost:8787`,
       sections: [
         prose("gpui-architecture", "Packaging & Launching the Native GPUI (Rust) Desktop Client", [
           "Because Relay exposes clean JSON REST endpoints (`/api/*`) and standard WebSockets (`/api/ws/:roomId`), the exact same Cloudflare Worker serves our **native 120fps Rust desktop client** built with **GPUI (`https://gpui.rs/`)**—with zero browser engine or Electron overhead.",
-          "Three crates power the bridge: **`reqwest`** (`rustls` + `cookie_store`) retains Relay's `HttpOnly` `relay_session` cookie across HTTPS calls; **`tokio-tungstenite`** streams `wss://<worker>.workers.dev/api/ws/:roomId` rooms; and **`dotenvy`** reads `RELAY_API_URL` from `gpui/.env` at startup.",
+          "In Rust, libraries and apps are packaged as **crates** declared in `Cargo.toml`. Three crates power the network bridge over encrypted **TLS (`https://` / `wss://`)**: **`reqwest`** (`rustls` + `cookie_store`) retains Relay's `HttpOnly` `relay_session` cookie across HTTPS calls; **`tokio-tungstenite`** streams `wss://<worker>.workers.dev/api/ws/:roomId` rooms; and **`dotenvy`** reads `RELAY_API_URL` from `gpui/.env` at startup.",
         ]),
         codeBlock("Step 1: Configure the GPUI Crate in gpui/Cargo.toml", "gpui/Cargo.toml", "toml", gpuiCargoRaw.trim()),
         codeBlock("Step 2: Launch the Native GPUI Window in gpui/src/main.rs", "gpui/src/main.rs", "rust", gpuiMainRaw.trim()),
